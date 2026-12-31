@@ -23,6 +23,7 @@ import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
+import { appendIngredientRows, lockRecipeForm, recipeImportSection, wireRecipeImport } from './recipe-import.ts';
 import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -69,7 +70,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     title: isEdit ? t('recipes.editRecipe') : t('recipes.addRecipe'),
     size: 'md',
     // Bearbeiten holt am Finger keine Tastatur (R23 D13, R24 S9).
-    initialFocus: isEdit ? 'edit' : 'first-field',
+    // Most recipes are still typed: the name keeps the focus, not the import.
+    initialFocus: isEdit ? 'edit' : '#recipe-title',
     // UMSCHALT-CHIPS STATT CHECKBOX PLUS BADGE (Re-Critique 2026-09-28,
     // A4 P2-7): jede Option trug eine native Checkbox UND ein Farbbadge -
     // zwei Zeichen fuer eine Wahl; der Kanon fuehrt die native Checkbox
@@ -79,6 +81,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     // ausgeblendet: die sind hier ohnehin schreibgeschuetzt, ihr Inhalt
     // gehoert dem Provider.
     mount: (body: HTMLElement) => draw(body, html`
+      ${recipeImportSection(isEdit)}
       <div class="form-group">
         <label class="form-label" for="recipe-title">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
         <input id="recipe-title" class="form-input" type="text" required placeholder="${t('recipes.titlePlaceholder')}">
@@ -249,12 +252,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
 
       const ingList = panel.querySelector('#recipe-ingredient-list');
       if (isEdit && recipe!.ingredients?.length) {
-        ingList.insertAdjacentHTML('beforeend', recipe!.ingredients.map((i: RecipeIngredient) => ingredientRowHTML({
-          name: i.name,
-          quantity: i.quantity ?? '',
-          category: i.category ?? DEFAULT_CATEGORY_NAME,
-          categories: mealCategories(),
-        })).join(''));
+        appendIngredientRows(ingList, recipe!.ingredients);
       }
 
       numberIngredientRows(ingList);
@@ -270,6 +268,13 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         btn.closest('.ingredient-row')?.remove();
         numberIngredientRows(ingList);
       });
+
+      if (!isEdit) {
+        wireRecipeImport(panel, ingList, () => dialog, {
+          get: () => bildStand,
+          set: (dataUrl) => { bildStand = dataUrl; zeigeBild(); },
+        });
+      }
 
       panel.querySelector('#recipe-cancel')?.addEventListener('click', () => dialog.close());
       panel.querySelector('#recipe-delete')?.addEventListener('click', () => {
@@ -289,7 +294,6 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
 export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => string | null | undefined }, mode: string, recipe: Recipe | null, dialog: DialogHandle) {
   // Die Rechte koennen sich aendern, waehrend der Dialog offen steht.
   if (readOnly()) return;
-  const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save')!;
   const title = panel.querySelector<HTMLInputElement>('#recipe-title')?.value.trim() || '';
   const notes = panel.querySelector<HTMLTextAreaElement>('#recipe-notes')?.value.trim() || null;
   const preparation = panel.querySelector<HTMLTextAreaElement>('#recipe-preparation')?.value.trim() || null;
@@ -338,7 +342,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   const bildStand = panel._bildStand?.();
   const bildFeld = bildStand === undefined ? {} : { image_data: bildStand };
 
-  saveBtn.disabled = true;
+  lockRecipeForm(panel, true);
   const owner = recipesMod._container;
 
   try {
@@ -364,7 +368,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
     if (createdId != null) selectOwnRecipe(createdId);
     showToast(mode === 'create' ? t('recipes.created') : t('recipes.updated'), 'success');
   } catch (err) {
-    saveBtn.disabled = false;
+    lockRecipeForm(panel, false);
     reportError(err, { owner, dialog, recipeId: mode === 'create' ? null : recipe!.id });
   }
 }

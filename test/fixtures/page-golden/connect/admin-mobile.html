@@ -1,0 +1,177 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/oauth/requests/golden-request-0001 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="app-page app-page--form connect-page" data-composition="form">
+    <div class="page-toolbar page-toolbar--narrow">
+      <h1 class="page-toolbar__title">
+        KI-App verbinden
+      </h1>
+    </div>
+    <div class="app-page__body connect-body" id="connect-body">
+      <form class="connect-form page-measure" id="connect-form" novalidate>
+        <section aria-labelledby="connect-who" class="card card--padded connect-card">
+          <h2 class="connect-who u-section-title" id="connect-who">
+            assistant.example.net möchte auf Daten in Yuvomi zugreifen
+          </h2>
+          <dl class="connect-facts">
+            <div class="connect-fact">
+              <dt class="connect-fact__label">
+                Nennt sich
+              </dt>
+              <dd class="connect-fact__value">
+                <bdi>
+                  Claude
+                </bdi>
+                <p class="form-hint">
+                  Diesen Namen hat die App selbst gewählt, Yuvomi prüft ihn nicht. Verlass dich auf die Adresse in der Überschrift.
+                </p>
+              </dd>
+            </div>
+            <div class="connect-fact">
+              <dt class="connect-fact__label">
+                Antwort geht an
+              </dt>
+              <dd class="connect-fact__value">
+                <bdi>
+                  assistant.example.net
+                </bdi>
+              </dd>
+            </div>
+            <div class="connect-fact">
+              <dt class="connect-fact__label">
+                Angemeldet als
+              </dt>
+              <dd class="connect-fact__value">
+                <bdi>
+                  Admin
+                </bdi>
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-labelledby="connect-share" class="card card--padded connect-card">
+          <h2 class="u-section-title" id="connect-share">
+            Was du freigibst
+          </h2>
+          <div class="form-rows">
+            <div class="form-row">
+              <div class="form-row__copy">
+                <label class="form-row__label" for="connect-module-tasks">
+                  Aufgaben
+                </label>
+              </div>
+              <div class="form-row__control">
+                <select class="form-input" data-module="tasks" id="connect-module-tasks">
+                  <option value="none">
+                    Kein Zugriff
+                  </option>
+                  <option :selected value="read">
+                    Lesen
+                  </option>
+                  <option value="write">
+                    Lesen und ändern
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-row__copy">
+                <label class="form-row__label" for="connect-module-shopping">
+                  Einkauf
+                </label>
+              </div>
+              <div class="form-row__control">
+                <select class="form-input" data-module="shopping" id="connect-module-shopping">
+                  <option value="none">
+                    Kein Zugriff
+                  </option>
+                  <option :selected value="read">
+                    Lesen
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-row__copy">
+                <label class="form-row__label" for="connect-module-calendar">
+                  Kalender
+                </label>
+                <p class="form-row__description" id="connect-module-calendar-hint">
+                  Dazu gehören auch Geburtstage und Erinnerungen.
+                </p>
+              </div>
+              <div class="form-row__control">
+                <select aria-describedby="connect-module-calendar-hint" class="form-input" data-module="calendar" id="connect-module-calendar">
+                  <option value="none">
+                    Kein Zugriff
+                  </option>
+                  <option :selected value="read">
+                    Lesen
+                  </option>
+                  <option value="write">
+                    Lesen und ändern
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-row__copy">
+                <label class="form-row__label" for="connect-module-meals">
+                  Mahlzeiten
+                </label>
+                <p class="form-row__description" id="connect-module-meals-hint">
+                  Dazu gehören auch Rezepte und verbundene Rezeptdienste.
+                </p>
+              </div>
+              <div class="form-row__control">
+                <select aria-describedby="connect-module-meals-hint" class="form-input" data-module="meals" id="connect-module-meals">
+                  <option value="none">
+                    Kein Zugriff
+                  </option>
+                  <option :selected value="read">
+                    Lesen
+                  </option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <p class="form-hint">
+            Darf die App ändern, kann sie auch Einträge anlegen und löschen.
+          </p>
+        </section>
+        <section aria-labelledby="connect-know" class="card card--padded connect-card">
+          <h2 class="u-section-title" id="connect-know">
+            Gut zu wissen
+          </h2>
+          <ul class="connect-notes">
+            <li>
+              Was die App liest, geht an ihren Anbieter. Dort gelten dessen Regeln.
+            </li>
+            <li>
+              Sie liest auch freie Texte wie den Titel eines Termins und Einträge anderer, die du sehen kannst.
+            </li>
+            <li>
+              Dein Haushalt kann sehen, dass du diese App verbunden hast, aber nicht, was du freigibst.
+            </li>
+            <li>
+              Du kannst die Verbindung jederzeit beenden.
+            </li>
+          </ul>
+        </section>
+        <div class="form-error" hidden id="connect-error" role="alert" tabindex="-1">
+        </div>
+        <div class="connect-actions">
+          <p class="connect-actions__hint form-hint" id="connect-choose" role="status">
+          </p>
+          <button class="btn btn--secondary" id="connect-refuse" type="button">
+            Ablehnen
+          </button>
+          <button aria-describedby="connect-choose" class="btn btn--primary" id="connect-approve" type="submit">
+            Verbinden
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>

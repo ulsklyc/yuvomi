@@ -56,6 +56,9 @@ export interface OverviewTask {
 export interface OverviewMeal {
   id?: number | string | null;
   meal_type: MealType;
+  /** Own start time `HH:MM` and duration (#2676); `null`: the default of the meal type. */
+  start_time?: string | null;
+  duration_minutes?: number | null;
   title: string;
   cook_user_id?: number | null;
   cook_name?: string | null;

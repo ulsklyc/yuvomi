@@ -298,6 +298,13 @@
                 Läden verwalten
               </span>
             </button>
+            <button class="popover-menu__item" data-action="manage-usual-ingredients" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="house">
+              </i>
+              <span>
+                Meist zu Hause
+              </span>
+            </button>
             <div class="popover-menu__separator" role="separator">
             </div>
             <button class="popover-menu__item popover-menu__item--danger" data-action="delete-list" data-id="1" role="menuitem" type="button">
@@ -353,6 +360,8 @@
             Hinzufügen
           </button>
         </form>
+      </div>
+      <div id="shopping-controls-slot">
       </div>
       <div class="items-list list-scroller page-scrollport" data-reorder-wired="1" data-scroll-port="shopping" id="items-list">
         <div class="is-sized items-lanes">
@@ -527,8 +536,12 @@
             <section class="cat-group" data-group>
               <ul class="cat-list">
                 <li class="cat-row" data-key="1">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="apple">
-                  </i>
+                  <button aria-label="Symbol für Obst &amp; Gemüse wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Obst &amp; Gemüse wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="apple">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Obst &amp; Gemüse
                   </button>
@@ -574,8 +587,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="2">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="wheat">
-                  </i>
+                  <button aria-label="Symbol für Backwaren wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Backwaren wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="wheat">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Backwaren
                   </button>
@@ -621,8 +638,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="3">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="milk">
-                  </i>
+                  <button aria-label="Symbol für Milchprodukte wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Milchprodukte wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="milk">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Milchprodukte
                   </button>
@@ -668,8 +689,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="4">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="beef">
-                  </i>
+                  <button aria-label="Symbol für Fleisch &amp; Fisch wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Fleisch &amp; Fisch wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="beef">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Fleisch &amp; Fisch
                   </button>
@@ -715,8 +740,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="5">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="snowflake">
-                  </i>
+                  <button aria-label="Symbol für Tiefkühl wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Tiefkühl wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="snowflake">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Tiefkühl
                   </button>
@@ -762,8 +791,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="6">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="cup-soda">
-                  </i>
+                  <button aria-label="Symbol für Getränke wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Getränke wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="cup-soda">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Getränke
                   </button>
@@ -809,8 +842,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="7">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="spray-can">
-                  </i>
+                  <button aria-label="Symbol für Haushalt wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Haushalt wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="spray-can">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Haushalt
                   </button>
@@ -856,8 +893,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="8">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="pill">
-                  </i>
+                  <button aria-label="Symbol für Drogerie wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Drogerie wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="pill">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Drogerie
                   </button>
@@ -903,8 +944,12 @@
                   </div>
                 </li>
                 <li class="cat-row" data-key="9">
-                  <i aria-hidden="true" class="cat-row__icon icon-md" data-lucide="shopping-basket">
-                  </i>
+                  <button aria-label="Symbol für Sonstiges wählen" class="cat-row__icon-button row-action" data-action="icon" title="Symbol für Sonstiges wählen" type="button">
+                    <span data-icon-slot>
+                      <i aria-hidden="true" class="icon-md" data-lucide="shopping-basket">
+                      </i>
+                    </span>
+                  </button>
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
                     Sonstiges
                   </button>
@@ -951,6 +996,12 @@
                 </li>
               </ul>
               <form autocomplete="off" class="cat-add-form" data-group novalidate>
+                <button aria-label="Symbol für den neuen Eintrag wählen" class="btn btn--ghost btn--icon cat-row__icon-button" data-action="add-icon" title="Symbol für den neuen Eintrag wählen" type="button">
+                  <span data-icon-slot>
+                    <i aria-hidden="true" class="icon-md" data-lucide="tag">
+                    </i>
+                  </span>
+                </button>
                 <input :value aria-label="Neue Kategorie" class="form-input" maxlength="60" placeholder="Neue Kategorie" type="text">
                 <button class="btn btn--primary" type="submit">
                   Hinzufügen

@@ -9,6 +9,7 @@ import { confirmModal } from '/components/modal/index.ts';
 import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { REQUIRED_MARK } from '/utils/html.ts';
 import { emptyStateHTML } from '/utils/empty-state.ts';
 import { getPwaInstallState } from '/utils/pwa-install.ts';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
@@ -234,7 +235,7 @@ function renderChannelList(container: HTMLElement, channels: NotificationChannel
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label" for="notification-name-${suffix}">${t('settings.notificationChannelName')}</label>
+          <label class="form-label" for="notification-name-${suffix}">${t('settings.notificationChannelName')}${foreign(REQUIRED_MARK)}</label>
           <input class="form-input" id="notification-name-${suffix}" name="name" ${fieldDefault(String(channel.name))} required>
         </div>
         ${foreign(toggleRowHtml({
@@ -244,7 +245,7 @@ function renderChannelList(container: HTMLElement, channels: NotificationChannel
           attrs: { name: 'enabled' },
         }))}
         <div class="form-field notification-base-url-field${hasBaseUrl ? '' : ' settings-card--hidden'}">
-          <label class="form-label" for="notification-base-url-${suffix}">${t('settings.notificationChannelBaseUrl')}</label>
+          <label class="form-label" for="notification-base-url-${suffix}">${t('settings.notificationChannelBaseUrl')}${foreign(REQUIRED_MARK)}</label>
           <input class="form-input" id="notification-base-url-${suffix}" name="baseUrl" ${fieldDefault(String(channel.config.baseUrl ?? ''))} ?required=${hasBaseUrl}>
         </div>
         <div class="notification-provider-fields notification-provider-fields--gotify${channel.provider === 'gotify' ? '' : ' settings-card--hidden'}">

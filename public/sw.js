@@ -434,6 +434,10 @@ self.addEventListener('fetch', (event) => {
   // respondWith: der Browser holt es selbst, sein HTTP-Cache bleibt.
   if (url.origin === self.location.origin && url.pathname.startsWith('/vendor/pdfjs/')) return;
 
+  // Anmeldung und Metadaten des Servers (#4165): eine Antwort haengt an den
+  // Parametern der Adresse und gehoert in keinen Cache, die Shell waere die falsche.
+  if (url.origin === self.location.origin && isServerOnlyPath(url.pathname)) return;
+
   // Erste Fetch-Events nach SW-Start: auf Cache-API-Initialisierung warten,
   // damit bypassCacheUntil korrekt gesetzt ist bevor wir entscheiden.
   if (!_bypassInitDone) {
@@ -856,7 +860,17 @@ function isHashedBuildFile(url) {
  */
 function isAppRouteNavigation(request) {
   if (request.mode !== 'navigate') return false;
-  const { pathname } = new URL(request.url);
+  return isAppPath(new URL(request.url).pathname);
+}
+
+/** `/oauth` und `/.well-known`: ganze Unterbaeume, die nur der Server beantwortet (#4165). @param {string} pathname */
+function isServerOnlyPath(pathname) {
+  return /^\/(?:oauth|\.well-known)(?:\/|$)/.test(pathname);
+}
+
+/** @param {string} pathname */
+function isAppPath(pathname) {
+  if (isServerOnlyPath(pathname)) return false;
   if (pathname.startsWith('/feed/') || pathname === '/mcp' || pathname.startsWith('/mcp/')) return false;
   if (pathname === '/docs' || pathname.startsWith('/docs/')) return false;
   return !/\.[a-z0-9]+$/i.test(pathname);
@@ -1064,29 +1078,48 @@ self.addEventListener('push', (event) => {
   })());
 });
 
-/** How long an open window may take to say that it opens the page itself. */
-const OPEN_PAGE_ANSWER_MS = 3000;
+/**
+ * How long an open window may take to say that it opens the page itself. Short, because the
+ * browser lets a tap focus or open a window only for a moment (Firefox: one second).
+ */
+const OPEN_PAGE_ANSWER_MS = 500;
+
+/** How long a window that was silent until then may take to wake up and answer. */
+const OPEN_PAGE_WAKE_MS = 10_000;
+
+/**
+ * A window of the app, not a frame in it or a tab with something else from the server:
+ * a file, `/docs`, offline.html. Those have no router and never answer.
+ * @param {WindowClient} client
+ */
+const isAppWindow = (client) => 'focus' in client
+  && client.frameType !== 'nested' && !client.url.startsWith(`${self.location.origin}/api/`)
+  && isAppPath(new URL(client.url).pathname);
 
 /**
  * Hands the address to an open window, which asks before it leaves unsaved input
- * (public/reminders.ts); a load from here would throw the input away. A window with
- * nobody signed in answers that it does not take it. One that does not answer is
- * frozen, or still runs a version that does not know the message.
+ * (public/reminders.ts); a load from here would throw the input away.
  * @param {WindowClient} client
  * @param {string} url
- * @returns {Promise<boolean>} whether the window took it over
+ * @returns {Promise<boolean>} true: the window opens the page; false: nobody is signed in
+ *   there, so there is nothing to lose. Stays open while the window is silent, maybe frozen.
  */
-function windowOpensPage(client, url) {
+function askWindowToOpen(client, url) {
   return new Promise((resolve) => {
     const { port1, port2 } = new MessageChannel();
-    const timer = setTimeout(() => resolve(false), OPEN_PAGE_ANSWER_MS);
-    port1.onmessage = (event) => {
-      clearTimeout(timer);
-      resolve(event.data?.ok === true);
-    };
+    port1.onmessage = (event) => resolve(event.data?.ok === true);
     client.postMessage({ type: 'OPEN_PAGE', url }, [port2]);
   });
 }
+
+/**
+ * @param {Promise<boolean>} answer
+ * @param {number} ms
+ * @returns {Promise<boolean | undefined>} undefined: no answer yet
+ */
+const answerWithin = (answer, ms) => Promise.race([
+  answer, new Promise((resolve) => { setTimeout(() => resolve(undefined), ms); }),
+]);
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
@@ -1094,17 +1127,24 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of all) {
-      if ('focus' in client) {
-        client.focus();
-        if (await windowOpensPage(client, targetUrl)) return;
-        if (!('navigate' in client)) return;
-        try {
-          await client.navigate(targetUrl);
-          return;
-        } catch {
-          // Closed in the meantime, or not controlled by this worker: a new window instead.
-          break;
-        }
+      if (!isAppWindow(client)) continue;
+      // Asked before it is brought to the front: a tap lets the worker focus ONE window or
+      // open one, not both, and after focus() a new window would be refused.
+      const answer = askWindowToOpen(client, targetUrl);
+      let opens = await answerWithin(answer, OPEN_PAGE_ANSWER_MS);
+      // Closed in the meantime: the tap is still good for another window, or a new one.
+      if (!opens && !(await clients.get(client.id))) continue;
+      client.focus();
+      // Silent, but still there: it is frozen or still starting, and the message waits in its
+      // queue. It is never loaded over without its word (#3834): there may be a form in it.
+      opens ??= await answerWithin(answer, OPEN_PAGE_WAKE_MS);
+      if (opens !== false || !('navigate' in client)) return;
+      try {
+        await client.navigate(targetUrl);
+        return;
+      } catch {
+        // Not controlled by this worker: a new window, where the browser still allows one.
+        break;
       }
     }
     if (clients.openWindow) await clients.openWindow(targetUrl);

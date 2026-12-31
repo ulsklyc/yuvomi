@@ -23,6 +23,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mountedMarkup, markupOf } from './lit-markup.js';
+import { mealRow, withMeals } from './meals-harness.js';
+import { PlainEvent } from './overview-harness/stage.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
 /**
@@ -472,4 +474,41 @@ test('Erstladen: loadPreferences() vor loadWeek() setzt den richtigen Wochenbegi
     meals.state.currentWeek = zuvorCurrentWeek;
     globalThis.__apiStub    = zuvorApiStub;
   }
+});
+
+// ---------------------------------------------------------------------------
+// #936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang
+// ---------------------------------------------------------------------------
+
+test('#936: die Karte fuehrt ins eigene Rezept; ist das Rezeptmodul aus, bleibt der fremde Link', async () => {
+  const meals = [mealRow({ id: 1, recipe_id: 42, recipe_url: 'https://example.org/lachs' })];
+  const links = (/** @type {any} */ page) => [...page.container.querySelectorAll('.meal-card__action-btn--recipe')].map((a) => a.getAttribute('href'));
+  await withMeals({ meals }, (page) => { assert.deepEqual(links(page), ['/recipes?open=42'], 'genau ein Ausgang, das eigene Rezept geht vor'); });
+  await withMeals({ meals, yuvomi: { isModuleDisabled: (/** @type {string} */ name) => name === 'recipes' } }, (page) => {
+    assert.deepEqual(links(page), ['https://example.org/lachs'], '/recipes leitete auf die Startseite');
+  });
+  await withMeals({ meals: [mealRow({ id: 1, recipe_url: 'javascript:alert(1)' })] }, (page) => {
+    assert.deepEqual(links(page), [], 'eine Adresse, die keine Web-Adresse ist, wird kein Link');
+  });
+});
+
+test('#936: ein schlichter Klick bleibt in der App, ein Klick mit Zusatztaste oder Mitteltaste gehoert dem Browser', async () => {
+  /** @type {string[]} */
+  const visited = [];
+  await withMeals({ meals: [mealRow({ id: 1, recipe_id: 42 })], yuvomi: { navigate: async (/** @type {string} */ to) => { visited.push(to); } } }, (page) => {
+    const link = page.container.querySelector('[data-action="open-linked-recipe"]');
+    assert.ok(link);
+    const click = (/** @type {Record<string, unknown>} */ init) => {
+      let kept = true;
+      link.dispatchEvent(/** @type {any} */ (new PlainEvent('click', { bubbles: true, cancelable: true, button: 0, preventDefault() { kept = false; }, ...init })));
+      return kept;
+    };
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+      assert.equal(click(init), true, `${JSON.stringify(init)}: der Link bleibt ein Link`);
+    }
+    assert.deepEqual(visited, []);
+    assert.equal(click({}), false, 'ein Vollreload der App waere der Preis');
+    assert.deepEqual(visited, ['/recipes?open=42']);
+    assert.equal(page.opened.length, 0, 'und der Dialog der Mahlzeit bleibt zu');
+  });
 });

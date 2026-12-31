@@ -22,6 +22,7 @@ import { test, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { SORTABLE_MODULE, startHarness, openPage, gotoRoute, enterDashboardWall } from './document-guards-harness.js';
 
+/** @type {any} */
 let harness;
 
 before(async () => {
@@ -925,6 +926,60 @@ for (const width of [768, 1024, 1330, 1440]) {
       // fitMetricLeads einer zu breiten Zahl nimmt (Title 1 -> 2, 34 -> 27px).
       assert.ok(m.height <= m.modelled + 1 && m.height >= m.modelled - 8, `${mode}: Rahmen ${m.height}px, Modell ${m.modelled}px`);
       assert.ok(m.below <= 1, `${mode}: ${m.below}px der Kacheln liegen unter dem Rahmen`);
+    }
+  });
+}
+
+/* #1951: the health figure carries one row per cared-for person, so its card is taller than 119px.
+ * The browser gets the block of a caregiver; the rest of the answer is the seed. */
+const CARE_HEALTH = {
+  hasMeds: true, dosesTotal: 3, dosesTaken: 1, dosesSkipped: 0, lowStockCount: 1,
+  nextDose: { name: 'Vitamin D', time: '20:00' },
+  caredFor: [['Mia', 7], ['Leo', 8], ['Emma', 9]].map(([displayName, userId]) => ({ displayName, userId, openCount: 2, nextDose: { name: 'Ibuprofen', time: '09:00' } })),
+};
+
+/** @param {import('puppeteer').Page} page @param {boolean} own */
+async function careFigure(page, own) {
+  await page.evaluateOnNewDocument((health) => {
+    const real = window.fetch;
+    window.fetch = async (...args) => {
+      const res = await real(...args);
+      const url = args[0] instanceof Request ? args[0].url : String(args[0]);
+      if (!/\/api\/v1\/dashboard(\?|$)/.test(url) || !res.ok) return res;
+      return new Response(JSON.stringify({ ...(await res.json()), health }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+  }, { ...CARE_HEALTH, ...(own ? {} : { hasMeds: false, dosesTotal: 0, nextDose: null }) });
+}
+
+for (const { width, own } of [{ width: 768, own: true }, { width: 1440, own: true }, { width: 1440, own: false }]) {
+  test(`Kennzahlreihe ${width}px: the health figure with three cared-for people ${own ? 'below' : 'without'} own doses fits its model, customizing too (#1951)`, async () => {
+    const page = await openPage(harness, { device: 'desktop' });
+    await page.setViewport({ width, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+    await saveLayout(page, METRICS_FOUR);
+    await careFigure(page, own);
+    await gotoRoute(page, '/');
+    await freeze(page);
+    const rowsOf = () => page.evaluate(() => {
+      const wrapper = /** @type {HTMLElement} */ (document.querySelector('.widget-wrapper[data-widget-id="metrics"]'));
+      const box = wrapper.getBoundingClientRect();
+      return {
+        care: wrapper.querySelectorAll('.metric-card__care-row').length,
+        cut: [...wrapper.querySelectorAll('.metric-card__care-row')].filter((r) => r.getBoundingClientRect().bottom > box.bottom + 1).length,
+        heads: Math.max(...[...wrapper.querySelectorAll('.metric-card__tile-head')].map((h) => h.getBoundingClientRect().bottom)) - box.top,
+        values: [...wrapper.querySelectorAll('.metric-card__value')].map((v) => Math.round(v.getBoundingClientRect().top - box.top)),
+      };
+    });
+    const view = /** @type {any} */ ({ ...(await metricRow(page)), ...(await rowsOf()) });
+    await enterEditMode(page);
+    const edit = /** @type {any} */ ({ ...(await metricRow(page)), ...(await rowsOf()) });
+    await page.close();
+    for (const [mode, m] of [['view', view], ['customizing', edit]]) {
+      assert.equal(m.care, 3, `${mode}: reach`);
+      assert.equal(m.cut, 0, `${mode}: ${m.cut} of 3 rows lie below the frame`);
+      assert.ok(m.below <= 1, `${mode}: ${m.below}px lie below the frame`);
+      assert.ok(m.height <= m.modelled + 1 && m.height >= m.modelled - 8, `${mode}: frame ${m.height}px, model ${m.modelled}px`);
+      assert.equal(new Set(m.values).size, 1, `${mode}: the values stand on one line (${m.values.join(', ')})`);
+      assert.ok(m.values[0] - m.heads < 8, `${mode}: the values stand below their heads`);
     }
   });
 }

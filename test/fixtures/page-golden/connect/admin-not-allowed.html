@@ -1,0 +1,27 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/oauth/requests/golden-request-0001 403
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="app-page app-page--form connect-page" data-composition="form">
+    <div class="page-toolbar page-toolbar--narrow">
+      <h1 class="page-toolbar__title">
+        KI-App verbinden
+      </h1>
+    </div>
+    <div class="app-page__body connect-body" id="connect-body">
+      <div class="empty-state" role="status">
+        <i aria-hidden="true" class="empty-state__icon" data-lucide="lock">
+        </i>
+        <h2 class="empty-state__title">
+          Dein Konto darf keine KI-Apps verbinden
+        </h2>
+        <p class="empty-state__description">
+          Frag die Administration deines Haushalts, wenn du das ändern möchtest.
+        </p>
+        <button class="btn btn--secondary empty-state__cta" type="button">
+          Zur Übersicht
+        </button>
+      </div>
+    </div>
+  </div>
+</main>

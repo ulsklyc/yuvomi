@@ -287,6 +287,47 @@ test('phone month: a list just built is not scrolled to its top, which would for
   }
 });
 
+test('phone month: one drag of the finger folds or opens the grid at most once, and only on purpose (#3576)', async () => {
+  await withCalendar({ view: 'month', width: PHONE }, async (page) => {
+    const rows = page.at('#month-list-rows');
+    const collapsed = () => page.at('.month-view').classList.contains('month-view--collapsed');
+    Object.defineProperties(rows, { scrollHeight: { value: 2000 }, clientHeight: { value: 300 } });
+    page.calState._monthListQuietUntil = 0;
+    const touch = (/** @type {string} */ type, /** @type {number} */ y, x = 100) => {
+      const at = [{ clientX: x, clientY: y }];
+      rows.dispatchEvent({ type, touches: type === 'touchend' ? [] : at, changedTouches: at });
+    };
+    const scroll = (/** @type {number} */ top) => { page.calState._monthListQuietUntil = 0; rows.scrollTop = top; rows.dispatchEvent({ type: 'scroll' }); };
+
+    touch('touchstart', 600); touch('touchmove', 570); scroll(24);
+    assert.equal(collapsed(), false, 'a nudge of 30px leaves the month');
+    touch('touchmove', 540); scroll(60);
+    assert.equal(collapsed(), true, 'a drag up folds it to the week');
+    touch('touchmove', 700); scroll(0); touch('touchend', 700);
+    assert.equal(collapsed(), true, 'the same finger going back does not open it again');
+
+    scroll(200);
+    touch('touchstart', 400); touch('touchmove', 700); scroll(0); touch('touchend', 700); scroll(0);
+    assert.equal(collapsed(), true, 'reading back to the first event does not open it');
+    touch('touchstart', 400); touch('touchmove', 460, 300); touch('touchend', 460, 300);
+    assert.equal(collapsed(), true, 'a sideways drag does not open it');
+    touch('touchstart', 400); touch('touchend', 460);
+    assert.equal(collapsed(), false, 'a pull at the top opens it, also one too quick for a move');
+
+    rows.dispatchEvent({ type: 'wheel' }); scroll(20); scroll(40);
+    assert.equal(collapsed(), true, 'the wheel folds by scrolling as before');
+
+    page.at('#month-collapse').click();
+    touch('touchstart', 600); touch('touchmove', 500); touch('touchend', 500);
+    assert.equal(collapsed(), false, 'reach: opened by the button halfway down the list, a drag leaves it open');
+    cell(page, '2026-09-10').click();
+    touch('touchstart', 600); touch('touchmove', 600, 120); touch('touchmove', 520, 140); touch('touchend', 520, 140);
+    assert.equal(collapsed(), false, 'a finger that is paging does not fold it');
+    touch('touchstart', 600); touch('touchmove', 580); touch('touchmove', 575, 130); touch('touchmove', 500); touch('touchend', 500);
+    assert.equal(collapsed(), true, 'on another day the list starts at its top, so a drag folds again');
+  });
+});
+
 // --------------------------------------------------------
 // Zeitraum
 // --------------------------------------------------------
@@ -440,6 +481,21 @@ test('phone week: all-day entries are one line plus "+n", which opens and closes
     assert.ok(toggles(page).length > 0, 'two bands of several days fold as well');
     const drawn = page.container.querySelectorAll('.allday-row [data-id]');
     assert.deepEqual([drawn.length, drawn.every((el) => el.closest('.allday-cell'))], [4, true], 'folded they are an entry of each day');
+  });
+});
+
+test('phone week: opening and closing the row draws bands and markers as a fresh page does (#4098)', async () => {
+  const events = [eventRow(5, TODAY, '2026-09-25'), eventRow(6, TODAY, '2026-09-25', { is_marker: 1 })];
+  await withCalendar({ view: 'week', width: PHONE, events }, (page) => {
+    const drawn = () => page.container.querySelectorAll('.allday-row [data-id]').map((el) => Boolean(el.closest('.allday-cell')));
+    const lanes = () => page.at('.allday-row').style.gridTemplateRows;
+    assert.deepEqual(drawn(), [true, true, true, true], 'folded: an entry of each day');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.deepEqual([drawn(), lanes()], [[false, false], 'repeat(3,auto)'], 'open: one band each');
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'), 'the focus stays in the row');
+    page.at('.calendar-all-day-label--toggle').click();
+    assert.deepEqual([drawn(), lanes()], [[true, true, true, true], 'repeat(1,auto)'], 'folded again: no lane stays behind');
+    assert.ok(page.doc.activeElement === page.at('.calendar-all-day-label--toggle'));
   });
 });
 
@@ -723,6 +779,17 @@ test('switches and chips filter the view, in the sidebar and in the sheet alike'
   }
 });
 
+test('the drop zone of the event form has one line for the pointer and one for the finger (Critique R21)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    page.at('.page-fab, #fab-new-event').click();
+    await until(() => page.doc.querySelector('#modal-title') !== null, 'the form');
+    const title = /** @type {FakeElement} */ (page.doc.querySelector('.modal-panel .document-dropzone__title'));
+    assert.deepEqual(title.children.map((el) => [el.className, el.textContent]), [
+      ['u-pointer-only', 'documents.dropzoneTitle'], ['u-touch-only', 'documents.dropzoneTitleTouch'],
+    ]);
+  });
+});
+
 test('managing calendars is a list of rows; a row and "+" open a sheet with the one colour picker over it (R24 E6)', async () => {
   const { dialogInitialFocus } = await import(/** @type {any} */ ('/components/modal/index.ts'));
   let over = 0;
@@ -893,6 +960,187 @@ test('changing into the agenda draws the days in sight first, redrawing it and a
     view: 'agenda', width: PHONE, height: 800, events, rect, search: '?open=1', answers: { '/calendar/1': { data: events[0] } },
     globals: { requestAnimationFrame: () => 0 },
   }, (page) => assert.deepEqual([days(page), pending(page)], [6, 0], 'a jump needs its row at once'));
+});
+
+/** Frames that come only when the case lets them: `held.on` keeps them, `next()` draws one. */
+function heldFrames() {
+  /** @type {(() => void)[]} */
+  const waiting = [];
+  return {
+    on: false,
+    requestAnimationFrame(/** @type {() => void} */ fn) { if (!this.on) return setTimeout(fn, 0); waiting.push(fn); return 0; },
+    async next(/** @type {Page} */ page) { for (const fn of waiting.splice(0)) fn(); await page.quiet(); },
+  };
+}
+
+/** A desktop wide enough for the agenda's detail column. */
+const SPLIT = {
+  width: WIDE, events: [SWIM],
+  computed: (/** @type {any} */ el) => (el.classList.contains('split-view__detail') ? { display: 'block' } : {}),
+  rect: () => ({ left: 0, top: 0, width: 300, height: 40 }),
+};
+
+test('a change of view draws one part per frame: title, view, detail column, sidebar (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    const upNext = () => page.at('#cal-sidebar').querySelector('.cal-upnext') !== null;
+    const seen = () => ({
+      title: label(page) !== before, view: page.container.querySelector('#agenda-view') !== null,
+      detail: page.container.querySelector('[data-md-id].is-selected') !== null, sidebar: !upNext(),
+    });
+    assert.ok(upNext(), 'reach: only the agenda has no "up next" in the sidebar');
+    held.on = true;
+    tab(page, 'agenda').click();
+    await until(() => seen().title, 'the title');
+    assert.deepEqual(seen(), { title: true, view: false, detail: false, sidebar: false });
+    await held.next(page);
+    assert.deepEqual(seen(), { title: true, view: true, detail: false, sidebar: false });
+    assert.equal(page.at('[data-md-empty]').hidden, true, '"pick an entry" does not flash before one is picked');
+    await held.next(page);
+    assert.deepEqual(seen(), { title: true, view: true, detail: true, sidebar: false });
+    await held.next(page);
+    assert.deepEqual(seen(), { title: true, view: true, detail: true, sidebar: true });
+  });
+  await withCalendar({ ...SPLIT, events: [], view: 'month' }, async (page) => {
+    tab(page, 'agenda').click();
+    await page.quiet();
+    assert.equal(page.at('[data-md-empty]').hidden, false, 'without an entry the column says so');
+  });
+});
+
+test('leaving the calendar while the agenda is still drawn leaves the next address alone (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    held.on = true;
+    tab(page, 'agenda').click();
+    await until(() => label(page) !== before, 'the title');
+    await held.next(page);
+    globalThis.history.pushState({}, '', '/tasks'); // the router moves the address, the page still stands
+    await held.next(page);
+    await held.next(page);
+    assert.deepEqual([globalThis.location.pathname, globalThis.location.search], ['/tasks', '']);
+  });
+});
+
+test('a day tapped in the month that still stands does not stop the new view (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ view: 'month', width: PHONE, events: [SWIM], globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    held.on = true;
+    tab(page, 'week').click();
+    await until(() => label(page) !== before, 'the title');
+    cell(page, '2026-09-10').click();
+    assert.equal(page.state.cursor, '2026-09-10', 'reach: the tap chose the day');
+    held.on = false;
+    await held.next(page);
+    assert.ok(page.container.querySelector('.week-view') && !page.container.querySelector('#month-grid'), 'the week stands under its title');
+  });
+});
+
+test('focus and scroll position stand while the parts of a change of view arrive (#2358)', async () => {
+  for (const view of ['agenda', 'week']) {
+    const held = heldFrames();
+    await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+      const before = label(page);
+      held.on = true;
+      const chosen = tab(page, view);
+      chosen.focus();
+      chosen.click();
+      await until(() => label(page) !== before, 'the title');
+      assert.ok(page.doc.activeElement === chosen, `${view}: with the title`);
+      await held.next(page);
+      const port = /** @type {any} */ (page.at('#cal-body .page-scrollport'));
+      port.scrollTop = 120; // someone scrolls the new view while the rest is on its way
+      for (const part of ['detail column', 'sidebar', 'nothing more']) {
+        await held.next(page);
+        assert.ok(page.at('#cal-body .page-scrollport') === port, `${view}, ${part}: the view is not drawn again`);
+        assert.equal(port.scrollTop, 120, `${view}, ${part}: the position stands`);
+        assert.ok(page.doc.activeElement === chosen, `${view}, ${part}: the focus stays on the chosen tab`);
+      }
+    });
+  }
+});
+
+test('a second change of view while the first is drawn: the last one stands, nothing of the first comes late (#2358)', async () => {
+  for (const frames of [0, 1, 2]) {
+    const held = heldFrames();
+    await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+      const before = label(page);
+      held.on = true;
+      tab(page, 'agenda').click();
+      await until(() => label(page) !== before, 'the title of the agenda');
+      for (let i = 0; i < frames; i += 1) await held.next(page);
+      assert.equal(page.container.querySelector('#agenda-view') !== null, frames > 0, 'reach');
+      const shown = page.details.length;
+      const body = /** @type {any} */ (page.at('#cal-body'));
+      const redraw = body.replaceChildren;
+      let draws = 0;
+      body.replaceChildren = function count(/** @type {unknown[]} */ ...nodes) { if (this.children.length) draws += 1; return redraw.apply(this, nodes); };
+      tab(page, 'week').click();
+      held.on = false;
+      await held.next(page);
+      await page.quiet();
+      assert.deepEqual([page.state.view, page.calState._agendaMd, page.details.length], ['week', null, shown], `after ${frames} frames`);
+      assert.equal(draws, 1, 'the first change does not draw the view of the second, whose data may still be on the way');
+      assert.ok(page.container.querySelector('.week-view') && !page.container.querySelector('#agenda-view'));
+      assert.ok(page.at('#cal-sidebar').querySelector('.cal-upnext'), 'the sidebar is the one of the week');
+      assert.match(label(page), /weekNumberLabel/);
+    });
+  }
+});
+
+test('a row chosen before the detail column has its frame opens in the column (#2358)', async () => {
+  const held = heldFrames();
+  await withCalendar({ ...SPLIT, view: 'month', globals: { requestAnimationFrame: held.requestAnimationFrame.bind(held) } }, async (page) => {
+    const before = label(page);
+    held.on = true;
+    tab(page, 'agenda').click();
+    await until(() => label(page) !== before, 'the title');
+    await held.next(page);
+    tab(page, 'agenda').focus();
+    page.at('.agenda-event[data-id="1"]').click();
+    await page.quiet();
+    assert.ok(page.at('.split-view__detail').contains(page.details.at(-1)?.pane), 'beside the list, not over the page');
+    await held.next(page);
+    await held.next(page);
+    assert.equal(page.calState._agendaMd.selectedId()?.startsWith('1'), true, 'the late frame changes nothing');
+  });
+});
+
+test('the period keeps room for the widest title of all views, as far as the row has it (#2358)', async () => {
+  // A character is 10px wide; the row holds 36 + 1 + arrows 88 + title + tabs + filter.
+  const rect = (/** @type {number} */ inner) => (/** @type {FakeElement} */ el) => {
+    const box = (/** @type {number} */ width) => ({ left: 0, top: 0, width, height: 40 });
+    if (el.id === 'cal-toolbar') return box(inner);
+    if (el.classList.contains('page-toolbar__center')) return box(88 + 10 * (el.querySelector('#cal-label')?.textContent.length ?? 0));
+    if (el.classList.contains('page-toolbar__period-title')) return box(10 * el.textContent.length);
+    if (el.classList.contains('cal-toolbar__views')) return box(300);
+    return box(0);
+  };
+  const room = (/** @type {Page} */ page) => /** @type {any} */ (page.at('.page-toolbar__center')).style.getPropertyValue('--period-room');
+  /** @type {Set<string>} */
+  const wide = new Set();
+  for (const view of ['month', 'week', 'day', 'agenda']) {
+    await withCalendar({ view, width: DESKTOP, rect: rect(5000) }, async (page) => {
+      wide.add(room(page));
+      const before = room(page);
+      tab(page, view === 'month' ? 'day' : 'month').click();
+      await page.quiet();
+      assert.equal(room(page), before, 'a change of view leaves it');
+    });
+  }
+  assert.equal(wide.size, 1, `the same room in every view: ${[...wide]}`);
+  assert.match([...wide][0], /^\d+px$/);
+  // A tight row gives what it has, short of the last pixels: rounded widths must not break it.
+  const need = await withCalendar({ view: 'month', width: DESKTOP, rect: rect(5000) }, (page) => 88 + 10 * label(page).length + 300 + 152);
+  await withCalendar({ view: 'month', width: DESKTOP, rect: rect(need + 40.5) }, (page) => {
+    assert.ok(page.at('#cal-toolbar').classList.contains('cal-toolbar--one-row'), 'reach: one row');
+    const given = parseFloat(room(page)) - (need - 300 - 152);
+    assert.ok(given >= 30 && given <= 38, `of 40.5px to spare it takes ${given}`);
+  });
+  await withCalendar({ view: 'month', width: PHONE, rect: rect(390) }, (page) => assert.equal(room(page), '', 'only where the head is one row'));
 });
 
 // --------------------------------------------------------
@@ -1068,4 +1316,167 @@ test('the two questions before saving a series leave the editor open', async () 
     await confirmLocalWholeSeriesEdit(/** @type {any} */ (SWIM));
   });
   assert.deepEqual(asked, [['calendar.overrideOrphanConfirmTitle{"count":2}', false], ['calendar.editWholeSeriesOnlyTitle', false]]);
+});
+
+test('Enter on an empty day of the month hands the focus to its hint, not to the "Day" tab (R20 D6)', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP }, async (page) => {
+    page.press(cell(page, '2026-09-10'), 'Enter');
+    await page.quiet();
+    assert.equal(page.state.view, 'day');
+    assert.equal(/** @type {any} */ (page.doc.activeElement)?.id, 'day-empty-hint');
+    assert.equal(page.at('#day-empty-hint').getAttribute('tabindex'), '-1', 'it can take the focus');
+  });
+  await withCalendar({ view: 'month', width: DESKTOP, events: [SWIM] }, async (page) => {
+    page.press(cell(page, TODAY), 'Enter');
+    await page.quiet();
+    assert.match(/** @type {any} */ (page.doc.activeElement)?.textContent ?? '', /Schwimmen/, 'with an entry the entry');
+  });
+});
+
+// --------------------------------------------------------
+// Leseansicht eines Termins
+// --------------------------------------------------------
+
+/** Tippt den Termin an und wartet, bis seine Leseansicht steht. @param {Page} page @param {number} [id] */
+const openEvent = async (page, id = 1) => {
+  page.at(`#cal-body [data-id="${id}"]`).click();
+  await until(() => page.details.length > 0, 'the detail view');
+  return page.details.at(-1);
+};
+/** @param {any[]} sections @param {string} icon */
+const rowOf = (sections, icon) => sections.find((row) => row?.icon === icon);
+
+test('the detail view of an event: when and who in the head, its rows name series, reminders, visibility and a free name', async () => {
+  const series = { ...SWIM, recurrence_rule: 'FREQ=WEEKLY', tzid: 'Europe/Berlin', assigned_users: PEOPLE, visibility: 'private' };
+  /** @type {any[]} */
+  const rules = [];
+  const globals = {
+    __recurrenceRow: (/** @type {any[]} */ ...args) => { rules.push(args); return { icon: 'repeat', label: 'series', value: args[0] ?? '' }; },
+    __assignedRow: (/** @type {any[]} */ ...args) => ({ icon: 'user', label: args[1], value: args[2] }),
+  };
+  await withCalendar({ view: 'week', width: DESKTOP, events: [series], globals }, async (page) => {
+    const view = await openEvent(page);
+    assert.equal(view.head.subtitleLabel, 'calendar.detailWhen', 'a screen reader still hears "when"');
+    assert.match(view.head.subtitle, /09:00.*10:00/);
+    assert.ok(view.head.dot, 'a dot in the colour of the event');
+    assert.equal(view.accentColor, undefined, 'and no stripe beside it');
+    assert.deepEqual(view.head.people, PEOPLE);
+    assert.equal(view.sections.some((/** @type {any} */ row) => row?.label === 'calendar.detailWhen'), false, 'the time is not said twice');
+    assert.equal(rowOf(view.sections, 'repeat').value, 'FREQ=WEEKLY');
+    assert.deepEqual(rules[0], ['FREQ=WEEKLY', { seriesZone: 'Europe/Berlin', seriesStart: series.start_datetime }]);
+    assert.ok(rowOf(view.sections, 'users'), 'who sees it');
+    assert.equal(rowOf(view.sections, 'user'), undefined, 'people with an account stand in the head');
+  });
+  await withCalendar({ view: 'week', width: DESKTOP, events: [{ ...SWIM, assigned_name: 'Oma' }], globals }, async (page) => {
+    const view = await openEvent(page);
+    assert.deepEqual([rowOf(view.sections, 'user').label, rowOf(view.sections, 'user').value], ['calendar.assignedLabel', 'Oma']);
+  });
+});
+
+test('the place: its row carries map and copy as actions, the text stays text, a meeting link has no map (#1110, #2535)', async () => {
+  for (const [location, ids] of /** @type {[string | null, string[] | undefined][]} */ ([
+    ['Marktplatz 1', ['detail-open-map', 'detail-copy-address']],
+    ['https://meet.example.org/abc', ['detail-copy-address']],
+    ['  ', undefined],
+    [null, undefined],
+  ])) {
+    await withCalendar({ view: 'week', width: DESKTOP, events: [{ ...SWIM, location }] }, async (page) => {
+      const view = await openEvent(page);
+      const row = rowOf(view.sections, 'map-pin');
+      assert.deepEqual(row.action?.map((/** @type {any} */ a) => a.id), ids, String(location));
+      assert.equal(row.value, location ?? '');
+      assert.equal(row.node ?? row.href, undefined, 'free text is no link');
+      assert.equal(view.actions.some((/** @type {any} */ a) => /map|address/.test(a.id)), false, 'not in the footer');
+      const map = row.action?.find((/** @type {any} */ a) => a.id === 'detail-open-map');
+      if (!map) return;
+      const opened = /** @type {string[]} */ ([]);
+      const before = window.open;
+      window.open = /** @type {any} */ ((/** @type {string} */ href) => { opened.push(href); });
+      try { map.onClick(); } finally { window.open = before; }
+      assert.equal(opened.length, 1, 'the action opens the map');
+      assert.match(decodeURIComponent(opened[0]), /Marktplatz(?: |\+)1/);
+    });
+  }
+});
+
+test('the detail view opens before the reminders are there and gets their row later; the form waits for them', async () => {
+  /** @type {() => void} */
+  let arrive = () => {};
+  const late = new Promise((resolve) => { arrive = () => resolve({ data: [{ remind_at: new Date(`${TODAY}T08:45:00`).toISOString() }] }); });
+  await withCalendar({ view: 'week', width: DESKTOP, events: [SWIM] }, async (page) => {
+    const api = /** @type {any} */ (globalThis).__apiStub;
+    const get = api.get;
+    api.get = (/** @type {string} */ path) => (path.startsWith('/reminders/all') ? (page.asked.push(path), late) : get(path));
+    const view = await openEvent(page);
+    assert.ok(page.asked.some((path) => path.startsWith('/reminders/all?entity_type=event&entity_id=1')), 'they are on their way');
+    assert.equal(rowOf(view.sections, 'bell').value, '');
+    assert.deepEqual(page.updates, []);
+    let ready = false;
+    view.edit.ready.then(() => { ready = true; });
+    const form = view.edit.standalone();
+    await page.quiet();
+    assert.deepEqual([ready, page.opened.length], [false, 0], 'a form without them would delete them on saving');
+    arrive();
+    await form;
+    assert.equal(ready, true);
+    assert.equal(page.opened.length, 1, 'the form follows');
+    assert.equal(page.doc.querySelectorAll('.modal-panel .js-reminder-remove').length, 1, 'with its reminder');
+    await until(() => page.updates.length > 0, 'the row of the reminder');
+    assert.equal(rowOf(page.updates[0], 'bell').value, 'reminders.offset15min');
+  });
+});
+
+test('deleting an event stands back at the start of the footer; the sync targets are asked for by the form only', async () => {
+  await withCalendar({ view: 'week', width: DESKTOP, events: [SWIM] }, async (page) => {
+    const view = await openEvent(page);
+    await page.quiet();
+    const remove = view.actions.find((/** @type {any} */ a) => a.id === 'detail-delete');
+    assert.deepEqual([remove.variant, remove.align], ['danger-outline', 'start']);
+    const targets = () => page.asked.filter((path) => path.includes('targets')).length;
+    assert.equal(targets(), 0, 'looking costs no round trip');
+    const panel = page.doc.createElement('div');
+    page.doc.body.append(panel);
+    view.edit.mount(panel, panel);
+    await page.quiet();
+    assert.ok(panel.querySelector('#modal-start-date'), 'the form stands in the pane it was given');
+    assert.ok(targets() > 0, 'the form asks');
+  });
+});
+
+test('every action of the footer closes the detail view without the question about unsaved changes', async () => {
+  const ics = { ...SWIM, external_source: 'ics', user_modified: 1 };
+  // A number of its own for the one deleted: the page keeps it hidden while it can be undone.
+  for (const [id, over] of /** @type {[string, any][]} */ ([['detail-delete', { ...SWIM, id: 88 }], ['detail-ics-reset', ics], ['detail-duplicate', SWIM]])) {
+    await withCalendar({ view: 'week', width: DESKTOP, events: [over], globals: { __confirmOverModal: () => true, __confirmModal: () => true } }, async (page) => {
+      const view = await openEvent(page, over.id);
+      /** @type {unknown[]} */
+      const closed = [];
+      await view.actions.find((/** @type {any} */ a) => a.id === id).onClick({ close: async (/** @type {unknown} */ how) => { closed.push(how); } });
+      assert.deepEqual(closed, [{ force: true }], id);
+      await page.quiet();
+    });
+  }
+});
+
+test('a task in the calendar opens over it, for the person who is signed in (#918)', async () => {
+  for (const [creator, may] of /** @type {[number, boolean][]} */ ([[1, true], [2, false]])) {
+    const row = { ...BINS, category: 'household', created_by: creator, locked: 1, subtasks: [], tags: [] };
+    const answers = { '/tasks/7': { data: row }, '/tasks/meta/options': { users: PEOPLE, categories: [{ key: 'household', label: 'Haushalt' }], tags: [] } };
+    await withCalendar({ view: 'week', width: DESKTOP, tasks: [BINS], modules: { tasks: 'write' }, answers }, async (page) => {
+      Object.defineProperty(page.doc, 'styleSheets', { configurable: true, value: [{ href: '/styles/tasks.css' }] });
+      page.at('.allday-row .cal-task-chip').click();
+      await until(() => page.details.length > 0, 'the task');
+      assert.equal(page.details[0].title, 'Tonne raus');
+      assert.equal(Boolean(page.details[0].edit), may, `a locked task, made by person ${creator}`);
+      assert.deepEqual(page.visited, [], 'the calendar stays');
+    });
+  }
+});
+
+test('a visit of the household help goes to its module, not into a detail view', async () => {
+  await withCalendar({ view: 'week', width: DESKTOP, events: [{ ...SWIM, housekeeping_visit_id: 31 }] }, async (page) => {
+    page.at('#cal-body [data-id="1"]').click();
+    await page.quiet();
+    assert.deepEqual([page.visited, page.details.length], [['/housekeeping?editVisit=31'], 0]);
+  });
 });

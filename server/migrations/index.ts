@@ -322,6 +322,23 @@ import m0315 from './0315.ts';
 import m0316 from './0316.ts';
 import m0317 from './0317.ts';
 import m0318 from './0318.ts';
+import m0319 from './0319.ts';
+import m0320 from './0320.ts';
+import m0321 from './0321.ts';
+import m0322 from './0322.ts';
+import m0323 from './0323.ts';
+import m0324 from './0324.ts';
+import m0325 from './0325.ts';
+import m0326 from './0326.ts';
+import m0327 from './0327.ts';
+import m0328 from './0328.ts';
+import m0329 from './0329.ts';
+import m0330 from './0330.ts';
+import m0331 from './0331.ts';
+import m0332 from './0332.ts';
+import m0333 from './0333.ts';
+import m0334 from './0334.ts';
+import m0335 from './0335.ts';
 
 export const MIGRATIONS = [
   m0001,
@@ -642,4 +659,21 @@ export const MIGRATIONS = [
   m0316,
   m0317,
   m0318,
+  m0319,
+  m0320,
+  m0321,
+  m0322,
+  m0323,
+  m0324,
+  m0325,
+  m0326,
+  m0327,
+  m0328,
+  m0329,
+  m0330,
+  m0331,
+  m0332,
+  m0333,
+  m0334,
+  m0335,
 ];

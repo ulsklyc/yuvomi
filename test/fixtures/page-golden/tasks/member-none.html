@@ -179,6 +179,8 @@
       </div>
     </div>
     <div class="tasks-body">
+      <div class="page-chip-row tasks-due-row" hidden id="tasks-due-row">
+      </div>
       <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
       </div>
       <div class="split-view tasks-split">
@@ -192,19 +194,6 @@
             <p class="empty-state__description">
               Du hast keinen Zugriff auf dieses Modul.
             </p>
-            <details class="empty-state__details">
-              <summary>
-                Technische Details
-              </summary>
-              <pre>
-                HTTP 403
-              </pre>
-            </details>
-            <button class="btn btn--primary empty-state__cta" type="button">
-              <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
-              </i>
-              Erneut versuchen
-            </button>
           </div>
         </div>
         <section aria-label="Aufgabendetails" class="split-view__detail" id="tasks-detail" tabindex="-1">

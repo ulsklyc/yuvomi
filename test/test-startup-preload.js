@@ -602,3 +602,58 @@ test('warming a page names every chunk its opening waits for', () => {
   }
   assert.ok(named > 20, `only ${named} imports named`);
 });
+
+/**
+ * Laedt den Seitenlader frisch und gibt zurueck, was `run` in den Kopf haengt.
+ * @param {(loader: any) => unknown} run
+ * @param {{ imports?: object, stage?: object }} [options]
+ */
+async function headLinks(run, { imports = {}, stage: stageOptions = {} } = {}) {
+  return withStage({ ...stageOptions, globals: { setInterval: () => 0, .../** @type {any} */ (stageOptions).globals } }, async ({ doc }) => {
+    doc.head.insertAdjacentHTML('beforeend', '<script type="application/json" id="yuvomi-page-imports"></script>');
+    one(doc.head, '#yuvomi-page-imports').textContent = JSON.stringify(imports);
+    const loader = await import(/** @type {any} */ (`../public/shell/router/page-loader.ts?head=${warmed.runs += 1}`));
+    await run(loader);
+    return doc.head.querySelectorAll('link').map((/** @type {any} */ l) => ({ rel: l.rel, as: l.as, href: String(l.href).split('?')[0], priority: l.fetchPriority || null }));
+  });
+}
+
+test('das Vorwaermen im Leerlauf laedt mit niedriger Prioritaet, samt Importen, einen geteilten einmal; eine Absicht nicht', async () => {
+  const imports = { files: ['/assets/shared-AAAAAAAA.js', '/assets/tasks-part-BBBBBBBB.js'], pages: { '/pages/tasks/index.ts': [0, 1], '/pages/notes/index.ts': [0], '/pages/budget/index.ts': [0] } };
+  /** @type {(() => void)[]} */
+  const idle = [];
+  const { registerRouterPorts } = await import('../public/shell/router/ports.ts');
+  registerRouterPorts(/** @type {any} */ ({ navItems: () => [{ path: '/tasks' }, { path: '/notes' }, { path: '/budget' }] }));
+  const warm = await headLinks((loader) => {
+    /** @type {any} */ (window).requestIdleCallback = /** @type {any} */ (globalThis).requestIdleCallback = (/** @type {() => void} */ fn) => { idle.push(fn); };
+    loader.warmPrimaryRoutes();
+    assert.equal(idle.length, 1, 'erst im Leerlauf');
+    idle[0]();
+  }, { imports });
+  const modules = warm.filter((l) => l.rel === 'modulepreload');
+  assert.ok(modules.filter((l) => l.href.startsWith('/pages/')).length === 3, `Reichweite: ${modules.map((l) => l.href)}`);
+  assert.deepEqual([...new Set(modules.map((l) => l.priority))], ['low'], 'nichts davon verdraengt, was die offene Seite braucht');
+  assert.equal(modules.filter((l) => l.href === '/assets/shared-AAAAAAAA.js').length, 1);
+  assert.ok(modules.some((l) => l.href === '/assets/tasks-part-BBBBBBBB.js'));
+  const intent = await headLinks((loader) => loader.prefetchRoute('/budget'), { imports });
+  assert.deepEqual(intent.filter((l) => l.rel === 'modulepreload').map((l) => [l.href, l.priority]), [['/pages/budget/index.js', null], ['/assets/shared-AAAAAAAA.js', null]], 'Zeiger und Fokus bleiben beim Standard');
+});
+
+test('ein @import kostet keine eigene Rundreise: das Seitenblatt und die Startroute laden jeden gleich mit', async () => {
+  // Der Browser sieht einen @import erst, wenn das Blatt darueber gelesen ist (Modern-Web-Guidance-Audit, Befund 12).
+  const sheets = readdirSync(new URL('../dist/styles/', import.meta.url)).filter((f) => f.endsWith('.css'));
+  let seen = 0;
+  for (const file of sheets) {
+    const wanted = [...readDist(`styles/${file}`).matchAll(/@import\s*(?:url\()?["']([^"'?]+)/g)].map((m) => m[1]);
+    const got = await withStage({ globals: { setInterval: () => 0 } }, async ({ doc }) => {
+      const { loadPageStyle } = await import(/** @type {any} */ (`../public/shell/router/page-style.ts?style=${warmed.runs += 1}`));
+      loadPageStyle(null, `/styles/${file}`);
+      return doc.head.querySelectorAll('link').filter((/** @type {any} */ l) => l.rel === 'preload').map((/** @type {any} */ l) => String(l.href).split('?')[0]);
+    });
+    assert.deepEqual(got, wanted, file);
+    seen += wanted.length;
+  }
+  assert.ok(seen >= 6, `Reichweite: ${seen} @import`);
+  const start = await headLinks((loader) => loader.prefetchRoute('/budget', { now: true }));
+  assert.deepEqual(start.filter((l) => l.as === 'style').map((l) => l.href), ['/styles/budget.css', '/styles/split-expenses.css', '/styles/subscriptions.css']);
+});

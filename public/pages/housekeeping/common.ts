@@ -20,7 +20,7 @@ import type { HousekeepingVisit, HousekeepingWorker, TaskTemplate } from './type
 // lokalisierten Monatsnamen (Audit A2-23).
 export function formatMonthLabel(ym: string, opts: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }) {
   if (!/^\d{4}-\d{2}$/.test(String(ym || ''))) return String(ym || '');
-  return new Intl.DateTimeFormat(getLocale(), opts).format(new Date(`${ym}-01T00:00:00`));
+  return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', ...opts }).format(new Date(`${ym}-01T00:00:00`));
 }
 
 /**

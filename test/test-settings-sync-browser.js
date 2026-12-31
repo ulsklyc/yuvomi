@@ -82,8 +82,9 @@ const ACCOUNT = { id: 3, name: 'Nextcloud <b>', caldavUrl: 'https://dav.test/', 
 const TODO = { listUrl: 'https://dav.test/todo/', listName: 'Haushalt <i>', targetModule: 'tasks', enabled: true, defaultAssigneeUserIds: [], writable: true, waitingUploads: 0 };
 const SHOP = { ...TODO, listUrl: 'https://dav.test/shop/', listName: 'Einkauf', targetModule: 'shopping', enabled: false, writable: false };
 
-/** @param {object[]} accounts @param {object[]} [lists] */
-async function openReminders(accounts, lists = []) {
+/** @param {object[]} accounts @param {object[]} [lists] @param {object[]} [outcomes] how the last reminder run ended, per account */
+async function openReminders(accounts, lists = [], outcomes = []) {
+  sheet.answer('GET /calendar/caldav/reminders/status', { data: { accounts: outcomes } });
   sheet.answer('GET /preferences', { data: PREFERENCES });
   sheet.answer('GET /family/members', { data: [{ id: 1, display_name: 'Anna Beispiel' }, { id: 2, display_name: 'Ben Beispiel' }] });
   sheet.answer('GET /calendar/caldav/accounts', { data: accounts });
@@ -180,9 +181,35 @@ test('reminders: syncing reads the accounts again, refreshing asks the remote se
   assert.equal((await sheet.see(refresh)).disabled, false);
 });
 
+test('reminders: the card shows how the reminder run ended, not the calendar run, and a failed sync is no success (#3530)', async () => {
+  const card = `${REMINDERS} .caldav-account-item`;
+  await openReminders([{ ...ACCOUNT, lastErrorReason: 'remote_auth_failed' }], [TODO], [{ id: 3 }]);
+  assert.ok((await sheet.see(card)).text.includes(await sheet.t('settings.connected')), 'the failure of the calendar run belongs to the calendar page');
+  await openReminders([ACCOUNT], [TODO], [{ id: 3, lastErrorReason: 'remote_http_status', lastErrorParams: { status: 503 } }]);
+  const failed = (await sheet.see(card)).text;
+  assert.ok(failed.includes(await sheet.t('settings.syncPartiallyFailed')) && failed.includes(await sheet.t('settings.remoteErrorStatus', { status: 503 })), failed);
+  sheet.answer('POST /calendar/caldav/reminders/sync', { data: { success: true, failedAccounts: [{ id: 3, name: 'x', reason: 'remote_auth_failed' }] } });
+  sheet.answer('GET /calendar/caldav/reminders/status', { data: { accounts: [{ id: 3 }] } });
+  await sheet.click('#reminders-sync-btn');
+  assert.equal(await failedToast(), await sheet.t('settings.reminderSyncFailed'));
+  // The list is read again after the toast; the test ends once the card stands.
+  await sheet.until('the card has its new status', (sel, want) => document.querySelector(sel)?.textContent?.includes(want), card, await sheet.t('settings.connected'));
+});
+
+test('reminders: without an answer on the last run the card says so and claims no connection (#4083)', async () => {
+  const card = `${REMINDERS} .caldav-account-item`;
+  await openReminders([ACCOUNT], [TODO]);
+  sheet.answer('GET /calendar/caldav/reminders/status', refusal(undefined, 500), 500);
+  await sheet.open('/settings/modules/tasks?section=sync-reminders', { role: 'admin' });
+  const { text } = await sheet.see(card);
+  assert.ok(text.includes(await sheet.t('settings.diagnosticsUnknown')) && text.includes(await sheet.t('common.errorServer')), text);
+  assert.ok(!text.includes(await sheet.t('settings.connected')) && text.includes(TODO.listName), text);
+});
+
 test('reminders: an account that does not answer says so on its own card; without accounts there is a second try', async () => {
   sheet.answer('GET /calendar/caldav/accounts/3/reminder-lists', remote('ECONNREFUSED'), 502);
   sheet.answer('GET /preferences', { data: PREFERENCES });
+  sheet.answer('GET /calendar/caldav/reminders/status', { data: { accounts: [] } });
   sheet.answer('GET /calendar/caldav/accounts', { data: [ACCOUNT] });
   await sheet.open('/settings/modules/tasks?section=sync-reminders', { role: 'admin' });
   await sheet.says(`${REMINDERS} .settings-inline-error`, await sheet.t('settings.connectionFailedDetail', { error: 'ECONNREFUSED' }));

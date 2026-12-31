@@ -7236,3 +7236,21 @@ test('#4021: POST and PUT reject end_datetime before start_datetime', async () =
     else process.env.TZ = previousTz;
   }
 });
+
+// #4051: as in PUT (#4027), the end is checked only when the times change.
+test('#4051: an occurrence stored with its end before its start can be renamed, not moved into another inversion', async () => {
+  const send = (/** @type {string} */ method, /** @type {string} */ route, /** @type {Record<string, unknown>} */ body) =>
+    call(method, route, /** @type {any} */ ({ body }));
+  const id = (await send('POST', '/', {
+    title: '4051 old', start_datetime: '2043-03-02T12:00', end_datetime: '2043-03-02T13:00', recurrence_rule: 'FREQ=DAILY',
+  })).body.data.id;
+  db.prepare("UPDATE calendar_events SET end_datetime = '2043-03-02T11:00' WHERE id = ?").run(id);
+  for (const path of ['', '/following']) {
+    const bad = await send('PUT', `/${id}/occurrences/2043-03-04${path}`, { end_datetime: '2043-03-04T10:00' });
+    assert.deepEqual([bad.status, bad.body.reason], [400, 'invalid_occurrence_interval'], path);
+  }
+  for (const [day, path] of [['2043-03-04', ''], ['2043-03-06', '/following'], ['2043-03-02', '/following']]) {
+    const renamed = await send('PUT', `/${id}/occurrences/${day}${path}`, { title: `4051 renamed ${day}` });
+    assert.ok(renamed.status < 300, `${day}${path}: ${JSON.stringify(renamed.body)}`);
+  }
+});

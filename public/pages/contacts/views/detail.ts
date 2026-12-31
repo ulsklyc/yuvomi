@@ -12,7 +12,7 @@ import { rowActionEl } from '/utils/row-action.ts';
 import { birthDateText } from '/utils/birth-date.ts';
 import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { catByKey, catLabel, contactAvatar, contactById, isMemberContact, readOnly, shownName } from '../common.ts';
+import { catByKey, catLabel, categoryIconName, contactAvatar, contactById, isMemberContact, readOnly, shownName } from '../common.ts';
 import { enhanceDetailPhones } from '../phones.ts';
 import { birthdayRowAction, birthdaySuggestionRow } from '../birthday-link.ts';
 import { deleteContact } from '../delete.ts';
@@ -187,7 +187,7 @@ export function renderContactDetail(
         : []),
     },
     { icon: 'quote',      label: t('contacts.nicknameLabel'), value: contact.nickname || '' },
-    { icon: 'folder',     label: t('contacts.categoryLabel'), value: catLabel(contact.category) || '' },
+    { icon: categoryIconName(contact.category), label: t('contacts.categoryLabel'), value: catLabel(contact.category) || '' },
     { icon: 'align-left', label: t('contacts.notesLabel'),    value: contact.notes || '', multiline: true },
   ];
 }

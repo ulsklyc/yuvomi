@@ -305,10 +305,10 @@ docker compose up -d
 
 Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or install on the host, not even Node.js; the image carries the built app.
 
-> **Pinning a version.** Every release is also published under its exact version (`2.103.0`, never
-> moved). Two tags move: `2.102` follows the latest patch of that minor, `main` the current
+> **Pinning a version.** Every release is also published under its exact version (`2.104.0`, never
+> moved). Two tags move: `2.104` follows the latest patch of that minor, `main` the current
 > development state. To pin production to a known-good release,
-> set `image: ghcr.io/ulsklyc/yuvomi:2.103.0` in your compose file and bump it
+> set `image: ghcr.io/ulsklyc/yuvomi:2.104.0` in your compose file and bump it
 > deliberately; `latest` always points at the newest release.
 >
 > **Going back to an earlier release** is the same move in reverse: pin the previous tag and
@@ -324,7 +324,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > image you are about to run is one GitHub built from a release tag of this repository:
 >
 > ```bash
-> cosign verify ghcr.io/ulsklyc/yuvomi:2.103.0 \
+> cosign verify ghcr.io/ulsklyc/yuvomi:2.104.0 \
 >   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 >   --certificate-identity-regexp '^https://github.com/ulsklyc/yuvomi/.github/workflows/docker-publish.yml@refs/tags/v'
 > ```
@@ -333,7 +333,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > anything else means the image is not one this repository released. The `main` tag is
 > signed too, under `refs/heads/main`, which the pattern above deliberately excludes. Tags
 > published before September 2026 carry no signature. Provenance and SBOM travel inside the
-> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.103.0 --format '{{ json .Provenance }}'`.
+> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.104.0 --format '{{ json .Provenance }}'`.
 
 > **Verify a release tarball.** Releases from November 2026 on also carry the app as a tarball,
 > `yuvomi-<version>-dist.tar.gz` (one top-level folder `yuvomi-<version>/`), next to a
@@ -398,7 +398,7 @@ docker compose logs -f
 You should see output like:
 
 ```
-yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.103.0"}
+yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.104.0"}
 yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Environment: production"}
 yuvomi  | {"ts":"...","level":"info","mod":"Sync","msg":"Auto-sync active every 15 minutes."}
 ```
@@ -640,7 +640,7 @@ All configuration happens in the `.env` file. The container reads these values o
 | `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window and address on the credential routes: sign-in, the second factor, and password reset. An account also has a limit of its own, whatever address the attempts come from: 25 passwords and 10 second-factor codes in 15 minutes, or five and two times this value where that is more. "Forgot password" accepts 10 requests per name or address in 15 minutes, or two times this value where that is more | `5` | No |
 | `PASSKEYS_ENABLED` | `false` hides and disables passkeys. They also need an HTTPS origin in `BASE_URL` (`http://localhost` works for development); see [Passkeys](passkeys.md). | `true` | No |
 | `ENABLE_API_DOCS` | In production the `/docs` page returns `404` unless this is `true`; set to `true` to show it to signed-in admins. The OpenAPI document at `/api/v1/openapi.json` and `/openapi.json` stays available to signed-in admins either way. | `false` (`/docs` hidden) | No |
-| `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its `call_api_operation` bridge calls the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
+| `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its tools call the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
 
 Generate a secure `SESSION_SECRET`:
 
@@ -820,7 +820,9 @@ photos after five minutes without activity; each device can choose its own delay
 Account → This
 device**. The administration page can test the connection and
 open an immediate preview. An optional album UUID limits the selection; otherwise Yuvomi uses the
-whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions.
+whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions, also for an
+album; the user of the key needs access to it. A shared album shows the photos of everyone who
+added some.
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
@@ -1591,7 +1593,7 @@ A backup carries the encryption of the installation that wrote it, so a new inst
 Instead, restore with the old installation's key as the **backup key**:
 
 - **Settings → Household → Backup and restore:** upload the file. When it does not open with this installation's key, the dialog asks for the backup key - enter the old installation's `DB_ENCRYPTION_KEY` and restore again.
-- **API:** send the key as base64 of its UTF-8 bytes in the `X-Backup-Key` header of `POST /api/v1/backup/restore`. It is never read from the URL.
+- **API:** send the key as base64 of its UTF-8 bytes in the `X-Backup-Key` header of `POST /api/v1/backup/restore`. It is never read from the URL. The request needs a signed-in browser session with its CSRF token; an API token gets 403 with reason `browser_session_required`. For a script, use the CLI.
 - **CLI:** pass the key on stdin, never as an argument (it would show up in the process list):
 
   ```bash

@@ -355,7 +355,7 @@ test('das Suchfeld bleibt bei 16px - darunter zoomt iOS beim Fokus', () => {
 
 /** Was auf `-hint` endet und nicht unter einem Feld steht - mit Grund. */
 const NOT_A_FIELD = {
-  'form-label__hint': 'Nebensatz IM Label', 'empty-state__hint': 'Leerzustand', 'empty-hint': 'Leerzustand der Fastenhistorie', 'day-view__empty-hint': 'Leerzustand im Zeitraster',
+  'form-label__hint': 'Nebensatz IM Label', 'empty-state__hint': 'Leerzustand', 'day-view__empty-hint': 'Leerzustand im Zeitraster',
   'dashboard-grid-hint': 'Hinweisband beim Anpassen', 'document-dropzone__hint': 'Text IN einer Ablageflaeche', 'document-viewer__unsupported-hint': 'Leerzustand im Betrachter',
   'health-results-hint': 'Erklaerung ueber der Befundtabelle', 'health-overview__export-hint': 'Erklaerung neben dem Export', 'shopping-transfer__hint': 'Einleitung des Blatts',
   'recipe-sidebar__hint': 'Leerzustand der Seitenspalte', 'rw-own__hint': 'Fortschritt auf der eigenen Karte', 'rw-detail-hint': 'Zeile in der Leseansicht',
@@ -534,6 +534,8 @@ const BREAKS_WITHOUT_HYPHENS = {
   'contact-detail__link': 'NO_SYLLABLES', 'document-dropzone__file': 'NO_SYLLABLES', 'folder-upload-preview': 'NO_SYLLABLES', 'folder-upload-tree__name': 'NO_SYLLABLES',
   'fasting-widget__timer': 'NO_SYLLABLES', 'fasting-hero__timer': 'NO_SYLLABLES', 'inventory-detail-list__link': 'NO_SYLLABLES', 'caldav-calendar-source': 'NO_SYLLABLES',
   'settings-db-key__path': 'NO_SYLLABLES', 'item-details__link': 'NO_SYLLABLES', 'note-md-link': 'NO_SYLLABLES',
+  'connect-who': 'NO_SYLLABLES', 'connect-fact__value': 'NO_SYLLABLES', // the host a person checks before agreeing (#4196)
+  'ai-app': 'NO_SYLLABLES', // the same host in the lists of connected apps (#4201)
   'list-row__meta': 'DELIBERATE', // list-row.css: hyphens trennte dort auch, wo eine Leerstelle zum Umbrechen da ist
   'btn': 'LEGACY', 'calendar-all-day-label': 'LEGACY', 'contact-card__sub': 'LEGACY', 'detail-row__value': 'LEGACY', 'document-dropzone__hint': 'LEGACY',
   'documents-folder-browser__toggle-label': 'LEGACY', 'documents-folder-item__name': 'LEGACY', 'document-row__title': 'LEGACY', 'folder-upload-tree__status': 'LEGACY',

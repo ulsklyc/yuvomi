@@ -1354,12 +1354,18 @@
           <div class="form-group">
             <label class="form-label" for="fast-start">
               Startdatum
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
             </label>
             <input :value="2026-03-10T18:00" class="form-input" id="fast-start" name="start" required step="1" type="datetime-local">
           </div>
           <div class="form-group">
             <label class="form-label" for="fast-end">
               Enddatum
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
             </label>
             <input :value="2026-03-11T10:00" class="form-input" id="fast-end" name="end" required step="1" type="datetime-local">
           </div>

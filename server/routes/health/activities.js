@@ -12,6 +12,7 @@ import {
   viewerId, pathId, applyUpdate, badRequest,
   resolveOwner, wallClockInput,
 } from './helpers.js';
+import { answerFeed, wantsFeed } from './change-feed.js';
 import { careAwareClause, writableClause } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { MAX_TYPE } from '../../services/health-fields.js';
@@ -38,7 +39,9 @@ export function listActivities(viewer, query) {
   return db.get().prepare(sql).all(...params);
 }
 
+// GET /activities?user_id=&updated_since=|cursor=&limit=  (change feed, #1002)
 router.get('/activities', validateRequest(), (req, res) => {
+  if (wantsFeed(req)) return answerFeed(req, res, 'activity');
   res.json({ data: listActivities(viewerId(req), req.query) });
 });
 

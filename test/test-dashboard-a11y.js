@@ -814,7 +814,8 @@ test('R14 P2: die Sammelzeile ist verdrahtet, und der Wand-Aufruf sammelt nicht'
 test('R14 P2: mobil bricht die Heute-Zeile nicht neben ihrem Label um, und die violette Haarlinie ist weg', async () => {
   ensureWindow();
   const sheet = markupOf(renderTodayCockpit({ urgentTasks: fiveOverdue().slice(0, 1) }, []));
-  assert.equal(css.value(elementOf(sheet, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: PHONE }), '1', 'eine Zeile Titel auf dem Telefon');
+  assert.equal(css.value(elementOf(sheet, '.today-cockpit-card__value'), '-webkit-line-clamp', { env: { ...PHONE, containers: { 'today-cockpit': 358 } } }), '1',
+    'eine Zeile Titel auf dem Telefon (390px abzueglich Rand); die zwei Zeilen auf schmaleren misst test-large-text.js');
   for (const ctx of [PHONE, DESKTOP]) {
     for (const prop of ['border-top', 'border', 'border-block-start']) {
       const value = css.value(elementOf(sheet, '.today-cockpit'), prop, { env: ctx });

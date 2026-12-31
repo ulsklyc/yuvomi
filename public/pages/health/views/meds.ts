@@ -12,7 +12,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { refillState } from '/utils/health-meds.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -43,7 +43,9 @@ async function mountMeds() {
 
   try {
     await loadHealthMembers(meds, healthState.healthUser);
-    await loadMeds();
+    const current = await loadMeds();
+    meds.loaded = true;
+    if (!current) return;
     meds.error = false;
   } catch (err) {
     console.error('[Health] meds mount error:', err);
@@ -61,11 +63,28 @@ export function withoutPendingSchedules(schedulesByMed: Record<number, Medicatio
   return Object.fromEntries(Object.entries(schedulesByMed).map(([id, rows]) => [id, rows.filter((row) => kept.has(row.id))])) as Record<number, MedicationScheduleRow[]>;
 }
 
+let medsRead = 0;
+
+/**
+ * Reads the medications of the shown person.
+ * @returns false when a newer read or another person came meanwhile (#1951): the medications of one
+ * person never stand under the name of another; the newer read draws
+ */
 async function loadMeds() {
   const startedAt = Date.now();
+  const read = ++medsRead;
+  const person = meds.personId;
+  const isCurrent = () => read === medsRead && person === meds.personId;
   const load = beginLoad('medSchedules');
   const query = meds.personId ? `?user_id=${encodeURIComponent(meds.personId)}` : '';
-  const res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
+  let res;
+  try {
+    res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
+  } catch (err) {
+    if (!isCurrent()) return false;
+    throw err;
+  }
+  if (!isCurrent()) return false;
   const plans = splitMedPlans(res.data, meds.adherenceDays);
   meds.list = plans.list;
   meds.schedulesByMed = withoutPendingSchedules(plans.schedulesByMed, load);
@@ -74,6 +93,7 @@ async function loadMeds() {
   carryHistory();
   // Der Stand ist da: offene Dosis-Versuche fuer diese Medikamente sind geklaert (#2069).
   doseAttempts.confirmedBy(startedAt, meds.list.map((m) => m.id));
+  return true;
 }
 
 /**
@@ -229,7 +249,7 @@ export function wirePrn(root: HTMLElement) {
 
 export function medListMarkup() {
   if (!meds.list.length) {
-    return html`${foreign(emptyHintHTML(t('health.meds.noMeds')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.meds.noMeds'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${meds.list.map(medCardMarkup)}`;
 }
@@ -311,7 +331,7 @@ export function wireMeds() {
 
 async function switchMedsPerson() {
   try {
-    await loadMeds();
+    if (!await loadMeds()) return;
     meds.error = false;
   } catch (err) {
     console.error('[Health] meds load error:', err);
@@ -323,7 +343,7 @@ async function switchMedsPerson() {
 
 export async function reloadMeds() {
   try {
-    await loadMeds();
+    if (!await loadMeds()) return;
     meds.error = false;
   } catch (err) {
     console.error('[Health] meds reload error:', err);

@@ -10,7 +10,7 @@ import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
-import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
+import { announceTransfer, transferMessage, nothingTransferredMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { scaleQuantityText } from '/utils/scale-quantity.ts';
 import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepper.ts';
@@ -25,8 +25,10 @@ import { loadWeek } from '../data.ts';
 import { deleteMeal, mealDeleteScopeQuestion } from '../meal-actions.ts';
 import { wireMealTitleCombobox } from './meal-title-combobox.ts';
 import { refreshCookPicker, showCookForScope, wireCookPicker } from './meal-cook.ts';
+import { wireMealReminder } from './meal-reminder.ts';
 import { mealFormMarkup, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
+import { wireMealTimeFields } from './meal-time.ts';
 import { openMealReadModal } from './meal-read.ts';
 import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
@@ -51,6 +53,14 @@ function wireIngredientRows(ingList: HTMLElement, addIngBtn: HTMLElement) {
   });
 }
 
+function initialModalState(opts: MealModalOptions) {
+  return {
+    ...opts,
+    cookTouched: false,
+    initialReminder: null,
+  };
+}
+
 export function openMealModal(opts: MealModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil FAB,
   // Tagesknopf, leerer Platz, Leerzustand, Rezept-Spalte und Karte alle diesen
@@ -61,9 +71,7 @@ export function openMealModal(opts: MealModalOptions) {
     if (opts?.mode === 'edit' && opts.meal) openMealReadModal(opts.meal);
     return;
   }
-  // `cookTouched`: hat jemand in DIESEM Dialog den Koch gewaehlt? Siehe
-  // wireCookPicker() - mit jedem Oeffnen wieder false.
-  state.modal = { ...opts, cookTouched: false };
+  state.modal = initialModalState(opts);
   const { mode, meal } = opts;
   const isEdit = mode === 'edit';
 
@@ -87,6 +95,7 @@ export function openMealModal(opts: MealModalOptions) {
     initialFocus: isEdit ? 'edit' : 'first-field',
     onSave(panel) {
       wireMealTypeChips(panel);
+      const showTimeForScope = wireMealTimeFields(panel, meal);
       // Zutaten
       const ingList   = panel.querySelector('#ingredient-list');
       const addIngBtn = panel.querySelector('#add-ingredient-btn');
@@ -245,7 +254,7 @@ export function openMealModal(opts: MealModalOptions) {
               message: transferMessage('meals.transferSuccess', {
                 added: res.data.transferred,
                 updated: res.data.updated ?? 0,
-                skipped: res.data.skipped ?? 0,
+                skipped: res.data.skipped ?? 0, usual: res.data.usual_skipped ?? 0,
                 list: state.lists.find((l) => l.id === listId)?.name ?? '',
               }),
               addedIds: res.data.added_ids ?? [],
@@ -268,7 +277,7 @@ export function openMealModal(opts: MealModalOptions) {
             } else {
               btn.disabled = false;
             }
-            showToast(t('kitchen.transferAllPresent'), 'info');
+            showToast(nothingTransferredMessage({ skipped: res.data.skipped, usual: res.data.usual_skipped }), 'info');
           }
         } catch (err) {
           showToast(errorSentence(err), 'danger');
@@ -289,13 +298,12 @@ export function openMealModal(opts: MealModalOptions) {
       editScopeSelect?.addEventListener('change', () => {
         repeatUntilGroup.hidden = editScopeSelect.value !== 'series';
         showCookForScope(panel, meal);
+        showTimeForScope();
       });
 
       wireCookPicker(panel);
-      if (membersMissing) {
-        refreshCookPicker(panel, isEdit ? meal : null)
-          .catch((err) => console.error('[Meals] refreshCookPicker Fehler:', err));
-      }
+      wireMealReminder(panel, isEdit ? meal : null, opts.date);
+      if (membersMissing) refreshCookPicker(panel, isEdit ? meal : null).catch((err) => console.error('[Meals] refreshCookPicker Fehler:', err));
 
       panel.querySelector('#modal-cancel').addEventListener('click', closeModal);
       /* EIN ABGEBROCHENES SERIEN-LOESCHEN NAHM DEN EDITOR MIT (Codex an #1485):

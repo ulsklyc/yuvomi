@@ -79,6 +79,7 @@ const { baseUrl: BASE } = await startTestServer({
     OPENWEATHER_API_KEY: '', OPENWEATHER_CITY: '', OPENWEATHER_UNITS: '',
     MS_CLIENT_ID: '', MS_CLIENT_SECRET: '', MS_REDIRECT_URI: '',
     GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', GOOGLE_REDIRECT_URI: '',
+    BASE_URL: '', // ai_apps_visible
   },
 });
 
@@ -336,6 +337,7 @@ const GET_STATES = {
       tasks_show_creator: '1',
       tasks_default_points: '15',
       tasks_late_decay_enabled: '1',
+      ai_connect_enabled: '1',
       countdown_grace_days: '0',
       schedule_hidden_templates: '["school","university"]',
       weather_provider: 'open-meteo',
@@ -392,6 +394,7 @@ const GET_STATES = {
       tasks_show_creator: 'true',
       tasks_default_points: '-5',
       tasks_late_decay_enabled: 'x',
+      ai_connect_enabled: 'true',
       countdown_grace_days: '500',
       schedule_hidden_templates: '"work"',
       weather_provider: 'darksky',
@@ -447,11 +450,12 @@ const HOUSEHOLD_KEYS = [
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
   'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions', 'holiday_last_sync',
+  'ai_connect_enabled',
 ];
 const PERSONAL_KEYS = Object.keys(personalValid('x', 0)).map((key) => key.replace(/:user:x$/, ''));
 
 test('the valid and the invalid GET seed set every storage key of the route', () => {
-  assert.equal(HOUSEHOLD_KEYS.length, 45);
+  assert.equal(HOUSEHOLD_KEYS.length, 46);
   assert.equal(PERSONAL_KEYS.length, 21);
   for (const state of ['valid', 'invalid']) {
     const keys = Object.keys(GET_STATES[state].seed);
@@ -616,6 +620,8 @@ const PUT_CASES = [
   { name: 'tasks_default_points too large', body: { tasks_default_points: 10001 } },
   { name: 'tasks_late_decay_enabled true', body: { tasks_late_decay_enabled: true } },
   { name: 'tasks_late_decay_enabled not boolean', body: { tasks_late_decay_enabled: 'x' } },
+  { name: 'ai_connect_enabled true', body: { ai_connect_enabled: true } },
+  { name: 'ai_connect_enabled not boolean', body: { ai_connect_enabled: 'true' } },
   { name: 'countdown_grace_days zero', body: { countdown_grace_days: 0 } },
   { name: 'countdown_grace_days ninety', body: { countdown_grace_days: 90 } },
   { name: 'countdown_grace_days negative', body: { countdown_grace_days: -1 } },
@@ -787,6 +793,7 @@ const CHECK_ORDER = [
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_units', 'weather_auto_locate', 'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',
   'holiday_public_color', 'holiday_school_color', 'holiday_extra_regions',
+  'ai_connect_enabled',
 ];
 
 /** The first recorded single-field case of `field` that the admin got a 400 for. */
@@ -814,12 +821,12 @@ test('order: for every two neighbours in the check order, the first one\'s refus
   assert.deepEqual(mismatches, []);
 });
 
-test('the empty-patch answer is the GET answer without weather_source and screensaver_enabled', async () => {
+test('the empty-patch answer is the GET answer without what only the route adds', async () => {
   for (const role of ['admin', 'member']) {
     restore();
     const got = await http('GET', '/api/v1/preferences', { headers: HEADERS[role] });
     const put = await http('PUT', '/api/v1/preferences', { headers: HEADERS[role], body: {} });
-    const { weather_source: _ws, screensaver_enabled: _se, ...rest } = got.body.data;
+    const { weather_source: _ws, screensaver_enabled: _se, ai_apps_visible: _ai, ...rest } = got.body.data;
     assert.deepEqual(put.body.data, rest, role);
   }
 });
@@ -1061,7 +1068,7 @@ test('health_prevention_notify_caregivers: a failing sync is only logged, the pa
 // --------------------------------------------------------------------------
 
 /** GET fields the route builds itself (they need a service or the request). */
-const ROUTE_VIEWS = ['weather_source', 'screensaver_enabled', 'display_device_settings'];
+const ROUTE_VIEWS = ['weather_source', 'screensaver_enabled', 'ai_apps_visible', 'display_device_settings'];
 
 /** Every field of a GET answer, over every recorded state and role. */
 const GET_FIELDS = [...new Set(Object.values(EXPECTED.get).flatMap((byRole) => Object.values(byRole)
@@ -1080,8 +1087,8 @@ const SINGLE_FIELD_CASES = Object.groupBy(
 
 const catalogByField = () => new Map(settingsCatalog().map((entry) => [entry.field, entry]));
 
-test('registry: the measured fields are what this suite expects (58 PUT fields, the route views)', () => {
-  assert.equal(PUT_FIELDS.length, 58, PUT_FIELDS.join(', '));
+test('registry: the measured fields are what this suite expects (59 PUT fields, the route views)', () => {
+  assert.equal(PUT_FIELDS.length, 59, PUT_FIELDS.join(', '));
   for (const field of PUT_FIELDS) assert.ok(SINGLE_FIELD_CASES[field]?.length, `a single-field case for ${field}`);
   for (const view of ROUTE_VIEWS) assert.ok(GET_FIELDS.includes(view), view);
 });
@@ -1211,7 +1218,7 @@ test('registry: readSettings and readSetting answer what GET answered on the rec
     for (const role of ['admin', 'member']) {
       restore();
       applySeed(GET_STATES[state].seed, role);
-      const { weather_source: _ws, screensaver_enabled: _se, ...recorded } = EXPECTED.get[state][role].body.data;
+      const { weather_source: _ws, screensaver_enabled: _se, ai_apps_visible: _ai, ...recorded } = EXPECTED.get[state][role].body.data;
       assert.deepEqual(readSettings(db, USER_IDS[role]), recorded, `${state} ${role}`);
       for (const [field, value] of Object.entries(recorded)) {
         assert.deepEqual(readSetting(db, field, USER_IDS[role]), value, `${state} ${role} ${field}`);

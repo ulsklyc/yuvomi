@@ -15,6 +15,7 @@ import type { ModuleApp } from '../shell/module-app.ts';
 // ONE permission store.
 import { canAccessNavModule } from '../permissions.ts';
 import { moduleDisplayLabel, resolveExtensionLabel } from '../utils/extension-i18n.ts';
+import { aiAppsVisible } from './ai-apps-visibility.ts';
 
 export const SETTINGS_STORAGE_KEY = 'yuvomi:settings:path';
 export const LEGACY_SETTINGS_STORAGE_KEY = 'yuvomi:settings:tab';
@@ -62,6 +63,8 @@ export interface SettingsSection {
   adminOnly: boolean;
   loader: () => Promise<SettingsSheetModule>;
   props?: { part: string };
+  /** A section of a sheet without a right of its own (the kitchen): the nav module it needs. */
+  module?: string;
   /** The section of an extension module: its render() gets `app`. */
   extension?: boolean;
 }
@@ -97,6 +100,8 @@ export interface SettingsLeaf {
   module?: string;
   moduleStatus?: boolean;
   placement?: 'end';
+  /** `false`: the sheet stands in neither the list nor the search, and opens only under its address. */
+  listed?: () => boolean;
   extensionModule?: ExtensionModule;
 }
 
@@ -359,6 +364,18 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     adminOnly: false,
     loader: () => import('/settings/pages/personal-weather.ts'),
   },
+  {
+    id: 'personal-ai',
+    sheetId: 'personal-ai',
+    scope: 'mine',
+    labelKey: 'settings.aiApps.title',
+    descriptionKey: 'settings.aiApps.description',
+    options: [
+      'settings.aiApps.ownTitle',
+    ],
+    adminOnly: false,
+    loader: () => import('/settings/pages/personal-ai.ts'),
+  },
 
   // ── Household ──────────────────────────────────────────────────────────────
   {
@@ -454,6 +471,21 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     ],
     adminOnly: true,
     loader: () => import('/settings/pages/admin-api.ts'),
+  },
+  {
+    // The household switch for AI apps, ending all connections, the apps registered by hand (#4201).
+    id: 'admin-ai-apps',
+    sheetId: 'admin-api',
+    scope: 'household',
+    labelKey: 'settings.aiApps.title',
+    descriptionKey: 'settings.aiApps.adminDescription',
+    options: [
+      'settings.aiApps.switchLabel',
+      'settings.aiApps.endAll',
+      'settings.aiApps.clientsTitle',
+    ],
+    adminOnly: true,
+    loader: () => import('/settings/pages/admin-ai-apps.ts'),
   },
   {
     // Server-wide service connection whose credentials the browser never sees (#693).
@@ -726,6 +758,20 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     loader: () => import('/settings/pages/modules-kitchen.ts'),
   },
   {
+    // The meal plan as a calendar feed (#1759). The token hangs on the member's own users row, the
+    // route has no admin check; the kitchen has no right of its own, so the section names its module.
+    id: 'feed-meals',
+    sheetId: 'module-kitchen',
+    scope: 'mine',
+    module: 'meals',
+    labelKey: 'settings.mealFeedTitle',
+    descriptionKey: 'settings.mealFeedDescription',
+    options: [{ key: 'settings.mealFeedTitle', terms: ['ICS', 'iCal'] }],
+    adminOnly: false,
+    loader: () => import('/settings/pages/personal-feeds.ts'),
+    props: { part: 'meals' },
+  },
+  {
     // Any member may change it, like the date format (server/settings/registry.ts, #3791).
     id: 'options-contacts',
     sheetId: 'module-contacts',
@@ -943,6 +989,7 @@ export const SETTINGS_LEAVES = freezeEntries<SettingsLeaf>([
   { id: 'personal-device', domainId: 'personal', path: '/settings/personal/device', labelKey: 'settings.pageDevice', descriptionKey: 'settings.pageDeviceDescription', icon: 'smartphone' },
   { id: 'personal-notifications', domainId: 'personal', path: '/settings/personal/notifications', labelKey: 'settings.pageNotifications', descriptionKey: 'settings.pageNotificationsDescription', icon: 'bell' },
   { id: 'personal-weather', domainId: 'personal', path: '/settings/personal/weather', labelKey: 'settings.pageWeather', descriptionKey: 'settings.pageWeatherDescription', icon: 'cloud-sun' },
+  { id: 'personal-ai', domainId: 'personal', path: '/settings/personal/ai', labelKey: 'settings.aiApps.title', descriptionKey: 'settings.aiApps.description', icon: 'bot', listed: aiAppsVisible },
   // Household
   { id: 'admin-family', domainId: 'admin', path: '/settings/admin/family', labelKey: 'settings.pageFamilyRoles', descriptionKey: 'settings.pageFamilyRolesDescription', icon: 'users' },
   { id: 'admin-permissions', domainId: 'admin', path: '/settings/admin/permissions', labelKey: 'settings.pagePermissions', descriptionKey: 'settings.pagePermissionsDescription', icon: 'shield-check' },
@@ -1042,7 +1089,8 @@ const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = Object.freeze({
 const isAdminUser = (user: SettingsUser | null | undefined): boolean => user?.role === 'admin';
 
 function sectionVisible(section: SettingsSection, user: SettingsUser | null | undefined): boolean {
-  return !section.adminOnly || isAdminUser(user);
+  return (!section.adminOnly || isAdminUser(user))
+    && (!section.module || canAccessNavModule(section.module));
 }
 
 /** The sections of a sheet in display order: first "Fuer mich" (for me), then the household. */
@@ -1050,6 +1098,37 @@ export function settingsSheetSections(sheet: SettingsLeaf | null | undefined, us
   const sections = allSettingsSections().filter((section) => section.sheetId === sheet?.id
     && (all || sectionVisible(section, user)));
   return SETTINGS_SCOPES.flatMap((scope) => sections.filter((section) => section.scope === scope));
+}
+
+const sectionModuleCache = new WeakMap<SettingsSection, Promise<SettingsSheetModule>>();
+
+/**
+ * Loads a settings section module once and shares the pending/resolved promise.
+ * Rejected loads are dropped from the cache so retry tries again.
+ */
+export function loadSettingsSection(section: SettingsSection): Promise<SettingsSheetModule> {
+  const cached = sectionModuleCache.get(section);
+  if (cached) return cached;
+  const pending = Promise.resolve().then(() => section.loader()).catch((error) => {
+    sectionModuleCache.delete(section);
+    throw error;
+  });
+  sectionModuleCache.set(section, pending);
+  return pending;
+}
+
+/**
+ * Starts importing the visible section modules for a settings sheet ahead of click.
+ * Swallows errors because speculative warming must not produce unhandled rejections.
+ */
+export function warmSettingsLeaf(leafOrId: SettingsLeaf | string | null | undefined, user: SettingsUser | null = null): void {
+  const leaf = typeof leafOrId === 'string'
+    ? allSettingsLeaves().find((entry) => entry.id === leafOrId) ?? null
+    : leafOrId ?? null;
+  if (!leaf || !sheetVisible(leaf, user)) return;
+  for (const section of settingsSheetSections(leaf, user)) {
+    loadSettingsSection(section).catch(() => {});
+  }
 }
 
 /**
@@ -1062,10 +1141,9 @@ export function settingsSheetSections(sheet: SettingsLeaf | null | undefined, us
  * rights full access applies. `read` stays visible; whether the sheets there are still operable is
  * open (#1265).
  *
- * The kitchen has no right of its own (it combines meals, shopping and pantry) and therefore always
- * stays. That holds as long as its sheet only shows admin sections - admins are never restricted.
- * Once it gets a section for members, the rule "open as long as one of the four modules is open" is
- * needed here.
+ * The kitchen has no right of its own (it combines meals, shopping and pantry), so the sheet itself
+ * always passes here. Its one section for members (`feed-meals`) names its module (`module`,
+ * sectionVisible()), and a sheet without a visible section is hidden anyway.
  */
 function sheetModuleAccessible(sheet: SettingsLeaf | null | undefined): boolean {
   return !sheet?.module || canAccessNavModule(sheet.module);
@@ -1073,6 +1151,11 @@ function sheetModuleAccessible(sheet: SettingsLeaf | null | undefined): boolean 
 
 function sheetVisible(sheet: SettingsLeaf, user: SettingsUser | null | undefined): boolean {
   return sheetModuleAccessible(sheet) && settingsSheetSections(sheet, user).length > 0;
+}
+
+/** Visible and in the list. A sheet that is not listed still opens under its address (findSettingsLeaf). */
+function sheetListed(sheet: SettingsLeaf, user: SettingsUser | null | undefined): boolean {
+  return sheetVisible(sheet, user) && (sheet.listed?.() ?? true);
 }
 
 /* THE MODULE SHEETS FOLLOW THE SIDEBAR (R14, A7 P3). They stood in the order of this file - budget
@@ -1090,7 +1173,7 @@ function currentModuleOrder(): string[] {
  * module) closes the list).
  */
 export function settingsSheetsForDomain(domainId: string, user: SettingsUser | null | undefined, { moduleOrder = currentModuleOrder() }: { moduleOrder?: readonly string[] } = {}): SettingsLeaf[] {
-  const visible = allSettingsLeaves().filter((sheet) => sheet.domainId === domainId && sheetVisible(sheet, user));
+  const visible = allSettingsLeaves().filter((sheet) => sheet.domainId === domainId && sheetListed(sheet, user));
   const end = visible.filter((sheet) => sheet.placement === 'end');
   const sheets = visible.filter((sheet) => sheet.placement !== 'end');
   if (!sheets.some((sheet) => sheet.module)) return [...sheets, ...end];
@@ -1215,7 +1298,7 @@ export function readStoredSettingsDestination(user: SettingsUser | null | undefi
   // Return the canonical path, not the stored one: a target stored before the IA rework should land at
   // the new place, not on the old URL.
   const leaf = findSettingsLeaf(current, user);
-  if (leaf) return leaf.path;
+  if (leaf && sheetListed(leaf, user)) return leaf.path;
   const legacy = storage.getItem(LEGACY_SETTINGS_STORAGE_KEY);
   const migrated = migrateLegacySettingsTab(legacy);
   if (migrated) {
@@ -1299,7 +1382,7 @@ export function searchSettings(query: string | null | undefined, { user, transla
   const needle = normalizeSettingsSearch(String(query ?? '').trim());
   if (!needle) return { leaves: [], sections: [], options: [] };
   const domainLabels = new Map(filterSettingsDomains(user).map((domain): [string, string] => [domain.id, translate(domain.labelKey)]));
-  const visible = allSettingsLeaves().filter((leaf) => domainLabels.has(leaf.domainId) && sheetVisible(leaf, user));
+  const visible = allSettingsLeaves().filter((leaf) => domainLabels.has(leaf.domainId) && sheetListed(leaf, user));
   const hit = (text: string) => normalizeSettingsSearch(text).includes(needle);
 
   const leaves = visible.filter((leaf) => hit(

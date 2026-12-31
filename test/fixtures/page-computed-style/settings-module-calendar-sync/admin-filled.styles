@@ -4222,7 +4222,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            h4.settings-provider__name
+                            h3.settings-provider__name
                               box-sizing: border-box
                               margin-top: 0px
                               margin-bottom: 0px
@@ -4486,7 +4486,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            h4.settings-provider__name
+                            h3.settings-provider__name
                               box-sizing: border-box
                               margin-top: 0px
                               margin-bottom: 0px
@@ -4550,7 +4550,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            h4.settings-provider__name
+                            h3.settings-provider__name
                               box-sizing: border-box
                               margin-top: 0px
                               margin-bottom: 0px

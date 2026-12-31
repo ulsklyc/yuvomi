@@ -14,13 +14,21 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { DESKTOP } from './css-cascade.js';
+import { DESKTOP, PHONE } from './css-cascade.js';
+import { val } from './drawn-masters.js';
 import { appCss, one, withShell } from './drawn-app.js';
+import { until } from './overview-harness/stage.js';
 
 // Der Loader der Suiten antwortet auf jedes Bewegungs-Token mit dem Rueckfall des Aufrufers - gleich, wonach er
 // fragt. Hier zaehlt, WELCHES Token eine Bewegung liest: diese Suite nimmt den echten Leser.
 const TOKENS = new URL('../public/utils/motion-tokens.ts', import.meta.url).href;
-registerHooks({ resolve: (specifier, context, next) => (specifier === '/utils/motion-tokens.ts' ? { url: TOKENS, shortCircuit: true } : next(specifier, context)) });
+// Und der Router nimmt die echten Erinnerungen: die Attrappe kennt nur ihr `refresh`.
+const REMINDERS = new URL('../public/reminders.ts', import.meta.url).href;
+registerHooks({ resolve: (specifier, context, next) => {
+  if (specifier === '/utils/motion-tokens.ts') return { url: TOKENS, shortCircuit: true };
+  if (specifier === '/reminders.ts' && context.parentURL?.endsWith('/public/router.ts')) return { url: REMINDERS, shortCircuit: true };
+  return next(specifier, context);
+} });
 
 /** @type {any} */
 const G = globalThis;
@@ -46,10 +54,10 @@ const PAGE = `data:text/javascript,${encodeURIComponent('export const render = (
 
 /**
  * Ein Wechsel nach `/notes` durch den echten `renderPage()`, mit einem Browser, der View Transitions kann.
- * @param {any} doc @param {(el: any) => unknown} render @param {{ from?: string | null, to?: string, scroll?: number, onStart?: () => void, finished?: Promise<unknown> }} [opts]
+ * @param {any} doc @param {(el: any, ctx?: any) => unknown} render @param {{ from?: string | null, to?: string, scroll?: number, onStart?: () => void, finished?: Promise<unknown>, route?: Record<string, any> }} [opts]
  *   `onStart`: der Browser nimmt das alte Bild auf; `finished`: das Ende der Transition, sonst gleich nach dem Tausch
  */
-async function turnTo(doc, render, { from = '/tasks', to = '/notes', scroll = 0, onStart = () => {}, finished } = {}) {
+async function turnTo(doc, render, { from = '/tasks', to = '/notes', scroll = 0, onStart = () => {}, finished, route = {} } = {}) {
   const { renderPage } = await import('../public/shell/router/render-page.ts');
   const { shellState } = await import('../public/shell/router/state.ts');
   // Die Shell steht schon, gebaut fuer das angemeldete Konto (drawn-app.js).
@@ -68,7 +76,7 @@ async function turnTo(doc, render, { from = '/tasks', to = '/notes', scroll = 0,
   doc.visibilityState = 'visible';
   // Der Browser kennt Uebergangstypen: sonst reicht swapPage keinen durch, und ein eigener Typ fiele hier nie auf.
   const css = { escape: G.CSS?.escape ?? String, supports: () => true };
-  await withGlobals({ __casePage: render, CSS: css, matchMedia: media(/^$/), location: { pathname: to, search: '', hash: '', href: `http://localhost${to}` } }, () => renderPage(/** @type {any} */ ({ path: to, page: PAGE, module: null, requiresAuth: true }), from, scroll));
+  await withGlobals({ __casePage: render, CSS: css, matchMedia: media(/^$/), location: { pathname: to, search: '', hash: '', href: `http://localhost${to}` } }, () => renderPage(/** @type {any} */ ({ path: to, page: PAGE, module: null, requiresAuth: true, ...route }), from, scroll));
   await settle();
   return picture;
 }
@@ -108,6 +116,59 @@ test('D1: das neue Bild wartet auf den Render der Seite - samt gemerktem Scrolls
     assert.ok(picture, 'Reichweite: der Wechsel lief als View Transition');
     assert.match(picture.html, /Inhalt/, 'das neue Bild zeigt das Skelett');
     assert.deepEqual([picture.scroll, picture.fab], [240, 1], 'Scrollstand und FAB kommen nach dem Bild');
+  });
+});
+
+test('der FAB steht, bevor die Daten da sind, und der einer verlassenen Seite geht auch dann, wenn die neue keinen hat', async () => {
+  await withShell({}, async ({ doc, app }) => {
+    const count = () => app.querySelectorAll('#fab-layer .page-fab').length;
+    /** @type {(value?: unknown) => void} */
+    let loaded = () => {};
+    const data = new Promise((r) => { loaded = r; });
+    const turn = turnTo(doc, (el) => { el.insertAdjacentHTML('beforeend', FAB); return data; });
+    for (let i = 0; i < 100 && !count(); i += 1) await new Promise((r) => { setTimeout(r, 5); });
+    assert.equal(count(), 1, 'eine langsame Antwort haelt die Primaeraktion nicht zurueck');
+    loaded();
+    await turn;
+    await turnTo(doc, () => {}, { from: '/notes', to: '/tasks' });
+    assert.equal(count(), 0, 'sonst legte er auf der naechsten Seite noch eine Notiz an');
+  });
+});
+
+test('PAGE-012: was das Manifest einer Erweiterung zu ihrer Seite sagt, steht an ihrer Wurzel - ein fremder Modus wird keine Klasse', async () => {
+  /** @type {[Record<string, unknown> | undefined, string, string | undefined][]} */
+  const cases = [
+    [{ composition: 'data', width: 'wide' }, 'data', 'wide'],
+    [{ composition: 'full' }, 'full', undefined],
+    [{ composition: 'x" onclick="' }, 'reading', undefined],
+  ];
+  for (const [page, mode, width] of cases) {
+    await withShell({}, async ({ doc, app }) => {
+      /** @type {any[]} */
+      const calls = [];
+      await turnTo(doc, (el, ctx) => { calls.push([el, ctx]); }, { route: { thirdPartyModule: { id: 'demo', label: 'Demo', page } } });
+      assert.equal(calls.length, 1, 'die Seite der Erweiterung zeichnet');
+      const [root, context] = calls[0];
+      assert.ok(one(app, '#main-content').contains(root));
+      assert.deepEqual([root.classList.contains('app-page'), root.className.match(/app-page--\S+/g), root.dataset.composition, root.dataset.pageWidth], [true, [`app-page--${mode}`], mode, width], JSON.stringify(page));
+      assert.deepEqual(context.page, page, 'das Modul erfaehrt, was es erklaert hat');
+      assert.ok(context.signal instanceof AbortSignal, 'und bekommt das Signal seines Aufbaus (#976)');
+    });
+  }
+});
+
+test('jeder Seitenaufbau bekommt ein eigenes Signal, und das vorige ist abgebrochen, bevor der naechste zeichnet (#976)', async () => {
+  await withShell({}, async ({ doc }) => {
+    /** @type {any[]} */
+    const calls = [];
+    const draw = (/** @type {any} */ _el, /** @type {any} */ ctx) => { calls.push({ signal: ctx.signal, before: calls.map((c) => c.signal.aborted) }); };
+    await turnTo(doc, draw);
+    // Auch derselbe Pfad noch einmal ist ein neuer Aufbau.
+    await turnTo(doc, draw);
+    await turnTo(doc, draw, { from: '/notes', to: '/tasks' });
+    assert.deepEqual(calls.map((c) => c.before), [[], [true], [true, true]], 'Timer der verlassenen Seite liefen in die neue hinein');
+    assert.equal(new Set(calls.map((c) => c.signal)).size, 3);
+    assert.equal(calls[2].signal.aborted, false);
   });
 });
 
@@ -220,7 +281,7 @@ test('R22-F: ein Wechsel fragt nur nach laufenden Ausfahrten, wenn das Mehr-Blat
   }));
 });
 
-/** Ein Zug am Blatt nach unten, ohne loszulassen. @param {any} sheet */
+/** Ein Zug am Blatt nach unten; loslassen kann, was zurueckkommt. @param {any} sheet */
 function pull(sheet) {
   let clock = 1000;
   const touch = (/** @type {string} */ type, /** @type {number} */ y) => {
@@ -230,6 +291,7 @@ function pull(sheet) {
   touch('touchstart', 300);
   touch('touchmove', 330);
   touch('touchmove', 360);
+  return touch;
 }
 
 test('Blatt-Geste: beide Blaetter reichen ihren Grund durch - er verblasst mit dem Zug', async () => {
@@ -250,6 +312,29 @@ test('Blatt-Geste: beide Blaetter reichen ihren Grund durch - er verblasst mit d
     _wireSheetSwipe(panel);
     pull(panel);
     assert.ok(Number(/** @type {any} */ (one(doc.body, '.modal-overlay__scrim')).style.getPropertyValue('--sheet-pull')) > 0, 'Dialog: der Grund bleibt beim Zug voll stehen');
+  });
+});
+
+test('Blatt-Geste: das Mehr-Blatt schliesst per Zug und steht beim naechsten Oeffnen wieder in Ruhelage; ein kurzer Zug federt zurueck', async () => {
+  await withShell({}, async ({ doc, app }) => {
+    const sheet = /** @type {any} */ (one(app, '#more-sheet'));
+    // Ohne Web Animations federt es ueber die Transition auf `translate`, mit Dauer und Kurve der Tokens.
+    const [ms, curve] = ['--duration-lg', '--ease-out'].map((name) => appCss().resolve(`var(${name})`));
+    const springs = () => [PHONE, { ...PHONE, supports: false }].every((env) => val(appCss(), sheet, 'transition', env)?.includes(`translate ${ms} ${curve}`));
+    assert.ok(springs(), 'das geschlossene Blatt');
+    doc.rectOf = (/** @type {any} */ el) => (el === sheet ? { left: 0, top: 300, width: 390, height: 500 } : null);
+    for (const [weg, zu] of /** @type {[number, boolean][]} */ ([[375, false], [500, true]])) {
+      openMore(app);
+      assert.ok(springs(), 'das offene Blatt');
+      const touch = pull(sheet);
+      // Langsam zu Ende gezogen: der Weg entscheidet, nicht das Tempo.
+      for (let i = 0; i < 10; i += 1) touch('touchmove', weg);
+      touch('touchend', weg);
+      assert.equal(sheet.getAttribute('aria-hidden') === 'true', zu, `Zug bis ${weg}`);
+      // Die Marke des Zugs faellt mit dem Ende der Feder; bis dahin steht die Transition still.
+      await until(() => !sheet.style.translate && !sheet.hasAttribute('data-sheet-drag'), `Zug bis ${weg}: das Blatt behaelt seinen Versatz`);
+      if (!zu) one(app, '#more-btn').click();
+    }
   });
 });
 
@@ -343,4 +428,27 @@ test('DW-P2-2: Kacheln und Raster gleiten auf --ease-out und den Dauer-Tokens - 
     const [shift] = /** @type {any[]} */ (doc.animations.slice(from));
     assert.deepEqual(shift?.timing, { duration: 251, easing: tokens['--ease-out'] }, 'Raster');
   }));
+});
+
+// ------------------------------------------------------------------
+// Der Router selbst. Zuletzt: er bleibt danach mit seinen Teilen verbunden.
+// ------------------------------------------------------------------
+
+test('jedes Sitzungsende am Router leert den Offline-Cache, das gemeldete wie das eigene', async () => {
+  let cleared = 0;
+  await withShell({}, async () => {
+    // Der Router startet beim Laden: ein Server, der niemanden kennt, laesst ihn auf der Anmeldung stehen.
+    const nobody = async () => ({ status: 401, ok: false, headers: { get: () => null, has: () => false }, json: async () => ({}) });
+    await withGlobals({ fetch: nobody, __clearApiCache: () => { cleared += 1; } }, async () => {
+      await import('../public/router.ts');
+      const { clearSession } = await import('../public/shell/navigation.ts');
+      await settle();
+      cleared = 0;
+      clearSession();
+      assert.equal(cleared, 1, 'die Seite beendet die Sitzung (Abmelden)');
+      G.window.dispatchEvent({ type: 'auth:expired' });
+      assert.equal(cleared, 2, 'der Server beendet sie (401)');
+      await settle();
+    });
+  });
 });

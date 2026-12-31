@@ -40,7 +40,7 @@ function nameDayDayOptions(month: string, selectedDay = '') {
 
 export function renderNameDayField(birthday: Pick<Birthday, 'name_day'> | null = null) {
   const [selectedMonth = '', selectedDay = ''] = String(birthday?.name_day || '').split('-');
-  const monthFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' });
+  const monthFormatter = new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'long', timeZone: 'UTC' });
   const months = Array.from({ length: 12 }, (_, index) => {
     const value = String(index + 1).padStart(2, '0');
     const label = monthFormatter.format(new Date(Date.UTC(2000, index, 1)));
@@ -73,6 +73,6 @@ export function renderNameDayField(birthday: Pick<Birthday, 'name_day'> | null =
 export function nameDayReadText(nameDay: string | null | undefined) {
   const [month, day] = String(nameDay || '').split('-').map(Number);
   if (!month || !day) return '';
-  return new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', day: 'numeric', month: 'long', timeZone: 'UTC' })
     .format(new Date(Date.UTC(2000, month - 1, day)));
 }

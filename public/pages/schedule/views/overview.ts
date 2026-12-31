@@ -228,8 +228,8 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
   // Haushaltshilfe. Markup und Reset-Regel aus dem EINEN Baustein
   // (utils/period-stepper.ts); "Heute" steht nur, wenn der heutige Tag NICHT
   // zu sehen ist. Die Reihenfolge steht im MARKUP (= Tab-Folge).
-  // Drei Kinder des Center-Slots im Kopf (renderPage): Zeitraum, Woche/Tag,
-  // Personen. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
+  // Der Center-Slot des Kopfs (renderPage): Zeitraum, dann Woche/Tag und
+  // Personen in einem Kasten, der nur am Telefon einer ist. Bis R24 S7b eine klebende Inhaltszeile (`.schedule-overview__dock`).
   return html`<div class="schedule-overview__stepper" role="group" aria-label="${weekLabel}">${foreign(periodStepperHtml({
       prev: { label: t(scheduleMod.overview.viewMode === 'day' ? 'calendar.prevDay' : 'calendar.prevWeek'), keys: periodArrowKeys().prev, attrs: { 'data-action': 'overview-week', 'data-direction': 'prev' } },
       value: { className: `schedule-overview__week-label${showsToday ? '' : ' period-stepper__value--away'}`, text: weekLabel, live: true },
@@ -237,8 +237,8 @@ function overviewToolbarHtml(weekDays: string[]): Markup {
       reset: { label: t('calendar.today'), current: showsToday, attrs: { 'data-action': 'overview-week', 'data-direction': 'today' } },
     }))}
     </div>
-    ${viewToggle}
-    ${overviewPeopleButtonHtml()}`;
+    <div class="schedule-overview__tools">${viewToggle}
+    ${overviewPeopleButtonHtml()}</div>`;
 }
 
 export function renderOverview(): Markup {

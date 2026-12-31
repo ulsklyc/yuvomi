@@ -11,7 +11,7 @@
  * der Pfad ohne Query), sonst mit `{ data: [] }`; ein Schreibweg antwortet mit
  * `{ data: {} }`. `opened` sammelt, was openModal() bekam; sein Inhalt steht im
  * Dokument (`.modal-panel`), seine Verdrahtung (`onSave`) laeuft nicht. `details`
- * sammelt die geoeffneten Leseansichten. Layout gibt es nicht, ausser der Fall
+ * sammelt die geoeffneten Leseansichten, `updates` ihre nachgetragenen Zeilen. Layout gibt es nicht, ausser der Fall
  * gibt es ueber `rect` vor; `resized()` meldet den Beobachtern eine neue
  * Groesse. Die Uhr steht auf `now` (Ortszeit), damit "heute" ein fester Tag ist.
  *
@@ -70,6 +70,8 @@ export async function renderCalendar({
   const visited = [];
   /** @type {any[]} */
   const details = [];
+  /** @type {any[][]} */
+  const updates = [];
   /** @type {Set<() => void>} */
   const observers = new Set();
   const s = stage({
@@ -120,6 +122,7 @@ export async function renderCalendar({
     },
     __closeModal: () => { s.doc.querySelector('#shared-modal-overlay')?.remove(); return true; },
     __openDetailView: (/** @type {unknown} */ opts) => { details.push(opts); },
+    __updateDetailView: (/** @type {any[]} */ sections) => { updates.push(sections); },
     matchMedia: /** @type {any} */ (s.window).matchMedia,
     customElements: /** @type {any} */ (globalThis).customElements ?? { define() {}, get() {} },
     HTMLElement: PageElement,
@@ -148,7 +151,8 @@ export async function renderCalendar({
     s.restore();
   };
   const quiet = async () => {
-    for (let calm = 0, round = 0; calm < 3; round += 1) {
+    // Calm for longer than a staged change of view waits: a frame and a timer per part.
+    for (let calm = 0, round = 0; calm < 10; round += 1) {
       if (round > 400) throw new Error('die Seite kommt nicht zur Ruhe');
       await new Promise((resolve) => { setTimeout(resolve, 1); });
       await settle(5);
@@ -174,7 +178,7 @@ export async function renderCalendar({
     throw err;
   }
   return {
-    container, doc: s.doc, stage: s, asked, opened, details, visited, state, calState, calHooks, calendar: page.__test, quiet, restore: undo,
+    container, doc: s.doc, stage: s, asked, opened, details, updates, visited, state, calState, calHooks, calendar: page.__test, quiet, restore: undo,
     /** Die Groesse der beobachteten Flaechen hat sich geaendert. */
     resized() { for (const fn of [...observers]) fn(); },
     /** Ein Tastendruck auf `el`. @param {FakeElement} el @param {string} key */

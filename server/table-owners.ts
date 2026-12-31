@@ -124,8 +124,10 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   google_calendar_selection: 'calendar',
   health_activities: 'health',
   health_care_grants: 'health',
+  health_changes: 'health',
   health_fasting_settings: 'health',
   health_fasts: 'health',
+  health_feed_state: 'health',
   health_lab_reports: 'health',
   health_lab_results: 'health',
   health_nutrition_entries: 'health',
@@ -168,6 +170,10 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   notes: 'notes',
   notification_channels: 'delivery',
   notification_deliveries: 'delivery',
+  oauth_clients: 'auth', // the AI apps an administrator registered by hand (#4175)
+  oauth_connections: 'auth', // the consent of a person to an AI app
+  oauth_records: 'auth', // codes, tokens and running requests, keys hashed
+  oauth_signing_key: 'auth',
   outlook_accounts: 'calendar',
   outlook_calendar_selection: 'calendar',
   outlook_event_links: 'calendar',
@@ -183,7 +189,6 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   password_resets: 'auth',
   push_subscriptions: 'delivery',
   quick_links: 'dashboard', // server/scopes.js gates its route under the dashboard key
-  recipe_ingredient_pantry_matches: 'meals',
   recipe_ingredients: 'meals',
   recipe_provider_accounts: 'meals',
   recipes: 'meals',
@@ -222,6 +227,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   shopping_move_notices: 'shopping',
   shopping_purchases: 'shopping',
   shopping_stores: 'shopping',
+  shopping_usual_ingredients: 'shopping',
   sign_in_changes: 'auth',
   split_expense_guest_users: 'auth', // an account kind, not budget data
   subscription_categories: 'budget',
@@ -229,6 +235,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   subscription_payment_methods: 'budget',
   subscription_payments: 'budget',
   subscription_settings: 'budget',
+  subscription_unbooked_payments: 'budget',
   sync_config: 'core',
   task_assignments: 'tasks',
   task_categories: 'tasks',

@@ -4,8 +4,8 @@
  *        Router-Signal (Seite verlassen) und den eigenen Neuaufbau einer Seite.
  *        Reine Logik, ohne DOM: genau das Stueck, an dem vorher beides fehlte.
  *        Der Router-Vertrag selbst (Signal je Seitenaufbau, Abbruch beim
- *        Routenwechsel) und die Verdrahtung im Dashboard sind browser-gekoppelt
- *        und stehen als Guards in test-frontend-audit.js.
+ *        Routenwechsel) steht in test-shell-motion.js, die Verdrahtung im
+ *        Dashboard in test-dashboard-arrangement.js.
  * Ausfuehren: node --test test/test-page-lifecycle.js
  */
 import { test } from 'node:test';

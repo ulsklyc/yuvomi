@@ -26,6 +26,8 @@ type Account = {
   caldavUrl?: string | null;
   username?: string | null;
   lastSync?: string | null;
+  lastErrorReason?: string | null;
+  lastErrorParams?: unknown;
   eventCount: number;
 };
 
@@ -39,6 +41,9 @@ type Calendar = {
   default_assignee_user_ids: number[];
   eventCount: number;
 };
+
+/** What a failed run stored at the account, or answered for it, as a sentence (#3530). */
+const failureSentence = (reason: string, params: unknown) => errorSentence({ data: { reason, params } }, 'settings.caldavSyncFailed');
 
 const switchCalendar = (account: Account, cal: Calendar) => async (event: Event) => {
   // `currentTarget` is gone after the first await.
@@ -142,8 +147,11 @@ function renderAccountCard(account: Account, calendars: Calendar[], refresh: () 
     const button = event.currentTarget as HTMLButtonElement;
     button.disabled = true;
     try {
-      await api.post('/calendar/caldav/sync');
-      showToast(t('settings.caldavSyncSuccess'), 'success');
+      const res = await api.post('/calendar/caldav/sync');
+      // The run covers every account and answers 200 even when one failed (#3530).
+      const failed = (res.data?.failedAccounts ?? []).find((entry: { id: number }) => entry.id === account.id);
+      if (failed) showToast(failureSentence(failed.reason, failed.params), 'danger');
+      else showToast(t('settings.caldavSyncSuccess'), 'success');
       await reloadAfterSave(() => refresh());
     } catch (err) {
       showToast(errorSentence(err, 'settings.caldavSyncFailed'), 'danger');
@@ -205,14 +213,21 @@ function renderAccountCard(account: Account, calendars: Calendar[], refresh: () 
   // Gleiche Rangfolge wie Kontakt-Sync: Sync akzentuiert, Wartung still.
   const [syncBtn] = elementsOf(html`<button type="button" class="btn btn--secondary btn--sm" @click=${sync}>${t('settings.syncNow')}</button>`);
 
+  const summary = createStatusSummary({
+    title: account.name,
+    status: account.lastErrorReason ? t('settings.syncPartiallyFailed')
+      : account.lastSync ? t('settings.connected') : t('settings.notConnected'),
+    details,
+    action: syncBtn,
+    tone: account.lastErrorReason ? 'danger' : account.lastSync ? 'success' : 'neutral',
+  });
+  if (account.lastErrorReason) {
+    summary.querySelector('.settings-status-summary__status')
+      ?.after(createInlineError(failureSentence(account.lastErrorReason, account.lastErrorParams)));
+  }
+
   const [card] = elementsOf(html`<article class="caldav-account-item"
-    >${createStatusSummary({
-      title: account.name,
-      status: account.lastSync ? t('settings.connected') : t('settings.notConnected'),
-      details,
-      action: syncBtn,
-      tone: account.lastSync ? 'success' : 'neutral',
-    })}${buildCalendarList(account, calendars)
+    >${summary}${buildCalendarList(account, calendars)
     }${/* Wie beim Google-Picker (#1060): die Standard-Zuweisung waehlt auch das Ziel neuer Termine. */
       calendars.length ? hintLine(t('settings.sync.defaultAssigneesRoutingHint')) : nothing
     }<div class="caldav-account-actions"

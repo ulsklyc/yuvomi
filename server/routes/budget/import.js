@@ -14,6 +14,8 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, date as validateDate, MAX_TITLE } from '../../api/formats.ts';
 import { budgetDetailsVisibleWhere, normalizeBudgetVisibility } from '../../authorize/index.ts';
+import { householdCurrency } from '../../utils/household-currency.js';
+import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
 import {
   budgetFilter, getBudgetMode, cents, validCategoryKeys, validateAccountRef, refusal, refuse,
 } from './helpers.js';
@@ -31,11 +33,29 @@ router.get('/import/mappings', validateRequest(), (/** @type {any} */ req, /** @
   res.json({ data: rows.map((/** @type {{ header_key: string, mapping: string }} */ row) => ({ header_key: row.header_key, mapping: JSON.parse(row.mapping) })) });
 });
 
+const hash = (/** @type {string} */ key) => createHash('sha256').update(key).digest('hex');
+
+/**
+ * The fingerprints the row would have if the entries had been in another currency on the day of its
+ * first import (#4017): the client writes the currency first into `key`. None where the file names
+ * the currency itself, there another one is another booking.
+ * @param {any} row
+ * @returns {string[]}
+ */
+function otherCurrencyFingerprints(row) {
+  if (row.names_currency !== false) return [];
+  let parts;
+  try { parts = JSON.parse(row.key); } catch { return []; }
+  if (!Array.isArray(parts) || !CURRENCY_CODES.includes(parts[0])) return [];
+  const [own, ...identity] = parts;
+  return CURRENCY_CODES.filter((code) => code !== own).map((code) => hash(JSON.stringify([code, ...identity])));
+}
+
 /**
  * One row of the file as it would be stored, or why it cannot be.
  * @param {any} row
  * @param {Set<string>} categories
- * @returns {{ problem: string } | { title: string, amount: number, date: string, category: string, subcategory: string, pending: number, fingerprint: string }}
+ * @returns {{ problem: string } | { title: string, amount: number, date: string, category: string, subcategory: string, pending: number, fingerprint: string, otherFingerprints: string[] }}
  */
 function readRow(row, categories) {
   const vDate = validateDate(row.date, 'Date', true);
@@ -57,7 +77,8 @@ function readRow(row, categories) {
   return {
     title: /** @type {string} */ (vTitle.value), amount, date: /** @type {string} */ (vDate.value), category, subcategory,
     pending: row.pending === true ? 1 : 0,
-    fingerprint: createHash('sha256').update(row.key).digest('hex'),
+    fingerprint: hash(row.key),
+    otherFingerprints: otherCurrencyFingerprints(row),
   };
 }
 
@@ -86,7 +107,7 @@ function saveMapping(userId, headerKey, mapping) {
 
 /**
  * POST /api/v1/budget/import
- * Body: { account_id?, header_key?, mapping?, rows: [{ line, date, amount, title, category?, subcategory?, pending?, key }] }
+ * Body: { account_id?, header_key?, mapping?, rows: [{ line, date, amount, title, category?, subcategory?, pending?, key, names_currency? }] }
  * Response: { data: { imported, skipped: [{ line, title }], failed: [{ line, problem, title }] } }
  */
 router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
@@ -112,6 +133,17 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
       JOIN budget_entries b ON b.id = f.entry_id
       WHERE f.fingerprint = ?${accountClause} AND ${detailsVisible}
     `);
+    // Under another currency only among entries that are in the currency of this import today. An
+    // entry carries none of its own: it follows its account, and without one there the household.
+    const home = householdCurrency(db.get());
+    const booked = (accountId && db.get().prepare('SELECT currency FROM budget_accounts WHERE id = ?').get(accountId)?.currency) || home;
+    // CROSS JOIN keeps the order: with an account SQLite would read all of its entries for every row.
+    const countOther = db.get().prepare(`
+      SELECT COUNT(*) AS n FROM budget_import_fingerprints f
+      CROSS JOIN budget_entries b ON b.id = f.entry_id
+      LEFT JOIN budget_accounts a ON a.id = b.account_id
+      WHERE f.fingerprint IN (SELECT value FROM json_each(?)) AND COALESCE(NULLIF(a.currency, ''), ?) = ?${accountClause} AND ${detailsVisible}
+    `);
     const insert = db.get().prepare(`
       INSERT INTO budget_entries
         (title, amount, category, subcategory, date, is_pending, account_id, created_by, owner_id, visibility)
@@ -125,6 +157,13 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
      * row is a duplicate only as often as it is already stored: the count is
      * taken before the first insert of its fingerprint and used up row by row. */
     const stored = new Map();
+    // The same for the matches under another currency, which only a row that names none may use up.
+    const storedOther = new Map();
+    const use = (/** @type {Map<string, number>} */ left, /** @type {string} */ fingerprint) => {
+      const n = left.get(fingerprint) ?? 0;
+      if (n > 0) left.set(fingerprint, n - 1);
+      return n > 0;
+    };
     let imported = 0;
     for (const raw of req.body.rows) {
       const line = Number.isInteger(raw.line) ? raw.line : 0;
@@ -136,9 +175,11 @@ router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {an
       if (!stored.has(row.fingerprint)) {
         stored.set(row.fingerprint, count.get(row.fingerprint, ...accountParams, ...detailsParams).n);
       }
-      const left = stored.get(row.fingerprint);
-      if (left > 0) {
-        stored.set(row.fingerprint, left - 1);
+      const others = row.otherFingerprints;
+      if (others.length && !storedOther.has(row.fingerprint)) {
+        storedOther.set(row.fingerprint, countOther.get(JSON.stringify(others), home, booked, ...accountParams, ...detailsParams).n);
+      }
+      if ((others.length && use(storedOther, row.fingerprint)) || use(stored, row.fingerprint)) {
         skipped.push({ line, title: row.title });
         continue;
       }

@@ -14,6 +14,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
+import { awayPage } from './overview-harness/index.js';
 import { readFileSync } from './read-source.js';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
@@ -177,6 +178,8 @@ test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Bauste
         assert.equal(eine.label, 'tasks.bulkSelectedCount{"count":1}');
         assert.deepEqual(eine.actions.map((/** @type {any} */ a) => a.label),
           ['tasks.bulkMarkDone', 'tasks.bulkArchive', 'tasks.bulkDelete', 'tasks.bulkFinish'], 'mit Auswahl die Aktionen am Gegenstand');
+        const del = eine.actions[2];
+        assert.deepEqual([del.count, del.danger, del.confirm?.question], [1, true, 'tasks.bulkDeleteAsk{"count":1}'], 'Loeschen nennt die Zahl und fragt, bevor es loescht');
       } finally {
         page.state.bulkSelectMode = false;
         page.state.selectedTaskIds.clear();
@@ -731,6 +734,30 @@ test('"Edit" in the row menu opens the form, the title keeps opening the read vi
   }
 });
 
+test('Brettkarte und Wisch am Zeilenende fuehren in die Leseansicht, nicht ins Formular', async () => {
+  const g = /** @type {any} */ (globalThis);
+  /** @type {any[]} */
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    for (const [viewMode, tap] of /** @type {[string, (page: any) => unknown][]} */ ([
+      ['kanban', (page) => one(page.container, '.kanban-card[data-task-id="7"] .kanban-card__title').click()],
+      ['list', (page) => page.tasks.wireSwipeGestures(page.container).trailing.run(one(page.container, '.swipe-row[data-swipe-id="7"]'))],
+    ])) {
+      const task = taskRow({ id: 7, title: 'Giessen' });
+      await withTasks({ width: 390, local: [['yuvomi-tasks-view', viewMode]], tasks: [task], answers: { '/tasks/7': { data: task } } }, async (page) => {
+        views.length = 0;
+        await tap(page);
+        await until(() => views.length > 0);
+        // Ohne `pane`: ein Blatt. In der Spaltenform waehlt der Wisch nur aus.
+        assert.deepEqual([views.map((view) => [view.title, Boolean(view.pane)]), page.opened.length], [[['Giessen', false]], 0], viewMode);
+      });
+    }
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
 test('Riegel: Lesen bleibt mit Leserecht offen - die Aufgabe oeffnen, die Teilaufgaben aufklappen', async () => {
   const g = /** @type {any} */ (globalThis);
   const views = [];
@@ -777,7 +804,7 @@ test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein sc
   assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
 });
 
-test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff', async () => {
+test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet, traegt trotzdem "Position N von M" am Griff und ihre Wischgeste', async () => {
   // test/fake-dom.js liefert jeder Zeile ein 0x0-Rechteck (kein Layout): keine
   // Zeile gilt beim ersten Aufbau als "im Bild", row-fill.js zeichnet die
   // ganze Gruppe erst ueber seine Happen nach dem ersten Bild - genau der Fall
@@ -788,6 +815,7 @@ test('a11y (#3279): eine Zeile, die row-fill erst nach dem ersten Bild zeichnet,
   await withTasks({ tasks }, async (page) => {
     const griffe = page.container.querySelectorAll('.list-row__drag');
     assert.equal(griffe.length, 24, 'row-fill hat jede Zeile nachgezeichnet');
+    for (const row of page.container.querySelectorAll('.swipe-row')) assert.equal(/** @type {any} */ (row).listeners.get('touchstart')?.length, 1, 'R22-F F2.1: die nachgekommene Zeile laesst sich wischen');
     griffe.forEach((griff, i) => {
       assert.match(
         String(griff.getAttribute('aria-label')),
@@ -1036,6 +1064,31 @@ test('#3841: der Satz ueber die Filter steht nur da, wenn er stimmt', async () =
   }
 });
 
+// The overview links to `?due=today`; the page said "Tasks" and "Filter 3" and nothing else (#1503).
+test('"Due by today" stands on the page while it filters, and its chip takes it off again (#1503)', async () => {
+  await withTasks({ search: '?due=today', tasks: [taskRow()] }, async (page) => {
+    const row = () => one(page.container, '#tasks-due-row');
+    assert.equal(row().hidden, false, 'the filter is named without opening the sheet');
+    const chip = one(row(), '[data-clear-due-today]');
+    assert.match(String(chip.textContent), /tasks\.filterDueToday/);
+    assert.equal(chip.getAttribute('aria-label'), 'subscriptions.removeFilter{"label":"tasks.filterDueToday"}');
+    one(page.container, '[data-view="history"]').click();
+    assert.equal(row().hidden, false, 'the row goes with the old body, not before it');
+    await page.quiet();
+    assert.equal(row().hidden, true, 'the history has no filter');
+    one(page.container, '[data-view="list"]').click();
+    await page.quiet();
+    assert.equal(row().hidden, false);
+    const before = page.asked.length;
+    one(row(), '[data-clear-due-today]').click();
+    await page.quiet();
+    assert.equal(page.state.dueToday, false);
+    assert.equal(row().hidden, true);
+    assert.equal(row().querySelector('[data-clear-due-today]'), null);
+    assert.ok(page.asked.slice(before).some((path) => path.includes('/tasks')), 'the list is loaded again');
+  });
+});
+
 test('#3841: Arabisch hat fuer 7 Tage die Form fuer 3 bis 10', () => {
   const { tasks } = JSON.parse(readFileSync(new URL('../public/locales/ar.json', import.meta.url), 'utf8'));
   assert.equal(new Intl.PluralRules('ar').select(7), 'few');
@@ -1262,4 +1315,145 @@ test('#3936: laedt der Verlauf nach einem Personenwechsel noch, zeichnet er nich
     assert.match(one(page.container, '#task-list').textContent, /Offene Aufgabe/);
     assert.doesNotMatch(one(page.container, '#task-list').textContent, /Tisch decken/);
   });
+});
+
+test('R20 D3: im Auswahlmodus waehlt ein Tipp irgendwo auf der Zeile, die Seite traegt den Modus, die Zeile ihre Wahl', async () => {
+  await withTasks({ tasks: [taskRow({ id: 7 }), taskRow({ id: 8, title: 'Fenster' })] }, async (page) => {
+    const root = one(page.container, '.tasks-page');
+    const card = () => one(page.container, '.task-card[data-task-id="8"]');
+    assert.equal(root.classList.contains('is-selecting'), false);
+    page.state.bulkSelectMode = true;
+    try {
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      assert.ok(root.classList.contains('is-selecting'));
+      const before = page.opened.length;
+      one(card(), '.task-card__meta, .task-card__body').click();
+      await page.quiet();
+      assert.deepEqual([...page.state.selectedTaskIds].map(Number), [8], 'die Metazeile waehlt');
+      assert.ok(card().classList.contains('task-card--selected'));
+      assert.equal(page.opened.length, before, 'und oeffnet nichts');
+    } finally {
+      page.state.bulkSelectMode = false;
+      page.state.selectedTaskIds.clear();
+    }
+  });
+});
+
+test('R22-F F2.1: unter 65rem fragt der Aufbau der Liste kein Layout der Detailspalte ab', async () => {
+  // getComputedStyle loest die Container-Abfrage auf und erzwang mobil zweimal je Wechsel ein Layout (4x CPU: 13 ms).
+  for (const [width, asks] of /** @type {[number, boolean][]} */ ([[390, false], [1039, false], [1280, true]])) {
+    let detail = 0;
+    await withTasks({ width, computed: (/** @type {any} */ el) => { if (el?.classList?.contains('split-view__detail')) detail += 1; return {}; } }, () => {});
+    assert.equal(detail > 0, asks, `${width}px: ${detail} Abfragen`);
+  }
+});
+
+// --------------------------------------------------------
+// Eine Aufgabe, von einer anderen Seite geoeffnet (#918)
+// --------------------------------------------------------
+
+const AWAY_TASK = { ...taskRow({ id: 77, title: 'Giessen', category: 'household', tags: ['Balkon', 'Sommer'], created_by: 5 }) };
+/**
+ * openTaskById() ueber einer Seite, die keine Aufgabenliste haelt.
+ * @param {{ categories?: unknown[], onSheet?: (away: ReturnType<typeof awayPage>, link: any) => void }} options
+ * @param {(view: any, page: { away: ReturnType<typeof awayPage>, doc: any, container: FakeEl }) => void | Promise<void>} fn
+ */
+async function openedAway({ categories = [{ key: 'household', label: 'Haushalt' }], onSheet }, fn) {
+  const away = awayPage({
+    get: (path) => {
+      if (path === '/tasks/77') return { data: structuredClone(AWAY_TASK) };
+      if (path === '/tasks/meta/options') return { users: [{ id: 5, display_name: 'Linda' }], categories, tags: [] };
+      return { data: path === '/preferences' ? {} : [] };
+    },
+  });
+  const { openTaskById, __test: tasks } = await import('../public/pages/tasks/index.ts');
+  const before = { ...tasks.state };
+  Object.assign(tasks.state, { users: [], categories: [] });
+  try {
+    const doc = /** @type {any} */ (globalThis.document);
+    doc.body.insertAdjacentHTML('beforeend', '<main><button data-object-kind="task" data-object-id="77"></button><button data-object-kind="event" data-object-id="77"></button></main>');
+    const container = one(doc, 'main');
+    const opening = openTaskById(77, { user: { id: 5, role: 'member' }, container: /** @type {any} */ (container) });
+    await until(() => away.head.some((el) => el.href === '/styles/tasks.css'));
+    await settle(20);
+    const link = away.head.find((el) => el.href === '/styles/tasks.css');
+    assert.ok(link, 'die fremde Seite traegt tasks.css nicht, also holt der Einstieg es');
+    assert.equal(away.details.length, 0, 'und wartet darauf - sonst stuende der Inhalt einmal roh da');
+    if (onSheet) onSheet(away, link);
+    else /** @type {any} */ (link).onload();
+    await opening;
+    assert.equal(away.details.length, 1, 'die Leseansicht geht auf');
+    await fn(away.details[0], { away, doc, container });
+  } finally {
+    Object.assign(tasks.state, before);
+    away.restore();
+  }
+}
+
+test('#918: von aussen geoeffnet holt die Aufgabe ihr Blatt; fehlt es, geht sie trotzdem auf', async () => {
+  await openedAway({}, (view) => {
+    assert.equal(view.title, 'Giessen');
+    assert.ok(view.edit, 'die eigene Aufgabe laesst sich bearbeiten: der Mensch reist mit');
+  });
+  await openedAway({ onSheet: (_, link) => link.onerror() }, (view) => assert.equal(view.title, 'Giessen'));
+});
+
+test('#918: ohne Kategorien kein Bearbeiten - das Formular schickte eine leere Kategorie', async () => {
+  await openedAway({ categories: [] }, (view) => assert.equal(view.edit ?? null, null));
+});
+
+test('#918: das Formular ueber einer fremden Seite traegt die Tags der Aufgabe, und sein Loeschen blendet deren Zeile aus', async () => {
+  await openedAway({}, async (view, { doc, container }) => {
+    doc.body.insertAdjacentHTML('beforeend', '<div id="panel"><div id="pane"></div></div>');
+    const panel = one(doc, '#panel');
+    view.edit.mount(panel, one(doc, '#pane'));
+    assert.match(one(panel, '#task-tags-chips').textContent, /Balkon[\s\S]*Sommer/);
+    assert.ok(panel.querySelector('[data-action="close-modal"]'), 'Abbrechen geht ueber den Dialog, der es am Overlay hoert (#738)');
+    const [task, event] = container.querySelectorAll('button');
+    one(panel, '[data-action="delete-task"]').click();
+    await until(() => task.style.display === 'none');
+    assert.equal(task.style.display, 'none', 'die Zeile geht mit dem Tipp, nicht erst nach dem Rueckgaengig-Streifen');
+    assert.notEqual(event.style.display, 'none', 'ein Termin mit derselben Nummer bleibt');
+  });
+});
+
+test('R19: der Countdown steht ausgeschaltet hinter "Weitere Angaben", gesetzt im Hauptteil, und der Aufklapper nennt ihn', async () => {
+  await withTasks({}, (page) => {
+    for (const [countdown, tucked] of /** @type {[number, boolean][]} */ ([[0, true], [1, false]])) {
+      const task = taskRow({ countdown, due_date: '2026-10-10' });
+      page.doc.body.insertAdjacentHTML('beforeend', `<div id="form-${countdown}">${litMarkup.markupOf(page.tasks.renderModalContent({ task, users: [], reminder: null }))}</div>`);
+      const form = one(page.doc, `#form-${countdown}`);
+      assert.equal(one(form, '#task-countdown').closest('.task-form__tucked') !== null, tucked, `countdown ${countdown}`);
+      assert.equal(form.querySelectorAll('#task-countdown').length, 1);
+    }
+    const fresh = litMarkup.markupOf(page.tasks.renderModalContent({ task: null, users: [], reminder: null }));
+    assert.match(fresh, /tasks\.startDateLabel[^<]{1,8}dashboard\.countdownTitle/);
+  });
+});
+
+test('der FAB der Aufgaben oeffnet das leere Formular, keine Leseansicht', async () => {
+  await withTasks({}, async (page) => {
+    const before = page.opened.length;
+    one(page.doc, '#fab-new-task').click();
+    await until(() => page.opened.length > before);
+    assert.equal(page.opened.length, before + 1);
+    assert.equal(/** @type {any} */ (page.opened.at(-1)).title, 'tasks.newTask');
+  });
+});
+
+test('ein Etikett, das heisst wie die eigene Prioritaet, faellt weg - in der Liste und im Brett', async () => {
+  // Eine VTODO traegt ihre Dringlichkeit als PRIORITY und noch einmal als CATEGORIES.
+  const twin = 'tasks.priorityUrgent';
+  const tasks = [
+    taskRow({ priority: 'urgent', tags: [` ${twin.toUpperCase()} `, 'garten'] }),
+    taskRow({ id: 8, priority: 'low', tags: [twin] }),
+  ];
+  for (const view of ['list', 'kanban']) {
+    await withTasks({ tasks, local: [['yuvomi-tasks-view', view]] }, async (page) => {
+      await page.quiet();
+      const tags = page.container.querySelectorAll('.task-tag--filter').map((/** @type {any} */ el) => el.getAttribute('data-tag-filter'));
+      assert.deepEqual(tags.sort(), ['garten', twin], `${view}: verglichen wird das angezeigte Wort, und nur mit der eigenen Prioritaet`);
+    });
+  }
 });

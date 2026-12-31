@@ -257,3 +257,48 @@ test('the retired functions leave window.yuvomi on the day that MODULES.md, the 
   assert.ok(guide.includes('const app = context.app ?? window.yuvomi;'), 'and the line for both ways');
   for (const name of RETIRED) assert.ok(guide.includes(`\`${name}\``), `MODULES.md lists ${name} as retired`);
 });
+
+test('a theme switch moves accent and status bar together, even when the device keeps nothing, and leaves an open dialog its bar', async () => {
+  const root = { attrs: new Map(), vars: new Map() };
+  const documentElement = {
+    getAttribute: (/** @type {string} */ k) => root.attrs.get(k) ?? null,
+    setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { root.attrs.set(k, v); },
+    removeAttribute: (/** @type {string} */ k) => { root.attrs.delete(k); },
+    style: { setProperty: (/** @type {string} */ k, /** @type {string} */ v) => { root.vars.set(k, v); } },
+  };
+  const bars = ['', ''].map((content) => ({ content, setAttribute(/** @type {string} */ _k, /** @type {string} */ v) { this.content = v; } }));
+  let dialog = false;
+  const stub = {
+    window: { matchMedia: () => ({ matches: true, addEventListener() {} }), addEventListener() {} },
+    document: { documentElement, querySelectorAll: () => bars, querySelector: () => null, getElementById: () => (dialog ? {} : null) },
+    getComputedStyle: () => ({ getPropertyValue: () => (root.attrs.get('data-theme') === 'dark' ? '#4ADE80' : '#15803D') }),
+    localStorage: { getItem: () => null, setItem() { throw new Error('quota'); }, removeItem() {} },
+  };
+  const before = new Map(Object.keys(stub).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const [k, value] of Object.entries(stub)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  try {
+    const { routerState } = await import('../public/shell/router/state.ts');
+    const path = routerState.currentPath;
+    routerState.currentPath = '/tasks';
+    const { applyChosenTheme, refreshThemeColorForTheme } = await import('../public/shell/router/page-style.ts');
+    const shown = () => [root.vars.get('--active-module-accent'), ...bars.map((b) => b.content)];
+    applyChosenTheme('dark');
+    const dark = shown();
+    assert.deepEqual([dark[0], dark[1]], ['#4ADE80', dark[2]], 'both bars carry the chosen theme, whatever the system says');
+    applyChosenTheme('light');
+    const light = shown();
+    assert.equal(light[0], '#15803D');
+    assert.equal(light[1], light[2]);
+    assert.notEqual(light[1], dark[1]);
+    applyChosenTheme('system');
+    assert.deepEqual(shown().slice(1), [light[1], dark[1]], 'without a choice the system decides between the two');
+    // An open dialog dims the bar and gives it back itself.
+    dialog = true;
+    bars.forEach((b) => { b.content = 'dimmed'; });
+    refreshThemeColorForTheme();
+    assert.deepEqual(bars.map((b) => b.content), ['dimmed', 'dimmed']);
+    routerState.currentPath = path;
+  } finally {
+    for (const [k, was] of before) { if (was) Object.defineProperty(globalThis, k, was); else delete (/** @type {any} */ (globalThis)[k]); }
+  }
+});

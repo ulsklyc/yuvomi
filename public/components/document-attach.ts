@@ -47,6 +47,7 @@
  */
 
 import { html, nothing } from 'lit-html';
+import { OPENDOCUMENT_EXTENSIONS, OPENDOCUMENT_TYPES } from '/shared/opendocument.ts';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
@@ -96,6 +97,8 @@ const ACCEPT = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ...OPENDOCUMENT_TYPES,
+  OPENDOCUMENT_EXTENSIONS,
 ].join(',');
 
 const FIELD_CLASS = 'doc-attach';

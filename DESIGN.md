@@ -1239,7 +1239,7 @@ das Verhaeltnis haelt.
 - **Seiten-Gutter:** ein kanonischer Wert `--page-gutter` (16px, ab 1024px 32px), damit
   Kopf und Inhalt dieselbe Fluchtlinie haben. Full-Bleed-Koepfe ruecken ihren Inhalt per
   `--page-inline-pad` auf die zentrierte Spalte - genau EINMAL pro Ahnenkette, sonst
-  addieren sich die Raender (Guard `page-inline-pad contract`).
+  addieren sich die Raender (Guard: die #577-Faelle in `test:control-cascade`).
 - **Breakpoints, verbindlich:** <=640 Mobile (eine Spalte, Bottom-Nav), 768 Tablet,
   >=1024 Desktop (Sidebar, mehrspaltig), >=1440 Wide; dazu die zweite Achse <500px Hoehe
   (kompakte Hoehe, siehe „Die Chrome-Regel"). Komponenten-interne Umbrueche gehoeren in
@@ -1259,7 +1259,7 @@ das Verhaeltnis haelt.
   und `overflow-clip-margin` fuer Schatten und Fokusring des Traegers, die die
   Paint-Containment an der Gruppenkante sonst abschnitte. Nicht dort, wo Spalten oder Masonry
   nach Hoehe verteilen (Notizen; Einkauf ab 60rem): Platzhalterhoehen liessen Gruppen beim
-  Scrollen die Spalte wechseln. Guard `test:frontend-audit`. Seit R22 (D22) auch IN der Gruppe:
+  Scrollen die Spalte wechseln. Guard `test:control-cascade`. Seit R22 (D22) auch IN der Gruppe:
   Aufgaben und Einkauf schieben Zeilen ab `:nth-child(n+20)` auf (Content-Box 85/80px bzw.
   48px; der Einkauf in jeder Breite, weil der Platzhalter die echte Zeile ist). Die
   Dokumentzeilen ebenso ab `:nth-child(n+20)` (Content-Box 48px), aber nur ab 30rem Traegerbreite:
@@ -1278,7 +1278,7 @@ das Verhaeltnis haelt.
   dem Rueckweg mit gemerktem Scrollstand (D2), bei einem Deep-Link und bei jeder Eingabe in die
   Liste. Neue lange Listen nutzen denselben Baustein; nachgekommene Zeilen bekommen Zeichen und
   Wischgeste ueber `onRows`. 4x CPU, Frame des Wechsels: Aufgaben 276 -> 96 ms, Einkauf
-  216 -> 91 ms (mobil), Laptop 315 -> 114 und 396 -> 125 ms. Guards `test:ux-utils`, `test:frontend-audit`.
+  216 -> 91 ms (mobil), Laptop 315 -> 114 und 396 -> 125 ms. Guards `test:ux-utils`, `test:control-cascade`.
 - **Eine Notizkarte zeigt mobil drei Textzeilen (R22-F, F2.3):** mit Titel zwei Zeilen
   Vorschau, ohne Titel drei (`.note-card__title + .note-card__content`); Checklisten bleiben
   ungekappt, weil sie auf der Karte bedienbar sind. 390x844: vier statt drei Notizen ganz im
@@ -1290,7 +1290,7 @@ das Verhaeltnis haelt.
   Faelligkeit mehr). Im Detail steht „Wer hat erledigt?" als erster Eintrag des Mehr-Menues
   („Erledigt von ..."), nicht als Icon hinter „Erledigen"; die Quittung nach Haken oder Wisch
   nennt die Aufgabe. „Neue Aufgabe": Faelligkeit und Uhrzeit teilen eine Zeile (`.form-pair`),
-  erst bei 320px untereinander. Guards: `test:frontend-audit` ("R22 D17"),
+  erst bei 320px untereinander. Guards: `test:control-cascade` ("R22 D17"),
   `test:task-detail-finish`, `test:task-series-feedback`, `test:people-pickers`.
 - **Ein Kontextmenue geht am Zeiger auf (R22 S9):** ein Menue ohne sichtbaren Ausloeser
   (Personenauswahl der Aufgabenzeile per Rechtsklick/Long-Press, „Erledigt von ..." aus dem
@@ -1477,7 +1477,7 @@ das Verhaeltnis haelt.
   Telefon zieht das Poster beim PDF in den Platz der ersten Seite, bis pdf.js sie gezeichnet hat.
   Ohne Kachel-Vorschau steht nur das Ladezeichen. Guards: `test:documents-ux`,
   `test:documents-viewer-focus`.
-- **Menue-Ausgang:** Popover-Menues (`.popover-menu`, Dokument-Kontextmenue) blenden aus und
+- **Menue-Ausgang:** Popover-Menues (`.popover-menu`, seit #1506 auch in den Dokumenten) blenden aus und
   nehmen die 4 % Wachstum zurueck (`overlay`/`display` diskret, `--duration-xs` gegen
   `--duration-md` der Einfahrt). Zwei `transition`-Deklarationen, die erste ohne
   `allow-discrete`: wo der Browser es nicht kennt, schliesst das Menue hart wie zuvor.
@@ -1524,7 +1524,7 @@ das Verhaeltnis haelt.
   Brett bleibt in der Hoehenkette der Spaltenform, die Liste bleibt sein Scrollport (nur breiter) -
   wechselte der Scrollport mit, meldete Chrome 0,0538 an `#task-list`, obwohl die Liste sichtbar
   an derselben Stelle begann (R24 S13, `test:tasks-split`). Zeilenweise `content-visibility`
-  siehe „Lange Listen" (ab Zeile 20, Platzhalter = Content-Box, `test:frontend-audit`).
+  siehe „Lange Listen" (ab Zeile 20, Platzhalter = Content-Box, `test:control-cascade`).
 - **Inhaltswechsel - der Standard (`utils/content-swap.ts`):** derselbe Traeger, neuer Inhalt
   (Reiterwechsel im Modul, Monats-/Wochen-Blaettern, Bereichswechsel) tauscht ueber
   `swapContent(host, update, { direction })`: Blende ab 0,4 Deckkraft (kein leerer Frame),
@@ -1854,7 +1854,7 @@ angedockte Primaerknopf sprang mit (Belohnungen 271/431px). Seitdem gilt:
 - Unter der Schwelle steht alles einspaltig in Quelltextreihenfolge auf dem Lesemass.
 
 Gemessen 1280 / 1440: Liste 612 / 720px, Seitenspalte 360 / 412px, Kopfkante 1248 / 1408 in
-allen Reitern. Guard: PAGE-020 in `test:frontend-audit`.
+allen Reitern. Guard: PAGE-020 in `test:page-frame`.
 
 **Das Budget folgt derselben Regel mit seiner eigenen Bahn** (`--budget-lane`, Lesemass +
 Abstand + Seitenleiste; die Variable steht an `.budget-page`, damit der Kopf sie liest). Der
@@ -1893,6 +1893,7 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten (die `.js`-Namen sind der Schlue
 | `waste.js` Entsorgung | Flaeche | `dashboard` + Spalten (`.page-columns`) |
 | `housekeeping.js` Haushaltshilfe | Flaeche | `dashboard` + Spalten (`.page-columns`); die Uebersicht fuehrt zwei gleiche Karten |
 | `birthdays.js` Geburtstage | Liste + Detail | `reading` + `list-detail` |
+| `connect.js` KI-App verbinden | Lesemass | `form`: eine Anfrage, ihre Bereiche und zwei Antworten; ohne Modul und ohne Platz in der Navigation (#4196) |
 | `contacts.js` Kontakte | Liste + Detail | `reading` + `list-detail` |
 | `tasks.js` Aufgaben | Liste + Detail | `full` + `list-detail` in Liste und Verlauf (#1550: neben dem Eintrag seine Aufgabe); Kanban ist Flaeche, bleibt aber ab der Schwelle in der Hoehenkette (`#task-list` scrollt, R24 S13) |
 | `recipes.js` Rezepte | Liste + Detail | `reading` + `list-detail` |
@@ -1922,7 +1923,7 @@ Jede Adresse von vor R10 leitet per `replaceState` auf Blatt plus `?section=<abs
 eigene Links zeigen direkt auf das neue Blatt (test:settings-navigation). Ab der Split-Schwelle
 steht links die Liste (`--layout-nav-list`, 320px, Suche klebt an ihrer Kante), rechts das
 Blatt im Lesemass, das erste Blatt vorgewaehlt. Eigene Shell statt Baustein, weil jedes Blatt
-eine Router-Route mit Dirty-Guard ist - PAGE-017 fuehrt sie in `OWN_LIST_DETAIL_SHELL`.
+eine Router-Route mit Dirty-Guard ist - PAGE-017 zaehlt `.settings-shell` als Liste + Detail.
 Geprueft in R19 (2026-10-16, Befund „1920: rechts 426px leer“): die Liste fluchtet mit dem
 Kopf (x 430) wie jedes Modul, das Blatt ist ein Formular und bleibt im Lesemass (774-1494). Der
 Rest rechts ist das Lesemass, kein Loch - ein breiteres Blatt zoege die Felder auf 900px, und eine
@@ -1992,7 +1993,10 @@ ausserhalb einer Karte mit eigener Flaeche `--surface`). Seit DW p7 steht sie in
 utils/empty-state.ts (`.card-empty-row`, layout.css) und traegt auch die leeren Kacheln der
 Uebersicht: die Aktion bleibt am Zeilenende und bricht nie unter den Satz, der Satz gibt nach;
 wo der Satz das Objekt nennt, traegt die Aktion nur das Verb ("Hinzufuegen") und verweist per
-`aria-describedby` auf ihn. Nie ein nackter grauer Satz, nie eine
+`aria-describedby` auf ihn. Seit #1506 gilt das fuer jede leere Liste auf den Seiten der Gesundheit
+(Befund ohne Werte, Verlauf aus nur einem Befund, Fasten-Verlauf ohne Treffer, Dosis-Historie);
+`emptyHintHTML` bleibt allein der leeren DIAGRAMMFLAECHE (`.health-chart-empty`), die ihre Hoehe
+haelt. Die noch leeren Zeilen EINES FORMULARS (Laborwerte, Einnahmezeiten) sind kein Leerzustand. Nie ein nackter grauer Satz, nie eine
 Auswahl ohne Auswahl ("Waehle einen Befund" ohne Befund). Wo der Inhalt die Hauptaktion traegt
 (Zyklus: "Periode gestartet"), entfaellt die Kopf-Aktion; Nachtragen steht am Verlauf und im
 Leerzustand. **Das Fasten seit R23 D14 umgekehrt:** der FAB bzw. die Kopf-Pille heisst „Fasten
@@ -2024,10 +2028,9 @@ die getoenten Kacheln der Seitenleiste, die Module nennen. Guards: `test:health-
 P2-2"), `test:health-nav-areas` ("R24 G5 P2-7"),
 `test:health-cycle`, `test:control-dialect` (Dialogfuesse ohne Inline-Stil).
 
-Guard: PAGE-017 bis PAGE-019 in `test/test-frontend-audit.js` - jede Seite steht genau einmal in
-dieser Tabelle, keine Kernseite fuehrt `data`, eine Lesemass-Seite fuehrt `reading`/`form`, eine
-Liste-+-Detail-Seite haengt den Baustein ein (Ausnahmeliste, die nur schrumpft, bis die Module
-ihn eingehaengt haben), und jede Split-Abfrage in `public/styles/` steht an der Schwelle aus
+Guard: PAGE-017 bis PAGE-019 in `test/test-page-frame.js`, gemessen an den gezeichneten Seiten - jede
+Seite steht genau einmal in dieser Tabelle, keine Kernseite fuehrt `data`, der gezeichnete Modus
+passt zum Regime, und jede Split-Abfrage der geladenen Blaetter steht an der Schwelle aus
 tokens.css.
 
 ## Elevation & Depth
@@ -2110,7 +2113,7 @@ ist eine Bedienung fuer die Liste darunter, keine Meldung; ueber „In den Vorra
 zweite Fusszeile, deren Löschen ins Leere griff. `html:has(.modal-overlay | .more-sheet |
 .search-overlay--visible) .bulk-pill-layer { display: none }` (layout.css), generisch statt
 je Aufrufer; sie kehrt mit dem Schliessen zurueck, wenn ihre Teilmenge noch besteht (Guard
-`test:frontend-audit` "die Sammel-Pille steht nie über einem Dialog"). Anlass: der Toast einer faelligen Erinnerung lag bei 1280x900
+`test:control-cascade` "Sammel-Pille: sie tritt vor Dialog, Mehr-Blatt und Suche ab"). Anlass: der Toast einer faelligen Erinnerung lag bei 1280x900
 genau auf "Speichern" des Kalenderdialogs, der Klick verwarf die Erinnerung und speicherte
 nichts. `pointer-events: none` am Toast waere keine Antwort (der Knopf bliebe verdeckt, und
 der Erinnerungs-Toast ist selbst bedienbar); CSS-Ankerpositionierung auch nicht (iOS vor 26
@@ -2472,8 +2475,8 @@ und wird keine Allowlist.
   (Zeitraum-Pfeile, Belohnungen, Haushaltshilfe, das angedockte Plus). Der schwebende FAB behaelt
   `--icon-xl`; angedockt ist er ein Textknopf mit `--icon-md`. Zeilenaktionen (`.row-action`,
   Notiz-Nadel, Ordner-Kebab) zeichnen mit dem Token `--icon-row` (18px, die Rolle eines Bauteils,
-  keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:frontend-audit`
-  ("D8: .btn > svg misst --icon-md ...").
+  keine Stufe der Skala), Filter-Chips mit `--icon-md`. Guard: `test:control-cascade`
+  ("D8: die Glyphe im Knopf hat eine Grundgroesse ...").
 - **Klein (`.btn--sm`):** fuer dichte Aktionsreihen - Polsterung 4px 12px, Luecke 4px, die
   Hoehe bleibt die Zielgroesse der Geraetewelt (`--target-md` am Zeiger, `--target-base` am
   Finger). Klein heisst schmaler, nicht unter die Zielgroesse. Steht seit 2026-09-24 in
@@ -2862,6 +2865,8 @@ Traeger kennen.
 `loadErrorHTML()` fuer Templates) nimmt seinen Satz aus dem Fehler (`loadErrorSentence`:
 Bremse, Serverfehler, offline, keine Verbindung) - die Beschreibung des Aufrufers ist nur der
 Rueckfall. Der Statuscode steht zugeklappt unter "Technische Details", nie als sichtbarer Chip.
+Wer auf das Modul keinen Zugriff hat (403 `module_access_denied`), sieht nur diesen Satz: kein
+Wiederholen, kein Code (#3347).
 Zeigt die Flaeche den Fehler, gibt es keinen Toast daneben. Die Sitzungspruefung beim Start
 hat denselben Zustand als Shell-Fassung (`utils/session-unreachable.ts`, im Lichtfeld des
 Ladebilds auf der Glastafel der Zugangsseiten - kein Text direkt auf dem Feld): nur ein 401 fuehrt zur Anmeldung, alles andere versucht mit wachsendem Abstand
@@ -3206,7 +3211,7 @@ nur das gerenderte Dokument sieht, ob eine Liste ueberhaupt verdrahtet ist.
   (Mahlzeit, Budget, Kontakt, Vorrat, Abfall), 28 (Inventar, Abo), 16 (Aufgaben), 48 hinter
   einem Block. Paare und Raster behalten ihre engere Spalten-/Zeilenluecke (`--space-3`), die
   Seitenformulare der Einstellungen (`.settings-form`) ihren eigenen Takt. Guard:
-  `test:frontend-audit` ("F4.1 Dialog-Feldtakt", findet auch den naechsten Gap-Behaelter).
+  `test:control-cascade` ("F4.1 Dialog-Feldtakt", findet auch den naechsten gezeichneten Gap-Behaelter).
 - **Feldsatz in Dialogen (R17, E6):** `<label class="form-field">` mit `.form-label` (Footnote
   13 medium, sekundaer; bis R21 S9b 14px) + `.form-input`; Pflichtfeld = `${REQUIRED_MARK}` am Label; ein Geldbetrag traegt
   `.budget-amount-input` (48px/20/600), sein Nachbar in der Zeile dieselbe Hoehe. Die Dialoge der
@@ -3509,7 +3514,7 @@ Gemessen: `test:child-start-permissions`, `test:edit-others-permissions`, `test:
   der Gruppenabstand trennt es von „Menschen" (390x844: Budget y 703 -> 684).
   Die vier Ziele der Systemreihe haben keinen Innenrand in der Breite (der Raster-Gap trennt):
   „Einstellungen" steht ab 360px ganz, bei 375px brach es als „Einstel-lungen" (R22 S10).
-  Guards: `test:mobile-chrome`, `test:frontend-audit` ("R22 D14"), `test:settings-navigation`.
+  Guards: `test:mobile-chrome`, `test:control-cascade` ("R22 D14"), `test:settings-navigation`.
 - **Navigations-Ordnung (R19, Ulas 2026-10-16):** Planen = Kalender, Aufgaben, Belohnungen,
   Notizen, Schichtplan; Haushalt = Kueche, Haushaltshilfe, Entsorgung, Dokumente, Inventar;
   Menschen = Kontakte, Geburtstage, Gesundheit; Budget. **Eine Sektion mit nur einem Eintrag
@@ -3597,7 +3602,7 @@ Kopfknoepfe der Uebersicht und der Abschnittskopf (`.section-toolbar`); am Finge
 `--target-base`. Vorher standen bei 1280px Reiter und Listen-Kapseln mit 44px neben 40er
 Knoepfen, die Lupe des Kalenders mit 44, die Uebersicht mit 44, und der Dokumenten-Status mass
 50 neben 40er Chips (er rechnet jetzt wie das Kopf-Segment). Segmente schreiben ueberall 14px
-(`--text-sm`; der Kalender hatte 15). Guards: `test:frontend-audit` ("D8: eine Hoehe je
+(`--text-sm`; der Kalender hatte 15). Guards: `test:control-cascade` ("D8: eine Hoehe je
 Kopfzeile ..."), `test:typography`.
 
 **Der Absender steht genau einmal, und die Shell setzt ihn.** Das Markensiegel des Moduls
@@ -3627,7 +3632,9 @@ versteckt, nie per `display`/`visibility`. Das Siegel bleibt der Absender und st
 Zeitraum. Die Pfeile stehen direkt am Titel - VOR ihm, damit sie bei wechselnder Textbreite
 stillstehen -, „Heute" folgt als Kapsel. Was hinter dem Titel steht, steht ebenfalls still: das
 Modul misst je Ansicht, Sprache und Jahr die laengste Fassung (zwoelf Monate, sieben Wochentage)
-und gibt sie dem Titel als Mindestbreite (`--period-title-min`). Kennklasse
+und gibt sie dem Titel als Mindestbreite (`--period-title-min`). Ueber die Ansichten hinweg
+haelt der Zeitraum-Slot Platz fuer die breiteste von allen (`--period-room`, #2358), soweit die
+eine Zeile ihn uebrig hat: die Ansichts-Tabs dahinter wandern beim Wechsel nicht mehr. Kennklasse
 `page-toolbar--period-as-title` (layout.css, Rolle in typography.css); unter 1024px gilt der
 Kopf der kompakten Klasse unveraendert (Large Title mit Modulnamen). Traeger: Kalender. Agenda-
 und Schichtplan-Koepfe koennen sie spaeter nehmen. Guard: `test:calendar` "#1797", Messung
@@ -4062,7 +4069,9 @@ unter den Falz schob. Vier Antworten, je eine Bauart, gemessen bei 390x844:
   seit R22 (D6) EINE Werkzeugzeile: Zeitraum (der Reset liegt mobil auf dem Wert), Woche/Tag
   und die Personen als ein Knopf mit den Gesichtern der Gewaehlten (`renderAvatarStack`), der
   das Personenblatt des Kalenders oeffnet (`openFilterSheet`) - bis R21 Ansicht und Chipreihe
-  in Zeile 1, der Stepper in Zeile 2. Seit R24 S7b steht diese Zeile IM KOPF (Center-Slot
+  in Zeile 1, der Stepper in Zeile 2. Passt der Zeitraum am Telefon nicht ganz neben die
+  Werkzeuge (viele Personen, lange Woerter, groessere Schrift), steht er in einer eigenen Zeile
+  darueber statt gekuerzt zu werden (#4073). Seit R24 S7b steht diese Zeile IM KOPF (Center-Slot
   `.schedule-nav`, siehe "EIN Wochenraster"). Auswertung: Person und Zeitraum nebeneinander ohne
   Kartenflaeche, die Aktionen darunter (257 -> 104px). Feld-Labels, die dabei weichen,
   bleiben im Baum (geclippt), nie `display: none`.
@@ -4311,14 +4320,13 @@ wie eine Marge von 0. Seit der Kopfregel mobil (2026-09-26) traegt dort aber die
 selbst einen Summanden (`--nav-tail`): sie liegt ueber dem Inhalt statt unter ihm.
 
 Pruefebene: **Dokument** (`Sonde 18 - am Scroll-Ende liegt nichts Bedienbares unter dem FAB`,
-test-document-guards.js, beide Geraetewelten) plus **Struktur** (`der FAB weicht der Zeile,
-statt eine Gasse zu reservieren`, test-frontend-audit.js), der die Marge ausdruecklich
-verbietet. Seit 2026-08-20 dazu drei Guards ueber die Rolle: `wer seinen eigenen Scrollport
-mitbringt, markiert ihn` (Kriterium ist die Bauart des Modul-Roots, keine Modulliste),
-`die Scrollport-Rolle sitzt an einer Box mit Ueberlauf` (Gegenrichtung) und `die Pillenzone
-steht nur am markierten Scrollport` (Abwesenheit an `.app-content`). Der letzte ist die Lehre
-aus dem Vorgaenger, den er ersetzt: der forderte die falsche Bauart ausdruecklich ein und
-zementierte damit den Defekt, den er absichern sollte. Sonde 18 ist gegen ihren Anlassfall gegengeprueft: ohne Reserve meldet sie
+test-document-guards.js, beide Geraetewelten) plus **Kaskade** (`der Nachlauf der Shell haengt
+am innersten Scrollport der Seite, genau einmal, und nie an der Box um ihn herum`,
+test-control-cascade-pages.js): an jeder gezeichneten Seite kommt der Nachlauf am Boden des
+innersten Ports an, an `.app-content` weder als Polster noch als Marge, sobald die Seite einen
+eigenen Port hat, und ein Modul-Root, der clippt, traegt einen markierten Port in sich. Ein
+Vorgaenger forderte die falsche Bauart ausdruecklich ein und zementierte damit den Defekt, den
+er absichern sollte. Sonde 18 ist gegen ihren Anlassfall gegengeprueft: ohne Reserve meldet sie
 `contact-more-menu__trigger` (64 %) und `row-action--danger` (45 %). **Und sie hatte selbst
 zwei blinde Fassungen** - die erste suchte den Scroller an seinem Namen statt an seinem
 Overflow und meldete Zwischenstaende als Ende, die zweite zaehlte Ziele mit, die der Scrollport
@@ -4492,10 +4500,9 @@ erscheinen. Wenn es stoert, ist der Weg nicht `scrollbar-width: none` zurueck, s
 Fade von der Maske auf ein ueberlagertes Gradient-Pseudoelement; dann liegt er ueber dem
 Inhalt statt ueber der Box.
 
-Pruefebene: **Struktur**, zwei Guards. `Seitenmenue: der Scrollbalken ist am Desktop
-sichtbar (#970)` (test-frontend-audit.js) misst den Zustand IN der Desktop-Query statt das
-Vorkommen einer Zeichenfolge in der Datei, verbietet dort `scrollbar-width: none` und das
-versteckte Pseudo-Element und besteht auf `scrollbar-color` aus Tokens statt als Literal.
+Pruefebene: **Struktur**, zwei Guards. `Seitenleiste: der Scrollbalken ist mit der Maus zu
+greifen (#970) ...` (test-mobile-chrome.js) misst den geltenden Wert an der gezeichneten
+Seitenleiste am Desktop: duenn, getoent, und das Pseudo-Element ist nicht versteckt.
 `Der Listen-Scroller traegt einen duennen, getoenten Scrollbalken (#1039)`
 (test-shopping.js) haelt beide Engine-Fassungen und den Hover fest. Das Vorbild in
 budget.css hat keinen - der Guard haengt an der Kopie, nicht am Original.
@@ -4880,7 +4887,7 @@ das Anlegen (FAB bzw. Kopf-Pille, im Anpassen-Modus "Fertig"); "Fasten starten" 
 sekundaer, und ihr Ring begleitet den Satz (hoechstens `--fasting-widget-dial`, 120px, ohne
 Stundenmarken) statt ihn in einer 224px-Scheibe zu tragen. Die Balken der Kacheln stehen, sie
 wachsen nicht: ihre Transitions liefen nie (Endwert im Markup) und sind gestrichen (DW-P3-10).
-Hover nur unter `@media (hover: hover)` (DW-P3-15, Guard `test:frontend-audit`).
+Hover nur unter `@media (hover: hover)` (DW-P3-15, Guard `test:control-cascade`).
 
 **`--seal-base` braucht der Kopf nicht mehr - und niemand sonst.** Die Mischgrund-Falle
 („Der Traeger entscheidet, welches Gesicht es zeigt") gehoerte zum getoenten Gesicht auf dem

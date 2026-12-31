@@ -43,6 +43,7 @@ import { restoreTakenFromPantry } from '../services/pantry-take.js';
 import { todayKey as householdToday, householdTimeZone, utcToWall } from '../utils/timezone.js';
 import { mayReadModule } from '../authorize/index.ts';
 import { validateRequest } from '../api/validate-request.ts';
+import { categoryIconName } from '../services/icon-name.js';
 
 const router = express.Router();
 
@@ -246,7 +247,7 @@ router.post('/locations', validateRequest(), (req, res) => {
     .get(vName.value);
   if (existing) return res.status(409).json({ error: 'Storage location already exists.', code: 409, reason: 'pantry_location_exists' });
 
-  const vIcon = str(req.body.icon, 'icon', { max: MAX_SHORT, required: false });
+  const vIcon = categoryIconName(req.body.icon);
   if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   const maxOrder = db.get()
@@ -290,9 +291,18 @@ router.put('/locations/:locId', validateRequest(), (req, res) => {
   const loc = db.get().prepare('SELECT * FROM pantry_locations WHERE id = ?').get(vId.value);
   if (!loc) return res.status(404).json({ error: 'Storage location not found.', code: 404, reason: 'pantry_location_not_found' });
 
+  const vIcon = categoryIconName(req.body.icon, loc.icon);
+  if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
+
+  // Only the icon: the stored name is not sent back and cannot undo a rename.
+  if (req.body.name === undefined && req.body.icon !== undefined) {
+    const icon = vIcon.value ?? loc.icon;
+    db.get().prepare('UPDATE pantry_locations SET icon = ? WHERE id = ?').run(icon, loc.id);
+    return res.json({ data: { ...loc, icon } });
+  }
+
   const vName = str(req.body.name, 'name', { max: MAX_SHORT });
-  const vIcon = str(req.body.icon, 'icon', { max: MAX_SHORT, required: false });
-  const errors = collectErrors([vName, vIcon]);
+  const errors = collectErrors([vName]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
   const conflict = db.get()
@@ -573,7 +583,12 @@ router.post('/import-shopping', requireShoppingRead, validateRequest(), (req, re
       }
     }
 
-    return { added, merged, skipped, changes };
+    // The version this take-over leaves behind, where it moved the date: the undo
+    // sees by it whether anyone wrote to the batch since (#4062). After the
+    // loop, because two rows can go into the same batch.
+    const datedChanges = changes.map((change) => (change.purchased_previous === undefined
+      ? change : { ...change, version: getItem(change.pantry_item_id).version }));
+    return { added, merged, skipped, changes: datedChanges };
   });
 
   res.json({ data: result });
@@ -613,6 +628,7 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
         expiresSet: c.expires_set === true,
         boughtSet: c.purchased_previous === undefined || boughtPrev.error ? undefined : c.purchased_on,
         boughtBefore: boughtPrev.value,
+        version: c.version,
       };
     })
     .filter((/** @type {any} */ c) => c.id > 0 && (c.kind === 'added' || Number.isFinite(c.quantity)));
@@ -625,10 +641,16 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
     const reduce = db.get().prepare('UPDATE pantry_items SET quantity = ?, expires_on = ?, version = version + 1 WHERE id = ?');
     const redate = db.get().prepare('UPDATE pantry_items SET purchased_on = ? WHERE id = ?');
     // Newest first: two rows of one take-over can move the same batch's date
-    // twice. Only while the date is still the one the take-over set.
+    // twice. Only while the date is still the one the take-over set. A fresher
+    // day comes back only if nobody has written to the batch since (#4062): a
+    // second take-over can leave the same date standing, and its stock must not
+    // look fresher than it is. An older day is always the safe one.
     for (const change of changes.toReversed()) {
       if (change.kind !== 'merged' || !change.boughtSet || change.boughtBefore > today) continue;
-      if (getItem(change.id)?.purchased_on === change.boughtSet) redate.run(change.boughtBefore, change.id);
+      const item = getItem(change.id);
+      const fresher = change.boughtBefore > change.boughtSet;
+      if (!item || (fresher && change.version !== undefined && item.version !== change.version)) continue;
+      if (item.purchased_on === change.boughtSet) redate.run(change.boughtBefore, change.id);
     }
     let removed = 0;
     let reduced = 0;

@@ -130,7 +130,8 @@ test('every account has one row: name, role and what else is known, the former o
 
   assert.equal((await sheet.see(NAME(92)))?.attrs['aria-label'], await sheet.t('common.editNamed', { name: 'Zoe' }));
   assert.equal(await sheet.see(NAME(96)), null, 'a former account cannot be edited');
-  assert.ok(await sheet.see(REMOVE(96)), 'but removed');
+  assert.ok(await sheet.see('[data-reactivate-user="96"]'), 'but reactivated');
+  assert.ok(await sheet.see(REMOVE(96)), 'or removed');
   assert.equal((await sheet.see(REMOVE(92)))?.text, await sheet.t('settings.removeMemberNamed', { name: 'Zoe' }));
   assert.equal(await sheet.see(REMOVE(me)), null, 'nobody removes the own account here');
   assert.deepEqual([await sheet.see(`[data-reset-layout="${me}"]`) !== null, await sheet.see('[data-reset-layout="96"]')], [true, null]);
@@ -197,6 +198,36 @@ test('removing a member asks first and says what became of the account', async (
   await hands.answered(true);
   await hands.failedToast();
   assert.deepEqual(await ids(), [me, 92, 94, 96], 'the one removed last stands last among the former ones');
+});
+
+test('reactivating a former member asks first, moves them back to active, and refreshes on conflict', async () => {
+  const REACTIVATE = (/** @type {number} */ id) => `[data-reactivate-user="${id}"]`;
+  await open();
+  await sheet.click(REACTIVATE(96));
+  const words = await hands.answered(false);
+  for (const key of ['settings.reactivateMemberConfirm', 'settings.reactivateMemberConfirmDetail']) assert.ok(words.includes(await sheet.t(key, { name: 'Dora' })), words);
+  await hands.dialogGone();
+  assert.deepEqual(sheet.takeWrites(), []);
+
+  sheet.answer('POST /auth/users/96/reactivate', { user: person(96, 'Dora', { role: 'member', deactivated_at: null, is_household_member: true }) });
+  await sheet.click(REACTIVATE(96));
+  await sheet.until('the confirmation opens', () => document.querySelector('dialog[open] #confirm-modal-ok'));
+  await hands.answered(true);
+  assert.deepEqual(await sheet.toast(), ['default', await sheet.t('settings.memberReactivatedToast', { name: 'Dora' })]);
+  assert.deepEqual(await ids(), [92, me, 93, 94, 96], 'Dora returns among active members in household order');
+  assert.ok(await sheet.see(NAME(96)), 'and can be edited again');
+  assert.equal(await sheet.see(REACTIVATE(96)), null);
+  assert.equal((await meta(ROW(96)))[0].includes(await sheet.t('settings.memberFormerBadge')), false);
+
+  // Conflict (another admin already reactivated) refreshes the list cleanly.
+  await open();
+  sheet.answer('POST /auth/users/96/reactivate', refusal('account_already_active', 409), 409);
+  sheet.answer('GET /auth/users', { data: household().map((u) => (u.id === 96 ? person(96, 'Dora', { role: 'member', deactivated_at: null, is_household_member: true }) : u)) });
+  await sheet.click(REACTIVATE(96));
+  await hands.answered(true);
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('settings.memberAlreadyActiveError')]);
+  await sheet.until('list reloads without former badge', () => !document.querySelector('[data-reactivate-user="96"]'));
+  assert.ok(await sheet.see(NAME(96)));
 });
 
 test('resetting a layout asks first and is told', async () => {

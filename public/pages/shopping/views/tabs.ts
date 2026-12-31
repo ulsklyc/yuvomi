@@ -63,6 +63,7 @@ export function listToolsItems() {
     { action: 'sort-mode', label: t('common.sortMode'), icon: 'arrow-up-down', checked: shopState.sortingMode },
     { action: 'manage-categories', label: t('shopping.manageCategories'), icon: 'tags' },
     { action: 'manage-stores', label: t('shopping.manageStores'), icon: 'store' },
+    { action: 'manage-usual-ingredients', label: t('shopping.manageUsualIngredients'), icon: 'house' },
     { separator: true },
     { action: 'delete-list', label: t('shopping.deleteListLabel'), icon: 'trash', id: list.id, danger: true },
   ];

@@ -425,6 +425,29 @@ test('POST /:id/to-shopping-list: Rezept ohne Zutaten → 0/0 statt Fehler', asy
   assert.deepEqual(r.body.data, { transferred: 0, skipped: 0, added_ids: [] });
 });
 
+test('#3792 part 2: single recipe transfer skips ingredients marked usually at home', async () => {
+  const listId = newList('Transfer Usual');
+  const mark = db.prepare("INSERT INTO shopping_usual_ingredients (ingredient_key, name) VALUES ('pfeffer', 'Pfeffer')").run().lastInsertRowid;
+  try {
+    const mixed = await call('POST', '/', {
+      title: 'Pasta', ingredients: [{ name: 'Nudeln', quantity: '500 g' }, { name: '  pfeffer ' }],
+    });
+    const r1 = await call('POST', `/${mixed.body.data.id}/to-shopping-list`, { listId });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.body.data.transferred, 1);
+    assert.equal(r1.body.data.skipped, 0);
+    assert.equal(r1.body.data.usual_skipped, 1);
+    assert.deepEqual(shoppingItems(listId).map((/** @type {any} */ i) => i.name), ['Nudeln']);
+
+    const allUsual = await call('POST', '/', { title: 'Nur Pfeffer', ingredients: [{ name: 'PFEFFER' }, { name: 'Pfeffer', quantity: '1 TL' }] });
+    const r2 = await call('POST', `/${allUsual.body.data.id}/to-shopping-list`, { listId });
+    assert.equal(r2.status, 200);
+    assert.deepEqual(r2.body.data, { transferred: 0, skipped: 0, added_ids: [], usual_skipped: 1 });
+  } finally {
+    db.prepare('DELETE FROM shopping_usual_ingredients WHERE id = ?').run(mark);
+  }
+});
+
 test('POST /:id/to-shopping-list: fehlende oder unbekannte Liste → 400/404', async () => {
   const created = await call('POST', '/', { title: 'Ziel', ingredients: [{ name: 'X' }] });
   const id = created.body.data.id;
@@ -479,6 +502,19 @@ test('POST /:id/to-shopping-list: added_ids erlauben ein exaktes Zuruecknehmen',
   // uebertragen, weil am Rezept nichts markiert wird.
   const again = await call('POST', `/${created.body.data.id}/to-shopping-list`, { listId });
   assert.equal(again.body.data.transferred, 2);
+});
+
+test('undo-transfer: scheitert ein Artikel, bleibt die ganze Uebergabe stehen', async () => {
+  const listId = newList('Halbe Ruecknahme');
+  const created = await call('POST', '/', { title: 'Ganz oder gar nicht', ingredients: [{ name: 'Lauch' }, { name: 'Fenchel' }] });
+  const { added_ids: ids } = (await call('POST', `/${created.body.data.id}/to-shopping-list`, { listId })).body.data;
+  db.exec("CREATE TRIGGER undo_fails BEFORE DELETE ON shopping_items WHEN old.name = 'Fenchel' BEGIN SELECT RAISE(ABORT, 'x'); END");
+  try {
+    assert.equal((await call('POST', '/shopping/items/undo-transfer', { ids })).status, 500);
+  } finally {
+    db.exec('DROP TRIGGER undo_fails');
+  }
+  assert.deepEqual(shoppingItems(listId).map((/** @type {any} */ i) => i.name).sort(), ['Fenchel', 'Lauch']);
 });
 
 // --------------------------------------------------------------------------

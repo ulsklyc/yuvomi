@@ -12,6 +12,7 @@ import { applyModuleColorOverrides } from '/utils/module-color-overrides.ts';
 import { applyStoredLargeText, largeTextMark } from '/utils/large-text.ts';
 import { selectThirdPartyModuleList, setExtensionModules } from '/utils/extension-widgets.ts';
 import { setExtensionSettingsModules } from '/settings/registry.ts';
+import { setAiAppsVisible } from '/settings/ai-apps-visibility.ts';
 import { setExtensionNavMap } from '/permissions.ts';
 import { reloadExtensionLocales } from '/utils/extension-i18n.ts';
 import { createDisplaySettingsSync } from '/utils/display-settings-sync.ts';
@@ -25,6 +26,7 @@ interface StartPreferences {
   offlineSnapshot?: boolean;
   data?: {
     large_text?: boolean;
+    ai_apps_visible?: boolean;
     date_format?: string;
     time_format?: string;
     week_start?: string;
@@ -139,6 +141,8 @@ function applyStartPreferences(res: StartPreferences | null) {
   // ist da, bevor die erste Seite zeichnet, also steht er schon neben dem
   // Skelett und schiebt nichts nach.
   rememberZonePrefs(res?.data);
+  // Whether the settings list the sheet "AI apps" for this person (#4201).
+  setAiAppsVisible(res?.data?.ai_apps_visible);
   // Region als Formatier-Locale für Zahlen/Währung spiegeln (z. B. de-CH →
   // 123'456.78). getFormatLocale() in i18n.js liest diesen Wert.
   const numberLocale = numberLocaleFor({

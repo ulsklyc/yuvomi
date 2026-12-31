@@ -22,7 +22,7 @@ function shellStub(name, register) {
 
 const STUBS = {
   '/sw-register.js': `
-    export function clearApiCache() {}
+    export function clearApiCache() { return globalThis.__clearApiCache?.(); }
     export const UPDATE_RELOAD_DELAY_MS = 200;
     export function onServiceWorkerUpdate() { return () => {}; }
   `,
@@ -60,7 +60,7 @@ const STUBS = {
     export const auth = {
       login: async (...a) => viaStub('login', a, { user: null }),
       loginWithPasskey: async (...a) => viaStub('loginWithPasskey', a, { user: null }),
-      me: async () => ({ user: null }),
+      me: async (...a) => viaStub('me', a, { user: null }),
       getUsers: async () => ({ data: [] }),
       logout: async () => ({ ok: true }),
       updateProfile: async () => ({ user: null }),
@@ -368,7 +368,8 @@ const STUBS = {
     // Test sterben, der genau diesen Pfad faehrt, und zwar an einem TypeError
     // statt an der Sache, die er messen wollte. Den Knopfzustand baut der Stub
     // bewusst NICHT nach: wer ihn pruefen will, wuerde sonst den Stub messen.
-    export const btnLoading = () => () => {};
+    // Wer den Riegel gegen den zweiten Tipp sehen will, setzt globalThis.__btnLoading.
+    export const btnLoading = (btn) => globalThis.__btnLoading?.(btn) ?? (() => {});
     export const btnSuccess = () => {};
     export const btnError = () => {};
   `,
@@ -412,7 +413,8 @@ const STUBS = {
     // eine, die auch bei diesem Status herauskommt.
     export const openDetailView = (options) => {
       globalThis.__openDetailView?.(options);
-      return { update: () => true, isOpen: () => true };
+      // Wer sehen will, was ein Aufrufer NACHTRAEGT, setzt globalThis.__updateDetailView.
+      return { update: (sections) => { globalThis.__updateDetailView?.(sections, options); return true; }, isOpen: () => true };
     };
     export const closeDetailView = () => {};
     // R21 D7: Sprung aus der Leseansicht in ein anderes Modul - hier nur Merker.
@@ -660,7 +662,7 @@ const STUBS = {
   '/utils/kitchen-tabs.ts': `
     export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const getLastKitchenRoute = () => '/meals';
-    export const refreshKitchenBadges = () => {};
+    export const refreshKitchenBadges = () => { globalThis.__refreshKitchenBadges?.(); };
     export const setKitchenTabsTrailing = (...args) => globalThis.__setKitchenTabsTrailing?.(...args);
     export const mountKitchenSearchTrailing = (...args) => globalThis.__mountKitchenSearchTrailing?.(...args);
   `,

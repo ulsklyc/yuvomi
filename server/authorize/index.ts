@@ -31,6 +31,7 @@ export {
   authorize,
   buildSessionModuleAccess,
   clientPermissions,
+  CLOSED_MODULE_ACCESS,
   deniedModules,
   hiddenModulesFor,
   mayChangeRecord,
@@ -41,12 +42,14 @@ export {
   MODULE_ACCESS_DENIED,
   MODULE_ACCESS_READ_ONLY,
   moduleAccessVerdict,
+  requestActsAsMember,
   requestHasCapability,
   sendNotOwner,
   userForRequest,
   userHasCapability,
 } from './modules.ts';
 export type { PermissionRequest } from './modules.ts';
+export { aiConnectionsEnabled, aiConnectSwitchedOn, baseUrlProblem, mayUseAiConnection, personMayConnectAi, type BaseUrlProblem } from './ai-access.ts';
 // Row visibility (B3): one file per data type under rows/, one entry point for
 // "visible to this viewer" (rows/index.ts). The single-type fragments behind it are
 // not exported here.

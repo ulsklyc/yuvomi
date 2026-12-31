@@ -221,8 +221,8 @@ async function apiFetch(path: string, options: ApiOptions = {}, _retried = false
     // beim Gate darueber. Der Server bleibt sprachfrei, sein Text unveraendert.
     //
     // NUR OHNE `reason`. Wer einen nennt, traegt eine Auskunft, die dieser Satz
-    // verschluckte (Display-Konto, fehlendes Recht in einem zweiten Modul), oder
-    // eine Seite liest ihn selbst (Anmeldung, Zwei-Faktor, Kalender-Anhang). Eine
+    // verschluckte (Display-Konto), oder eine Seite liest ihn selbst (Anmeldung,
+    // Zwei-Faktor, Kalender-Anhang). Eine
     // neue 403 mit eigener Auskunft bekommt am Server einen `reason` - die Liste
     // haelt test:api. Ein Rumpf ohne `error` ist keine Absage der App (Proxy).
     if (response.status === 403 && typeof data?.error === 'string' && !data.reason) {
@@ -524,6 +524,11 @@ const auth = {
   markOnboardingSeen: () => api.post('/auth/onboarding-seen', {}),
   deleteUser: async (id: Id) => {
     const res = await api.delete(`/auth/users/${id}`);
+    await auth.me().catch(() => {});
+    return res;
+  },
+  reactivateUser: async (id: Id) => {
+    const res = await api.post(`/auth/users/${id}/reactivate`, {});
     await auth.me().catch(() => {});
     return res;
   },

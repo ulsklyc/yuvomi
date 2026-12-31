@@ -167,6 +167,34 @@ async function routineTurnsRepeatOnce({ notifications, setPending, refresh }) {
 }
 
 /**
+ * A meal reminder (#1702) names the meal and its note, and leads to that meal.
+ * @param {{ notifications: any[], navigated: string[], setPending: (rows: any[]) => void, refresh: () => unknown }} app
+ */
+async function mealReminderLeadsToItsMeal({ notifications, navigated, setPending, refresh }) {
+  const meal = { entity_type: 'meal', entity_id: 7, entity_title: 'Chili', target_url: '/meals?open=7&date=2026-12-24' };
+  const told = async (/** @type {Record<string, unknown>} */ row) => {
+    setPending([{ ...meal, ...row }]);
+    refresh();
+    await settle();
+    return notifications.at(-1);
+  };
+  const withNote = await told({ id: 204, note: 'Thaw the beef' });
+  assert.deepEqual([withNote.title, withNote.options.body], ['nav.meals', 'Chili - Thaw the beef']);
+  withNote.onclick();
+  await settle();
+  assert.equal(navigated.at(-1), meal.target_url);
+  assert.equal((await told({ id: 205, note: null })).options.body, 'Chili');
+  // A meal moved within the past keeps its row under another time: told once.
+  // Moved ahead, it comes back as a new row (services/meal-reminders.js).
+  const once = notifications.length;
+  await told({ id: 206, note: null, remind_at: '2026-12-24T08:00:00' });
+  await told({ id: 206, note: null, remind_at: '2026-12-23T08:00:00' });
+  assert.equal(notifications.length, once + 1, 'the same row is told once');
+  await told({ id: 207, note: null, remind_at: '2026-12-25T08:00:00' });
+  assert.equal(notifications.length, once + 2, 'a new row is told');
+}
+
+/**
  * Every origin the server writes leads from the toast to the page of its push message, under the
  * same module name. One the client does not know falls back to the bell and leads nowhere.
  * @param {{ container: Element, notifications: any[], navigated: string[], setPending: (rows: any[]) => void, refresh: () => unknown }} app
@@ -395,6 +423,8 @@ test('polling localizes fasting reminders on the device, and a tap opens the pag
     await settle();
     assert.equal(unknownToast.removed, true);
     assert.equal(dismissed.at(-1), '/reminders/104/dismiss');
+
+    await mealReminderLeadsToItsMeal({ notifications, navigated, setPending: (rows) => { pending = rows; }, refresh });
 
     await routineTurnsRepeatOnce({ notifications, setPending: (rows) => { pending = rows; }, refresh });
 

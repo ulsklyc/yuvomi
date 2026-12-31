@@ -788,6 +788,116 @@ test('#3792: an import that leaves everything out does not touch a meal planned 
   assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(meal).c, 0);
 });
 
+test('#3792 part 2: usual ingredients CRUD normalizes names and is idempotent', async () => {
+  const initial = await call('GET', '/usual-ingredients');
+  assert.equal(initial.status, 200);
+  assert.deepEqual(initial.body.data, []);
+
+  assert.equal((await call('POST', '/usual-ingredients', { name: '   ' })).status, 400);
+  assert.equal((await call('POST', '/usual-ingredients', { name: 42 })).status, 400);
+
+  const created = await call('POST', '/usual-ingredients', { name: '  Oliven  Öl  ' });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.ingredient_key, 'oliven öl');
+  assert.equal(created.body.data.name, 'Oliven  Öl');
+
+  const duplicate = await call('POST', '/usual-ingredients', { name: 'oliven öl' });
+  assert.equal(duplicate.status, 200);
+  assert.equal(duplicate.body.data.id, created.body.data.id);
+
+  const second = await call('POST', '/usual-ingredients', { name: 'Salz' });
+  assert.equal(second.status, 201);
+
+  const listed = await call('GET', '/usual-ingredients');
+  assert.equal(listed.status, 200);
+  assert.deepEqual(listed.body.data.map((/** @type {any} */ r) => r.ingredient_key), ['oliven öl', 'salz']);
+
+  const gone = await call('DELETE', '/usual-ingredients/999999');
+  assert.equal(gone.status, 404);
+  assert.equal(gone.body.reason, 'shopping_usual_ingredient_not_found');
+
+  assert.equal((await call('DELETE', `/usual-ingredients/${created.body.data.id}`)).status, 204);
+  assert.equal((await call('DELETE', `/usual-ingredients/${second.body.data.id}`)).status, 204);
+  assert.deepEqual((await call('GET', '/usual-ingredients')).body.data, []);
+});
+
+test('#3792 part 2: usual ingredients stay off meal-plan imports by default, survive recipe sync, and can be re-included once', async () => {
+  const list = await newList('Usual import');
+  const markSalt = await call('POST', '/usual-ingredients', { name: 'Salz' });
+  const markOil = await call('POST', '/usual-ingredients', { name: 'Öl' });
+  assert.equal(markSalt.status, 201);
+  assert.equal(markOil.status, 201);
+
+  // Recipe meal whose only ingredient is marked usual: must not materialize on import.
+  const onlyUsualRecipe = db.prepare("INSERT INTO recipes (title, created_by) VALUES ('Salzwasser', ?)").run(U).lastInsertRowid;
+  db.prepare("INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, 'salz', '1 TL', 'Sonstiges')").run(onlyUsualRecipe);
+  const onlyUsualMeal = db.prepare("INSERT INTO meals (date, meal_type, title, recipe_id, created_by) VALUES ('2026-07-12','lunch','Salzwasser',?,?)").run(onlyUsualRecipe, U).lastInsertRowid;
+
+  // Recreate recipe_ingredients rows like a provider sync does.
+  db.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?').run(onlyUsualRecipe);
+  db.prepare("INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, '  SALZ ', '1 TL', 'Sonstiges')").run(onlyUsualRecipe);
+
+  const mixedMeal = db.prepare("INSERT INTO meals (date, meal_type, title, created_by) VALUES ('2026-07-13','dinner','Gemüse',?)").run(U).lastInsertRowid;
+  const ins = db.prepare("INSERT INTO meal_ingredients (meal_id, name, quantity, category) VALUES (?, ?, ?, 'Sonstiges')");
+  ins.run(mixedMeal, 'Karotten', '500 g');
+  ins.run(mixedMeal, 'öl', '2 EL');
+  // The same marked name in a second meal: one name for the dialog, so it counts once.
+  ins.run(mixedMeal, 'Salz', null);
+
+  const range = { from: '2026-07-12', to: '2026-07-13' };
+  const preview = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.body.data.added, 1);
+  assert.equal(preview.body.data.transferred, 1);
+  assert.equal(preview.body.data.meals, 1);
+  assert.equal(preview.body.data.usual_skipped, 2, 'and it says what stays at home');
+  assert.deepEqual(preview.body.data.items, [
+    { name: 'SALZ', quantity: '1 TL', outcome: 'added', usual: true },
+    { name: 'Karotten', quantity: '500 g', outcome: 'added' },
+    { name: 'öl', quantity: '2 EL', outcome: 'added', usual: true },
+  ]);
+
+  // Preview with re-included usual item counts it.
+  const previewWithOil = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true, include: ['ÖL'] });
+  assert.equal(previewWithOil.body.data.added, 2);
+  assert.equal(previewWithOil.body.data.transferred, 2);
+
+  // Exclude wins over include if both specify the same name.
+  const previewConflict = await call('POST', `/${list}/import-meal-plan`, { ...range, preview: true, include: ['öl'], exclude: ['ÖL'] });
+  assert.equal(previewConflict.body.data.added, 1);
+  assert.equal(previewConflict.body.data.usual_skipped, 1, 'what was left out by hand is not counted as usual');
+
+  // Default import leaves usual items off the list and unmaterialized/open.
+  const imported = await call('POST', `/${list}/import-meal-plan`, range);
+  assert.equal(imported.status, 200);
+  assert.equal(imported.body.data.added, 1);
+  assert.equal(imported.body.data.usual_skipped, 2);
+  const nothingLeft = await call('POST', `/${list}/import-meal-plan`, range);
+  assert.deepEqual([nothingLeft.body.data.transferred, nothingLeft.body.data.usual_skipped], [0, 2], 'a second import says why nothing came over');
+  assert.deepEqual(db.prepare('SELECT name FROM shopping_items WHERE list_id = ? ORDER BY id').pluck().all(list), ['Karotten']);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(onlyUsualMeal).c, 0, 'only-usual recipe meal is not materialized');
+  assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal), ['öl', 'Salz']);
+
+  // All-usual preview still returns the items so a user can re-check one.
+  const onlyUsualPreview = await call('POST', `/${list}/import-meal-plan`, { from: '2026-07-12', to: '2026-07-12', preview: true });
+  assert.equal(onlyUsualPreview.body.data.added, 0);
+  assert.deepEqual(onlyUsualPreview.body.data.items, [{ name: 'SALZ', quantity: '1 TL', outcome: 'added', usual: true }]);
+
+  // Re-including one usual item adds it once.
+  const reIncluded = await call('POST', `/${list}/import-meal-plan`, { ...range, include: ['öl'] });
+  assert.equal(reIncluded.body.data.added, 1);
+  assert.deepEqual(db.prepare('SELECT name FROM shopping_items WHERE list_id = ? ORDER BY id').pluck().all(list), ['Karotten', 'öl']);
+
+  // Removing the mark makes Salz included again on the next import.
+  assert.equal((await call('DELETE', `/usual-ingredients/${markSalt.body.data.id}`)).status, 204);
+  const afterUnmark = await call('POST', `/${list}/import-meal-plan`, { from: '2026-07-12', to: '2026-07-12' });
+  assert.equal(afterUnmark.body.data.added, 1);
+  assert.deepEqual(db.prepare('SELECT name FROM shopping_items WHERE list_id = ? ORDER BY id').pluck().all(list), ['Karotten', 'öl', 'SALZ']);
+
+  // Clean up remaining mark so subsequent tests stay isolated.
+  assert.equal((await call('DELETE', `/usual-ingredients/${markOil.body.data.id}`)).status, 204);
+});
+
 test('POST /:listId/import-meal-plan: was der Import antwortet, passt in EIN Rueckgaengig; mehr ist 400 vor dem Schreiben (#2810)', async () => {
   // Der Client schickt `added_ids` und `ingredient_ids` unveraendert in EINER
   // Anfrage an undo-transfer, das hoechstens MAX_SHOPPING_ITEMS je Liste nimmt.

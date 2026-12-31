@@ -103,7 +103,7 @@ const TAKE_BODY = (description) => ({
 
 const LOCATION_FIELDS = {
   name: { type: 'string', maxLength: MAX_SHORT, description: `At most ${MAX_SHORT} characters as sent.` },
-  icon: { type: ['string', 'null'], maxLength: MAX_SHORT, description: 'A Lucide icon name; `null` or `""` keeps the stored one (on create: `package`).' },
+  icon: { type: ['string', 'null'], maxLength: MAX_SHORT, description: 'A Lucide icon name of lowercase letters, digits and hyphens, at most 48 characters (checked by the route); `null` or `""` keeps the stored one (on create: `package`).' },
 };
 
 /**
@@ -170,7 +170,7 @@ function importShoppingPath() {
         + 'With `create_new: true`, a new pantry row is always inserted without matching an existing batch. Combining `target_item_id` and `create_new: true` answers 400 (`pantry_target_conflict`). '
         + 'Without either field, an item joins an existing batch when the name (trimmed, whitespace collapsed, case-insensitive), the storage location and the unit fit - the same unit, or one that converts (g/kg, ml/l; the amount is converted into the unit of the batch) - and the best-before dates are equal or one of them is empty. '
         + 'A new batch gets as `purchased_on` the household day of the last change to the ticked shopping item: the tick, or anything later that rewrites the row (an edit, sorting its category, renaming it). A batch with quantity 0 takes that day; a batch with stock keeps the older of the two days, and stays without one when it had none. '
-        + 'The response lists `changes` per item (`added`, or `merged` with `quantity_added` and `expires_set`, plus `purchased_on` and `purchased_previous` when the purchase date changed), which `POST /api/v1/pantry/import-shopping/undo` takes back. '
+        + 'The response lists `changes` per item (`added`, or `merged` with `quantity_added` and `expires_set`, plus `purchased_on`, `purchased_previous` and the `version` of the batch after the take-over when the purchase date changed), which `POST /api/v1/pantry/import-shopping/undo` takes back. '
         + 'Reads the shopping list, so it requires read access to the `shopping` module in addition to `pantry` - a credential without it is refused with 403 and `reason: "cross_module_access"`, for any body. '
         + 'Then the body is checked against the schema. A row whose shopping item is not checked (or gone) is skipped and counted in `skipped`; a row with a storage location that does not exist answers 400 `Location not found.` and nothing is taken over. '
         + 'An `expires_on` that is not a real day is dropped and the item still arrives.',
@@ -263,11 +263,15 @@ function stockPaths() {
     '/api/v1/pantry/locations/{locId}': {
       put: withValidationRefusal(op({
         summary: 'Update storage location',
-        description: 'Renames a location: `name` is required, `icon` optional. The body is checked against the schema before the location is looked up.',
+        description: 'Takes `name`, `icon` or both; `icon` alone renames nothing. The body is checked against the schema before the location is looked up.',
         tag: 'Pantry',
         params: [idParam('locId', 'Storage location ID, plain decimal digits.')],
         stateChanging: true,
-        requestBody: body({ type: 'object', required: ['name'], properties: LOCATION_FIELDS }),
+        requestBody: body({
+          type: 'object',
+          properties: LOCATION_FIELDS,
+          minProperties: 1,
+        }),
       })),
       delete: op({
         summary: 'Delete storage location',
@@ -300,7 +304,7 @@ function stockPaths() {
       post: withValidationRefusal(op({
         summary: 'Undo a take-over from a shopping list',
         description: 'Body: `{ changes }`, the `changes` of one `POST /api/v1/pantry/import-shopping` response. A batch the take-over created is deleted; a batch it topped up is reduced by exactly the amount it added, and a best-before date the take-over set is cleared again. '
-          + 'A purchase date the take-over changed goes back to `purchased_previous`, unless someone has changed it since. '
+          + 'A purchase date the take-over changed goes back to `purchased_previous`, unless someone has changed it since; with `version`, a later day comes back only if the batch has not been written to since. '
           + 'The amount is subtracted, not written back, so a change someone made to the batch in the meantime stays. Batches that are gone are skipped; `removed` and `reduced` report what actually went back. '
           + 'A `merged` entry without `quantity_added` is skipped.',
         tag: 'Pantry',
@@ -321,6 +325,7 @@ function stockPaths() {
                   expires_set: { type: 'boolean' },
                   purchased_on: { type: ['string', 'null'] },
                   purchased_previous: { type: ['string', 'null'] },
+                  version: { type: 'integer', description: 'As the take-over returned it. Without it only the date is compared.' },
                 },
               },
             },

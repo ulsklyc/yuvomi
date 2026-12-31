@@ -41,6 +41,7 @@
    - 2.18 [Immich-Bildschirmschoner](#218-immich-bildschirmschoner)
    - 2.19 [Abfall-Modul: ICS-URL-Quellen](#219-abfall-modul-ics-url-quellen)
    - 2.20 [Gravatar (Profilbild-Import)](#220-gravatar-profilbild-import)
+   - 2.21 [Rezept von einer Webseite](#221-rezept-von-einer-webseite)
 3. [Logging und Speicherbegrenzung](#3-logging-und-speicherbegrenzung-art-5-abs-1-lit-e-dsgvo)
 4. [Haushaltsausnahme](#4-haushaltsausnahme-art-2-abs-2-lit-c-dsgvo)
 5. [Verarbeitungsverzeichnis-Vorlage (Art. 30 DSGVO)](#5-verarbeitungsverzeichnis-vorlage-art-30-dsgvo)
@@ -107,6 +108,7 @@ Betreiber daraus resultieren.
 | Immich-Bildschirmschoner | `server/routes/screensaver.js` | nur wenn `IMMICH_URL` und `IMMICH_API_KEY` gesetzt oder unter Einstellungen → Haushalt → Fotos und Wetter → Immich eingetragen sind | i. d. R. selbst gehostet | i. d. R. nein (siehe 2.18) |
 | Abfall-Modul: ICS-URL-Quellen | `server/services/waste-url-source.js` | nur wenn im Abfall-Modul eine ICS-URL als Quelle abonniert wird | abhängig vom Feed-Anbieter | nein (siehe 2.19) |
 | Gravatar (Profilbild-Import) | `server/services/gravatar.js` | nein; ab Werk aus. Nur wenn `GRAVATAR_BASE_URL` gesetzt ist UND ein Haushaltsmitglied unter Einstellungen → Konto → „Gravatar verwenden" klickt | USA (Automattic) bzw. der gewählte Spiegel; DPF-Status prüfen | nein (siehe 2.20) |
+| Rezept von einer Webseite | `server/services/recipe-url-import.js` | nur wenn ein Haushaltsmitglied im Dialog „Neues Rezept" eine Adresse eingibt und „Importieren" drückt | abhängig von der eingegebenen Webseite | nein (siehe 2.21) |
 | Erweiterungsmodule aus GitHub | `server/services/module-github.js` | nein; nur wenn `MODULES_ALLOW_WEB_INSTALL=true` gesetzt ist **und** ein Admin ein Modul per GitHub-Adresse installiert | USA - GitHub/Microsoft; DPF-Status prüfen | nein (keine Nutzerdaten; übertragen werden Server-IP, Repository-Adresse und User-Agent mit der installierten Yuvomi-Version) |
 
 ### 2.1 Open-Meteo (Wetter-Standard)
@@ -296,6 +298,10 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
 - **Zugriffsgrenze:** Yuvomis Sichtbarkeitseinstellungen steuern nur den Zugriff
   über Yuvomi. Alle Personen mit Zugriff auf den verbundenen Google-Drive-Ordner
   `Yuvomi/Documents` können sämtliche dort gespeicherten Dateien sehen. Teile diesen Ordner nicht unnötig.
+- **Vorschaubilder:** Die Rasteransicht der Dokumente fragt bei jedem Öffnen für die
+  sichtbaren Bilder und PDFs in Drive das Vorschaubild bei Google ab. Google sieht
+  dabei die Server-IP und die Datei-ID, nicht das abrufende Gerät. Das Bild wird
+  weder auf dem Server noch im Browser-Cache gespeichert.
 - **Löschung und Aufbewahrung:** Das Löschen eines Drive-Dokuments in Yuvomi löscht
   die zugehörige Drive-Datei; ein bereits fehlendes Objekt gilt als gelöscht.
   Trennen entfernt nur lokale Token und widerruft keine gemeinsam genutzten
@@ -688,6 +694,27 @@ Konfiguration so, dass du auf einen EU-Provider umstellen könntest.
   in der Datenschutzerklärung transparent nennen.
 
 ---
+
+### 2.21 Rezept von einer Webseite
+
+- **Code-Stellen:** `server/services/recipe-url-import.js`, Route
+  `POST /api/v1/recipes/from-url` in `server/routes/recipes.js`, Feld „Von URL
+  importieren" im Dialog „Neues Rezept".
+- **Aktiv nur, wenn:** ein Haushaltsmitglied mit Schreibrecht im Essensplan eine
+  Adresse eingibt und „Importieren" drückt. Kein Hintergrundlauf, kein späterer
+  Abgleich.
+- **Was wird übertragen:** Der **Server** ruft die eingegebene Adresse ab, dazu
+  das Bild, das die Seite für das Rezept nennt; das kann auf einem anderen Server
+  liegen. Beide Betreiber sehen dabei die IP-Adresse deines Yuvomi-Servers, die
+  abgerufene Adresse und den User-Agent von Yuvomi, aber weder die IP-Adresse
+  noch Browserdaten des Mitglieds, keine Cookies und keine Haushaltsdaten.
+- **Grenzen:** nur öffentliche Adressen (private Netze sind gesperrt, auch als
+  Ziel einer Weiterleitung), höchstens 2 MB Seite und 5 MB Bild, 10 bzw. 8
+  Sekunden, 30 Importe in 10 Minuten je Konto.
+- **Was bleibt:** der Entwurf im Formular. Gespeichert wird erst mit dem Rezept,
+  dann einschließlich Bild und Link zur Seite.
+- **Drittland/AVV:** abhängig von der eingegebenen Webseite; kein AVV, weil keine
+  Nutzerdaten im Auftrag verarbeitet werden. Der Transparenzhinweis genügt.
 
 ## 3. Logging und Speicherbegrenzung (Art. 5 Abs. 1 lit. e DSGVO)
 

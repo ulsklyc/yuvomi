@@ -6,6 +6,7 @@
 
 import type { mountMasterDetail } from '/utils/master-detail.ts';
 import type { wirePageSearch } from '/utils/page-search.ts';
+import type { YearlyDayKind } from '/shared/yearly-day-kinds.ts';
 
 /** A household member a birthday matters to (#2233). */
 interface BirthdayPerson {
@@ -30,6 +31,7 @@ interface BirthdayMember {
 export interface Birthday {
   id: number;
   name: string;
+  kind?: YearlyDayKind;
   birth_date: string;
   year_unknown?: boolean | number;
   name_day?: string | null;
@@ -117,7 +119,7 @@ export interface BirthdaysHooks {
 }
 
 /** What the age line reads (`ageMeta`). */
-export type BirthdayAgeFields = Pick<Birthday, 'next_birthday' | 'next_age' | 'days_until'>;
+export type BirthdayAgeFields = Pick<Birthday, 'kind' | 'next_birthday' | 'next_age' | 'days_until'>;
 /** What the countdown reads (`countdownChip`, `countBirthdaysSoon`). */
 export type BirthdayCountdownFields = Pick<Birthday, 'days_until' | 'name_day_days_until'>;
 /** What the avatar reads (`photoAvatar`). */

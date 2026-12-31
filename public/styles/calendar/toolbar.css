@@ -161,6 +161,12 @@
     flex-shrink: 0;
   }
 
+  /* Room for the widest title of all views (calendar/toolbar.ts `keepPeriodRoom`):
+   * the view tabs behind it stand still when the view changes (#2358). */
+  .page-toolbar.cal-toolbar.cal-toolbar--one-row > .page-toolbar__center {
+    min-inline-size: var(--period-room, auto);
+  }
+
   /* Basis 0 mit `min-content` als Untergrenze: die Gruppe waechst real in den
    * Rest - das Suchfeld bis zu seiner Kanonbreite. */
   .page-toolbar.cal-toolbar.cal-toolbar--one-row > .page-toolbar__bar {

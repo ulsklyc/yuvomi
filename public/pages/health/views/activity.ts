@@ -27,7 +27,7 @@ import { visibleRows } from '../undo-delete.ts';
 import { openActivityModal } from '../dialogs/activity.ts';
 import { refreshHealthFab } from '../fab.ts';
 import { drawHealthCharts } from './vitals-cards.ts';
-import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { adoptSessionPerson, beginPersonRead, loadHealthMembers } from './vitals.ts';
 
 // Wochentags-Label-Keys (Mo–So) als vollständige Konstanten — der Frontend-Audit
 // extrahiert String-Literale direkt aus t()-Aufrufen; ein konkatenierter Präfix
@@ -50,7 +50,9 @@ async function mountActivity() {
 
   try {
     await loadHealthMembers(activity, healthState.healthUser);
-    await loadActivity();
+    const current = await loadActivity();
+    activity.loaded = true;
+    if (!current) return;
     activity.error = false;
   } catch (err) {
     console.error('[Health] activity mount error:', err);
@@ -60,16 +62,26 @@ async function mountActivity() {
   renderActivityShell();
 }
 
+/** @returns false when a newer read or another person came meanwhile; the newer read draws */
 async function loadActivity() {
   const query = activity.personId ? `?user_id=${encodeURIComponent(activity.personId)}` : '';
-  const res = await api.get(`/health/activities${query}`);
+  const isCurrent = beginPersonRead(activity);
+  let res;
+  try {
+    res = await api.get(`/health/activities${query}`);
+  } catch (err) {
+    if (!isCurrent()) return false;
+    throw err;
+  }
+  if (!isCurrent()) return false;
   activity.rows = visibleRows('activity', res.data);
+  return true;
 }
 
 async function switchActivityPerson() {
   activity.anchor = todayKey();
   try {
-    await loadActivity();
+    if (!await loadActivity()) return;
     activity.error = false;
   } catch (err) {
     console.error('[Health] activity load error:', err);
@@ -80,7 +92,7 @@ async function switchActivityPerson() {
 
 export async function reloadActivity() {
   try {
-    await loadActivity();
+    if (!await loadActivity()) return;
     activity.error = false;
   } catch (err) {
     console.error('[Health] activity reload error:', err);
@@ -278,7 +290,7 @@ export function activityBarPath(x: number, y: number, width: number, bottom: num
 
 function activityLogMarkup(rows: ActivityRow[]) {
   if (!rows.length) {
-    return html`${foreign(emptyHintHTML(t('health.activity.noEntries')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.activity.noEntries'), { className: 'card-empty-row--surface' }))}`;
   }
   const own = canEditFor(activity.personId, activity.meId);
   return html`

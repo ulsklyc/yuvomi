@@ -23,7 +23,7 @@ import { backToLocal } from './calendar-prune.js';
 import { withoutNamed } from './birthday-people.ts';
 import { setEventAssignments } from './event-assignments.ts';
 import { appleCredentials } from './apple-credentials.js';
-import { storeImportedExceptions } from './imported-occurrence-key.js';
+import { startReread, storeImportedExceptions } from './imported-occurrence-key.js';
 import { rekeySeriesAfterUpdate } from './calendar-occurrence-overrides.js';
 import { householdTimeZone } from '../utils/timezone.js';
 import { collectionUrlOf, sameObjectAddress } from '../utils/caldav-client.js';
@@ -298,8 +298,10 @@ export function keepExceptions(conn, eventId, ev) {
   if (!ev.rrule || !ev.exdates?.length) return;
   withTx(conn, () => {
     const here = readEvent(conn, eventId);
+    // Steht der Start hier noch in der Lesart bis #4086, gehoeren die Schluessel zu ihr.
+    const { dtstart: start, dtend: end } = startReread(here, ev) ? ev.formerTimes : ev;
     const there = {
-      ...here, start_datetime: ev.dtstart, end_datetime: ev.dtend, all_day: ev.allDay ? 1 : 0,
+      ...here, start_datetime: start, end_datetime: end, all_day: ev.allDay ? 1 : 0,
       recurrence_rule: ev.rrule, tzid: ev.tzid ?? null,
     };
     const setClock = conn.prepare('UPDATE calendar_events SET start_datetime = ?, end_datetime = ?, all_day = ?, recurrence_rule = ?, tzid = ? WHERE id = ?');

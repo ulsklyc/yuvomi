@@ -30,8 +30,9 @@ export function screensaverPaths() {
         tag: 'Screensaver',
         admin: true,
         stateChanging: true,
-        description: 'Calls the configured Immich server once and reports how many photos the album '
-          + 'holds. Answers 502 if Immich cannot be reached, so a wrong URL or token shows up here '
+        description: 'Asks the configured Immich server for photos the way the screensaver does. `photoCount` '
+          + 'is a sample, not the size of the library: at most one photo, or with an album the photos '
+          + 'of its newest month. Answers 502 if Immich cannot be reached, so a wrong URL or token shows up here '
           + 'rather than as an empty screensaver. Each failure carries a `reason` (#1909): '
           + '`immich_not_configured` (400, URL or API key missing), `immich_api_key_rejected` (502, Immich answered 401 or 403), '
           + '`immich_http_status` (502, any other error status, with `params.status`), `immich_unreachable` (502, no connection or timeout).',
@@ -42,7 +43,9 @@ export function screensaverPaths() {
         summary: 'List screensaver photos',
         tag: 'Screensaver',
         description: 'The asset ids of the configured album. Readable by every member: the wall '
-          + 'display shows them, and it does not run as an administrator.',
+          + 'display shows them, and it does not run as an administrator. `takenOn` is the day '
+          + '(`YYYY-MM-DD`) of the local time Immich gives, or null when it gives none; `takenAt` is '
+          + 'then UTC. For a picture without a date of its own Immich gives the file time in UTC.',
       }),
     },
     '/api/v1/screensaver/photos/{id}': {

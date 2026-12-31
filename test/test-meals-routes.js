@@ -1378,3 +1378,61 @@ test('D2 "Aus dem Essensplan": Vorschau zaehlt Rezept-Mahlzeiten ohne zu schreib
   const again = await call('POST', `/shopping/${list}/import-meal-plan`, { from: '2027-03-01', to: '2027-03-07' });
   assert.equal(again.body.data.added, 2, 'derselbe Import geht nach dem Undo erneut');
 });
+
+test('#3792 part 2: meal and week transfers skip usual ingredients without marking them or materializing only-usual recipes', async () => {
+  const list = d2List('D2-Usual-Liste');
+  const mark = db.prepare("INSERT INTO shopping_usual_ingredients (ingredient_key, name) VALUES ('öl', 'Öl')").run().lastInsertRowid;
+  try {
+    const onlyOilRecipe = db.prepare("INSERT INTO recipes (title, created_by) VALUES ('Nur Öl', ?)").run(U).lastInsertRowid;
+    db.prepare("INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, 'ÖL', '1 EL', 'Sonstiges')").run(onlyOilRecipe);
+    const onlyOilMeal = (await createMeal({ date: '2027-04-05', title: 'Nur Öl', recipe_id: onlyOilRecipe })).body.data;
+    const mixedMeal = (await createMeal({ date: '2027-04-06', title: 'Salat', ingredients: [{ name: 'Salat', quantity: '1' }, { name: 'öl', quantity: '2 EL' }] })).body.data;
+
+    const single = await call('POST', `/${onlyOilMeal.id}/to-shopping-list`, { listId: list });
+    assert.equal(single.status, 200);
+    assert.equal(single.body.data.transferred, 0);
+    assert.equal(single.body.data.usual_skipped, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) c FROM meal_ingredients WHERE meal_id = ?').get(onlyOilMeal.id).c, 0);
+
+    const week = await call('POST', '/week-to-shopping-list', { listId: list, week: '2027-04-05' });
+    assert.equal(week.status, 200);
+    assert.equal(week.body.data.transferred, 1);
+    assert.equal(week.body.data.usual_skipped, 1, 'one name in two meals counts once, like the added ones');
+    assert.deepEqual(openNames(list), ['Salat']);
+    assert.deepEqual(db.prepare('SELECT name FROM meal_ingredients WHERE meal_id = ? AND on_shopping_list = 0').pluck().all(mixedMeal.id), ['öl']);
+  } finally {
+    db.prepare('DELETE FROM shopping_usual_ingredients WHERE id = ?').run(mark);
+  }
+});
+
+test('#4102: a meal of a series does not move onto a day its series fills; the answer says why', async () => {
+  const first = (await createMeal({ date: '2027-05-01', title: 'Pizza', repeat_weekly: true })).body.data;
+  const series = first.recurrence_template_id;
+  assert.ok(series, 'precondition: a weekly meal');
+  const days = () => db.prepare('SELECT date FROM meals WHERE recurrence_template_id = ? ORDER BY date').pluck().all(series);
+  const skipped = () => db.prepare('SELECT date FROM meal_recurrence_exceptions WHERE template_id = ? ORDER BY date').pluck().all(series);
+  const refused = async (/** @type {string} */ what) => {
+    const res = await call('PUT', `/${first.id}`, { date: '2027-05-08' });
+    assert.deepEqual([res.status, res.body.reason], [409, 'meals_series_day_taken'], what);
+    assert.deepEqual(skipped(), [], `${what}: a refused move skips no day of the series`);
+  };
+
+  // Nobody has opened the next week: its meal has no row yet and would be swallowed.
+  await refused('week not opened');
+  assert.deepEqual(days(), ['2027-05-01']);
+  await call('GET', '/?week=2027-05-08');
+  assert.deepEqual(days(), ['2027-05-01', '2027-05-08'], 'precondition: the next meal exists');
+  await refused('week opened');
+  assert.deepEqual(days(), ['2027-05-01', '2027-05-08']);
+
+  // Any other day is free, the own day stays saveable, and the way back too.
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-01', title: 'Pizza Funghi' })).status, 200);
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-09' })).status, 200);
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-01' })).status, 200);
+  assert.deepEqual(days(), ['2027-05-01', '2027-05-08']);
+  // A day of the series whose meal was removed is free again.
+  const next = db.prepare("SELECT id FROM meals WHERE recurrence_template_id = ? AND date = '2027-05-08'").pluck().get(series);
+  assert.equal((await call('DELETE', `/${next}`)).status, 204);
+  assert.equal((await call('PUT', `/${first.id}`, { date: '2027-05-08' })).status, 200);
+  assert.deepEqual(days(), ['2027-05-08']);
+});

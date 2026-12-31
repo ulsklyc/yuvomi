@@ -6,6 +6,7 @@
 
 import { createLogger } from '../logger.js';
 import express from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
@@ -16,12 +17,17 @@ import { computeRecipeCookability } from '../../public/shared/recipe-cookability
 import { getAdapter } from '../services/recipe-providers/index.js';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer } from '../services/kitchen-handover.js';
+import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, namesLeftOut, usualIngredientKeys } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { RECIPE_NUTRITION_COLUMNS } from '../services/health-fields.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import {
+  RecipeUrlImportError,
+  canonicalSourceUrl,
+  importRecipeFromUrl,
+} from '../services/recipe-url-import.js';
 
 const log = createLogger('Recipes');
 const router = express.Router();
@@ -294,6 +300,89 @@ router.post('/', validateRequest(), (req, res) => {
   const created = loadRecipeWithIngredients(req, recipeId);
   res.status(201).json({ data: created });
 });
+
+/**
+ * Find an existing recipe (native or mirrored) whose `recipe_url` matches the
+ * given URL after normalizing fragment and trailing slash.
+ * @param {any} database
+ * @param {string} url
+ * @returns {{ id: number, title: string, recipe_url: string, source: string } | null}
+ */
+export function findDuplicateBySourceUrl(database, url) {
+  const target = canonicalSourceUrl(url);
+  if (!target) return null;
+  const rows = database.prepare(`
+    SELECT r.id, r.title, r.recipe_url, r.provider_account_id, p.provider AS provider_type
+    FROM recipes r
+    LEFT JOIN recipe_provider_accounts p ON p.id = r.provider_account_id
+    WHERE r.recipe_url IS NOT NULL AND r.recipe_url != ''
+    ORDER BY r.id ASC
+  `).all();
+  const match = rows.find((/** @type {any} */ r) => canonicalSourceUrl(r.recipe_url) === target);
+  if (!match) return null;
+  return {
+    id: match.id,
+    title: match.title,
+    recipe_url: match.recipe_url,
+    source: match.provider_account_id ? match.provider_type : 'native',
+  };
+}
+
+const IMPORT_ERROR_MESSAGES = new Map([
+  ['recipes_import_url_invalid', 'Enter a valid http:// or https:// URL.'],
+  ['recipes_import_blocked', 'This address cannot be fetched.'],
+  ['recipes_import_no_recipe', 'No recipe found on this page.'],
+  ['recipes_import_not_html', 'This page is not an HTML document.'],
+  ['recipes_import_too_large', 'This page is too large to import.'],
+  ['recipes_import_timeout', 'The website took too long to respond.'],
+  ['recipes_import_unreachable', 'The website could not be reached.'],
+]);
+
+/**
+ * POST /api/v1/recipes/from-url handler factory (#1890).
+ * Fetches and parses a schema.org JSON-LD `Recipe` draft without writing
+ * anything to the database, and reports any existing recipe with the same
+ * source URL in `duplicate`.
+ * @param {(url: string) => Promise<any>} [importer]
+ */
+export function createImportUrlHandler(importer = importRecipeFromUrl) {
+  return async (/** @type {any} */ req, /** @type {any} */ res) => {
+    try {
+      const draft = await importer(req.body.url);
+      const duplicate = findDuplicateBySourceUrl(db.get(), draft.recipe_url || req.body.url);
+      return res.json({ data: { ...draft, duplicate } });
+    } catch (err) {
+      if (err instanceof RecipeUrlImportError) {
+        const message = err.reason === 'recipes_import_http_status'
+          ? `The website answered with HTTP ${err.params?.status ?? 'error'}.`
+          : (IMPORT_ERROR_MESSAGES.get(err.reason) ?? 'The website could not be reached.');
+        return res.status(err.status).json({
+          error: message,
+          code: err.status,
+          reason: err.reason,
+          ...(err.params ? { params: err.params } : {}),
+        });
+      }
+      // Not the website's fault: the central handler answers (#2810).
+      throw err;
+    }
+  };
+}
+
+// A budget of its own (#1890): every call makes this server fetch up to 7 MB from an
+// address the member names, and the API limiter (300 a minute) is sized for reading.
+// Thirty in ten minutes is an evening of collecting recipes. Per account like the
+// module installs (routes/modules.js): behind a proxy the household shares one address.
+const importUrlLimiter = rateLimit({
+  windowMs: 10 * 60_000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (/** @type {any} */ req) => (req.authUserId ? `user:${req.authUserId}` : ipKeyGenerator(req.ip || '')),
+  message: { error: 'Too many recipe imports. Please wait a few minutes.', code: 429 },
+});
+
+router.post('/from-url', importUrlLimiter, validateRequest(), createImportUrlHandler());
 
 router.put('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);
@@ -634,15 +723,24 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
     quantities.forEach((q, i) => { ingredients[i].quantity = q?.trim() || null; });
   }
   if (!ingredients.length) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [] } });
+  const usualBefore = usualIngredientKeys(db.get());
+  const wantedBefore = ingredients.filter((/** @type {any} */ ing) => !usualBefore.has(ingredientMatchKey(ing.name)));
   // Das Rueckgaengig schickt `added_ids` in EINER Anfrage zurueck; passt das
   // nicht, 400 vor dem Schreiben (#2810, Folge 5b, services/kitchen-handover.js).
-  if (handoverTooLarge(ingredients.length)) return res.status(400).json(handoverTooLargeAnswer());
+  if (handoverTooLarge(wantedBefore.length)) return res.status(400).json(handoverTooLargeAnswer());
 
   // Die Regel ist die der ganzen Kueche (services/kitchen-handover.js, R23 D2):
   // dieser Weg hatte sie als einziger schon, die drei anderen nicht.
+  // Ingredients marked as usually at home (#3792) are left out and reported.
   const result = withTx(db.get(), () => {
-    const { added_ids: addedIds, skipped } = handOverToShoppingList(db.get(), listId, ingredients.map(({ name, quantity, category }) => ({ name, quantity, category })));
-    return { transferred: addedIds.length, skipped, added_ids: addedIds };
+    const usual = usualIngredientKeys(db.get());
+    const wanted = ingredients.filter((/** @type {any} */ ing) => !usual.has(ingredientMatchKey(ing.name)));
+    const usualSkipped = namesLeftOut(ingredients, wanted);
+    if (!wanted.length) {
+      return { transferred: 0, skipped: 0, added_ids: [], ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
+    }
+    const { added_ids: addedIds, skipped } = handOverToShoppingList(db.get(), listId, wanted.map(({ name, quantity, category }) => ({ name, quantity, category })));
+    return { transferred: addedIds.length, skipped, added_ids: addedIds, ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   res.json({ data: result });

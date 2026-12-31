@@ -153,7 +153,7 @@ test('tokens stand in two lists, each row with what is known and the one thing t
   assert.equal((await sheet.see(MORE(3)))?.attrs['aria-label'], await sheet.t('common.moreActionsNamed', { name: 'Old' }));
   assert.deepEqual([await sheet.see(REVOKE(3)), await sheet.see(REMOVE(1))], [null, null]);
   assert.equal((await sheet.see('#api-token-inactive-section'))?.shown, true);
-  assert.deepEqual(await texts('.settings-section__title'), [await sheet.t('settings.apiTokensTitle'), await sheet.t('settings.apiTokensInactiveTitle')]);
+  assert.deepEqual(await texts('[data-section-id="admin-api"] .settings-section__title'), [await sheet.t('settings.apiTokensTitle'), await sheet.t('settings.apiTokensInactiveTitle')]);
   assert.deepEqual(await folded(), [await sheet.t('settings.apiTokensHint'), await sheet.t('settings.apiTokensMcpHint')]);
 });
 

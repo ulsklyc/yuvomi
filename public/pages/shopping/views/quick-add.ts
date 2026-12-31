@@ -32,6 +32,15 @@ function sameName(a: unknown, b: unknown) {
 }
 
 /**
+ * Was eine Neuanlage aus der Ansicht mitnimmt (#2825): unter dem Filter eines
+ * Ladens plant man fuer diesen Laden - ohne das verschwaende die eben
+ * eingegebene Zeile sofort aus der Ansicht.
+ */
+export function plannedStoreForNewItem(): { planned_store_id?: number } {
+  return typeof state.shopFilter === 'number' ? { planned_store_id: state.shopFilter } : {};
+}
+
+/**
  * Der abgehakte Artikel dieses Namens auf der OFFENEN Liste, sonst undefined.
  *
  * NUR, WENN DER BESTAND DIESER LISTE GEHOERT. Nach einem Listenwechsel traegt
@@ -64,7 +73,10 @@ export function tickedItemNamed(name: string | null | undefined) {
  */
 export async function reviveTickedItem(container: HTMLElement, item: ShoppingItem, { quantity, category }: { quantity?: string | null; category?: string }) {
   const id = item.id;
-  const changes: { quantity?: string; category?: string } = {};
+  const changes: { quantity?: string; category?: string; planned_store_id?: number } = {};
+  // Ein Plan, den die Zeile schon traegt, bleibt - nur eine ohne bekommt den des Filters.
+  // Roh gelesen: auch einen Laden, den dieses Geraet noch nicht kennt.
+  if (item.planned_store_id == null) Object.assign(changes, plannedStoreForNewItem());
   if (quantity && quantity !== (item.quantity ?? null)) changes.quantity = quantity;
   if (category && category !== item.category) changes.category = category;
   const hatAenderung = Object.keys(changes).length > 0;
@@ -84,7 +96,8 @@ export async function reviveTickedItem(container: HTMLElement, item: ShoppingIte
     // Den Haken traegt die Absicht bzw. die Bestaetigung von eben - die
     // Antwort hier kann ihn nicht besser kennen.
     Object.assign(current, antwort.data, { is_checked: current.is_checked });
-    if ('category' in changes) shopHooks.updateItemsList!(container);
+    // Ein neuer Plan kommt vom Filter: die Zeile war bis eben ausgeblendet und hat keinen Knoten.
+    if ('category' in changes || 'planned_store_id' in changes) shopHooks.updateItemsList!(container);
     else shopHooks.refreshItemName!(container, current);
   }
   return true;
@@ -448,7 +461,7 @@ export function wireQuickAdd(container: HTMLElement) {
         // ein Satz sagt, was aus der Eingabe geworden ist.
         showToast(t('shopping.itemBackToast', { name: revive.name }), 'info', 3000, null, { scope });
       } else {
-        const data = await api.post(`/shopping/${state.activeListId}/items`, { name, quantity, category });
+        const data = await api.post(`/shopping/${state.activeListId}/items`, { name, quantity, category, ...plannedStoreForNewItem() });
         shopHooks.acknowledgeOwnChange!(data);
         state.items.push(data.data);
         // Einfügen in DOM ohne komplettes Re-Render
