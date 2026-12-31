@@ -1,5 +1,6 @@
 import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
+import zlib from 'node:zlib';
 import { localToUTCOccurrence, shiftDateKey, todayKey, utcDateKey, utcToWall } from '../server/utils/timezone.js';
 import { matchesRRuleByday, nextOccurrence } from '../server/services/recurrence.js';
 import { writeDefaultAssignees } from '../server/services/default-assignees.js';
@@ -226,6 +227,68 @@ await (async () => {
       await new Promise((r) => server.close(r));
       delete process.env[ENV_FLAG];
     }
+  });
+
+  // #4232: a network chunk may end inside a multi-byte character. The server sends
+  // the body in two parts with a pause, so the client reads them as two chunks;
+  // compressed answers are flushed there, so the decompressed chunks split too.
+  const COMPRESSORS = { identity: null, gzip: zlib.createGzip, deflate: zlib.createDeflate, br: zlib.createBrotliCompress };
+  const TITLE = 'Würzburg 5 € 🎉';
+
+  /**
+   * @param {import('node:http').RequestListener} handler
+   * @param {(url: string) => Promise<void>} run
+   */
+  async function withFeed(handler, run) {
+    process.env[ENV_FLAG] = '1';
+    const server = http.createServer(handler);
+    await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)));
+    try {
+      const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+      await run(`http://127.0.0.1:${port}/cal.ics`);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(() => r(null)));
+      delete process.env[ENV_FLAG];
+    }
+  }
+
+  for (const [encoding, createCompressor] of Object.entries(COMPRESSORS)) {
+    await atest(`fetchAndParse: a chunk ending inside a 2, 3 or 4 byte character keeps it (${encoding}, #4232)`, async () => {
+      const ics = Buffer.from(SAMPLE_ICS.replace('Zahnarzt für M(ä)ria', TITLE), 'utf8');
+      /** @type {string[]} */
+      const wrong = [];
+      for (const [char, width] of /** @type {[string, number][]} */ ([['ü', 2], ['€', 3], ['🎉', 4]])) {
+        const at = ics.indexOf(Buffer.from(char, 'utf8'));
+        for (let inside = 1; inside < width; inside++) {
+          await withFeed((req, res) => {
+            res.writeHead(200, createCompressor ? { 'Content-Encoding': encoding } : {});
+            const zip = createCompressor?.();
+            zip?.pipe(res);
+            const out = zip ?? res;
+            out.write(ics.subarray(0, at + inside));
+            zip?.flush();
+            setTimeout(() => out.end(ics.subarray(at + inside)), 20);
+          }, async (url) => {
+            const [event] = (await fetchAndParse(url, null, null)).events ?? [];
+            if (event?.summary !== TITLE) wrong.push(`${char} after byte ${inside}: ${event?.summary}`);
+          });
+        }
+      }
+      assert(wrong.length === 0, wrong.join(' | '));
+    });
+  }
+
+  await atest('fetchAndParse: the size limit counts bytes and stops while the feed is still being sent', async () => {
+    // 5 MB + 1 characters, 10 MB + 2 bytes, no Content-Length, never ended.
+    await withFeed((req, res) => {
+      res.writeHead(200);
+      res.write(Buffer.from('ü'.repeat(5 * 1024 * 1024 + 1), 'utf8'));
+    }, async (url) => {
+      let code = null;
+      try { await fetchAndParse(url, null, null); } catch (err) { code = /** @type {{ code?: string }} */ (err).code; }
+      assert(code === 'calendar_ics_too_large', `code: ${code}`);
+    });
   });
 })();
 
