@@ -286,6 +286,7 @@ jobs:
           failed=''
           suite() { npm run --ignore-scripts "$1" || failed="$failed $1"; }
           suite test:component-harness          # one module in an empty page
+          suite test:amount-field-browser       # the shared amount field (D1) and three save paths
           suite test:datepicker-browser         # finger, keys, focus and month change of the date picker
           suite test:document-attach-browser    # the attachment field and its document picker
           suite test:install-wall-browser       # install banner, kitchen timer and screensaver over time
