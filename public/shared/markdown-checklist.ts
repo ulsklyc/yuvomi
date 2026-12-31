@@ -26,11 +26,12 @@ export type ToggleChecklistResult =
   | { ok: false; reason: 'out_of_range' | 'not_a_checklist_line' | 'stale' };
 
 /**
- * Eine Checklisten-Zeile: bis zu drei Leerzeichen Einzug, ein Listenzeichen,
- * das Kaestchen, dann der Text. Die drei Gruppen sind so geschnitten, dass
- * sich der Zustand austauschen laesst, ohne den Rest der Zeile neu zu bauen.
+ * Eine Checklisten-Zeile: beliebiger Einzug (die Tiefe des Eintrags liest der
+ * Renderer daraus, #3794), ein Listenzeichen, das Kaestchen, dann der Text. Die
+ * drei Gruppen sind so geschnitten, dass sich der Zustand austauschen laesst,
+ * ohne den Rest der Zeile neu zu bauen.
  */
-const CHECKLIST_RE = /^( {0,3}[-*+]\s+\[)([ xX])(\]\s+.*)$/;
+const CHECKLIST_RE = /^([ \t]*[-*+]\s+\[)([ xX])(\]\s+.*)$/;
 
 /**
  * Zerlegt eine Zeile, wenn sie ein Checklisten-Eintrag ist.

@@ -91,7 +91,8 @@ function timeZoneLabels(zones: string[]): Map<string, string> {
   return new Map(zones.map((zone): [string, string] => [zone, seen.get(`${zoneArea(zone)}/${city(zone)}`)! > 1 ? zoneRest(zone) : city(zone)]));
 }
 
-export function timeZoneOptions(selected: string | null | undefined): Markup {
+/** `short`: only automatic, UTC and the zone in force - what the closed select shows (#2359). */
+export function timeZoneOptions(selected: string | null | undefined, { short = false }: { short?: boolean } = {}): Markup {
   const zones = timeZoneList(selected);
   const labels = timeZoneLabels(zones);
 
@@ -108,6 +109,7 @@ export function timeZoneOptions(selected: string | null | undefined): Markup {
   const groups = new Map<string, string[]>();
   for (const zone of zones) {
     if (zone === 'UTC') continue; // steht schon oben
+    if (short && zone !== selected) continue;
     const area = zoneArea(zone);
     if (!groups.has(area)) groups.set(area, []);
     groups.get(area)!.push(zone);

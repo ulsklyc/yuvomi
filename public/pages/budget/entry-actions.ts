@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, confirmOverModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { vibrate } from '/utils/tactile.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';

@@ -26,7 +26,11 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { appSources } from './app-sources.js';
-import { routerSource } from './page-files.js';
+import { stage } from './overview-harness/stage.js';
+import { DESKTOP, PHONE, elementOf } from './css-cascade.js';
+import { appCss } from './drawn-app.js';
+// drawn-app.js laesst die Bausteine der Shell ihre echten Nachbarn laden (der Loader gibt den Seiten Stubs).
+import { drawing, first, len, val } from './drawn-masters.js';
 import { readFileSync } from './read-source.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -389,12 +393,6 @@ test('Avatar-Stapel kippt mit der Schreibrichtung (alle Stylesheets)', () => {
     }
   }
   assert.ok(seen >= 8, `zu wenige Avatar-Stapel-Regeln gefunden (${seen}) - umbenannt?`);
-
-  // Im Dashboard schiebt der Rand am Zeilenanfang den Stapel ans Zeilenende.
-  const dashboard = [...eachRule(read('styles/dashboard.css'))]
-    .find((r) => r.at.length === 0 && r.selector === '.widget__rows > .list-row > .avatar-stack');
-  assert.ok(dashboard, 'Regel nicht gefunden: .widget__rows > .list-row > .avatar-stack (Zeilen der Listen-Kacheln, DW-P1-4)');
-  assert.match(dashboard.body, /margin-inline-start:\s*auto/, 'der Stapel steht am Zeilenende');
 });
 test('Avatar-Stapel und Personenauswahl (components/user-multi-select.ts)', async () => {
   const ums = await import('../public/components/user-multi-select.ts');
@@ -406,17 +404,18 @@ test('Avatar-Stapel und Personenauswahl (components/user-multi-select.ts)', asyn
   assert.ok(SHOWS(ums.renderAvatarStack([{ ...user, display_name: '김 Smith' }], { size: 22 }), '김S'), 'Stapel gemischt: beide Zeichen bleiben');
   assertShows(ums.renderAvatarStack([{ ...user, display_name: '김 민수' }], { size: 28 }), '민수', 'Stapel: mit Leerraum wie ohne');
 
-  // Die Passrechnung: der Rand (2px je Seite) zaehlt in die Scheibe.
-  const css = read('styles/user-multi-select.css');
-  assert.match(css, /\.avatar-stack__item \{[^}]*border: 2px solid/, 'der Rand, mit dem der Stapel rechnet');
+  // Die Passrechnung: der Rand der gezeichneten Scheibe zaehlt in sie hinein.
+  const { css, el: disc } = first('tasks', '.avatar-stack__item');
+  const rim = len(val(css, disc, 'border-left-width', DESKTOP));
+  assert.ok(rim > 0, 'die Scheibe hat einen Rand');
   for (const size of [20, 22, 24]) {
     const html = ums.renderAvatarStack([user], { size });
     assertShows(html, '수', `Stapel ${size}px: ein Zeichen, zwei passen nicht`);
     const font = Number(/font-size:(\d+)px/.exec(html)[1]);
-    assert.ok(2 * font > size - 4, `Stapel ${size}px: zwei Geviert-Zeichen (${2 * font}px) passten wirklich nicht`);
+    assert.ok(2 * font > size - 2 * rim, `Stapel ${size}px: zwei Geviert-Zeichen (${2 * font}px) passten wirklich nicht`);
   }
   const wide = ums.renderAvatarStack([user], { size: 28 });
-  assert.ok(2 * Number(/font-size:(\d+)px/.exec(wide)[1]) <= 28 - 4, 'Stapel 28px: zwei Geviert-Zeichen passen');
+  assert.ok(2 * Number(/font-size:(\d+)px/.exec(wide)?.[1]) <= 28 - 2 * rim, 'Stapel 28px: zwei Geviert-Zeichen passen');
   assert.ok(!SHOWS(ums.renderAvatarStack([user], { size: 16 }), '수'), 'unter 20px bleibt die Scheibe ohne Text');
 });
 
@@ -429,37 +428,25 @@ test('Ueberlappungszeichen (utils/seal-pair.ts)', async () => {
   assert.ok(SHOWS(whoMark({ display_name: 'Anna Maria Schmidt' }), 'AS'), 'lateinisch: zwei Buchstaben');
 });
 
-test('Kontozeile der Seitenleiste (router.ts)', () => {
-  // shell/router/sidebar-account.ts laesst sich hier nicht laden (der Loader stubt seine Nachbarn),
-  // also laeuft die Funktion selbst: ihr Quelltext, mit dem ECHTEN Helfer.
-  const router = routerSource();
-  assert.match(router, /^import \{ initials \} from '\/utils\/initials\.(?:js|ts)';$/m, 'der Router laedt den Helfer');
-  const start = router.indexOf('function syncSidebarAccount(');
-  const end = router.indexOf('\n}\n', start);
-  assert.ok(start > 0 && end > start);
-  const source = router.slice(start, end + 2);
+/** Die Kontozeile, wie die Shell sie fuer diesen Nutzer baut (shell/router/sidebar-account.ts). */
+const { routerState } = await import('../public/shell/router/state.ts');
+const { sidebarAccountEl } = await import('../public/shell/router/sidebar-account.ts');
+function accountRow(/** @type {string} */ name) {
+  const s = stage();
+  const before = routerState.currentUser;
+  try {
+    routerState.currentUser = /** @type {any} */ ({ display_name: name });
+    return /** @type {any} */ (sidebarAccountEl()).outerHTML;
+  } finally {
+    routerState.currentUser = before;
+    s.restore();
+  }
+}
 
-  const node = () => ({
-    textContent: '', style: {}, dataset: {},
-    classList: { toggle() {} }, setAttribute() {}, replaceChildren() {},
-    querySelector() { return null; }, querySelectorAll() { return []; },
-  });
-  const avatar = node();
-  const parts = {
-    '.nav-sidebar__account-trigger': node(), '.nav-sidebar__avatar': avatar, '.nav-sidebar__account-name': node(),
-  };
-  const root = { querySelector: (sel) => parts[sel], querySelectorAll: () => [] };
-  // Der Nutzer steht im geteilten Zustand des Routers (`routerState`, #1657).
-  const run = (currentUser) => new Function(
-    'routerState', 'initials', 'prefersInkText', 't', 'withUpdateHint', 'pendingUpdateVersion', 'document',
-    `${source}\nreturn syncSidebarAccount;`,
-  )({ currentUser }, initials, () => false, (key) => key, (label) => label, () => null, { querySelector: () => null })(root);
-
+test('Kontozeile der Seitenleiste', () => {
   // Seit R20 als `data-initials` (Zeichnung per ::before), nicht als Text.
-  run({ display_name: MINSU });
-  assert.equal(avatar.dataset.initials, '민수');
-  run({ display_name: 'Anna Maria Schmidt' });
-  assert.equal(avatar.dataset.initials, 'AS');
+  assertShows(accountRow(MINSU), '민수', 'Kontozeile');
+  assertShows(accountRow('Anna Maria Schmidt'), 'AS', 'Kontozeile lateinisch');
 });
 
 test('Einstellungen: Familie und Rechte', async () => {
@@ -733,27 +720,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
       view: 'household', me: 99, standings: [{ id: 1, display_name: name, avatar_color: '#34C759', balance: 10 }], catalog: [], recent: [],
     }, '2x2')),
     'Uebersicht Wandansicht': (name) => markupOf(dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }))),
-  };
-
-  // Die Kontozeile der Seitenleiste: derselbe Weg wie im Test weiter oben.
-  const router = routerSource();
-  const start = router.indexOf('function syncSidebarAccount(');
-  const source = router.slice(start, router.indexOf('\n}\n', start) + 2);
-  const node = () => ({
-    textContent: '', style: {}, dataset: {}, classList: { toggle() {} }, setAttribute() {}, replaceChildren() {},
-    querySelector() { return null; }, querySelectorAll() { return []; },
-  });
-  CALLERS['Seitenleiste Kontozeile'] = (name) => {
-    const avatar = node();
-    const parts = { '.nav-sidebar__account-trigger': node(), '.nav-sidebar__avatar': avatar, '.nav-sidebar__account-name': node() };
-    // Der Nutzer steht im geteilten Zustand des Routers (`routerState`, #1657).
-    new Function(
-      'routerState', 'initials', 'prefersInkText', 't', 'withUpdateHint', 'pendingUpdateVersion', 'document',
-      `${source}\nreturn syncSidebarAccount;`,
-    )({ currentUser: { display_name: name } }, initials, () => false, (key) => key, (label) => label, () => null, { querySelector: () => null })(
-      { querySelector: (sel) => parts[sel], querySelectorAll: () => [] },
-    );
-    return `<span>${avatar.dataset.initials ?? avatar.textContent}</span>`;
+    'Seitenleiste Kontozeile': accountRow,
   };
 
   // Positivkontrolle: OHNE Haushalt zeigt jeder Aufrufer LJ - sonst traefe
@@ -872,14 +839,56 @@ test('die kleine Scheibe: jede aufloesbare Kollisionsgruppe ist auch dort aufgel
 
 // R19 (Critique 2026-10-16): Avatar-Stapel mit 2px Luft statt Ueberlappung -
 // die 6px Ueberlappung bei 22px schnitt die Initialen des Nachbarn an.
-test('R19: der Avatar-Stapel ueberlappt nicht, die Scheiben stehen mit 2px Luft', () => {
-  const sheets = ['user-multi-select.css', 'calendar.css', 'dashboard.css', 'tasks.css', 'meals.css'];
-  for (const name of sheets) {
-    const css = read(`styles/${name}`);
-    for (const m of css.matchAll(/([^{}]*\.avatar-stack[^{}]*)\{([^}]*)\}/g)) {
-      assert.doesNotMatch(m[2], /margin-(?:left|right|inline-start|inline-end):\s*(?:-|calc\(\s*-)/, `${name}: ${m[1].trim()} ueberlappt wieder`);
+test('R19: der Avatar-Stapel ueberlappt nirgends, zwischen den Scheiben bleibt Luft', () => {
+  // Je Seite und Lage des Stapels einmal - die Abzuege wiederholen dieselbe Zeile hundertfach.
+  const pages = new Set();
+  const spots = new Set();
+  for (const { m, css, els } of drawing('.avatar-stack')) for (const stack of els) {
+    const spot = `${m.page}: ${stack.parentElement?.className} > ${stack.className} (${stack.children.length})`;
+    if (spots.has(spot)) continue;
+    spots.add(spot);
+    pages.add(m.page);
+    for (const env of [DESKTOP, PHONE]) {
+      assert.ok(len(val(css, stack, 'gap', env)) >= 2, `${spot}: Luft zwischen den Scheiben`);
+      for (const disc of stack.children) for (const side of ['margin-left', 'margin-right']) {
+        assert.ok(len(val(css, disc, side, env) ?? '0px') >= 0, `${spot}: ${side} zieht die Scheibe ueber den Nachbarn`);
+      }
     }
   }
-  const stack = read('styles/user-multi-select.css');
-  assert.match(stack, /\.avatar-stack \{[^}]*gap:\s*var\(--space-0h\)/, '2px Luft als logische Luecke');
+  assert.ok(pages.size >= 5, `Reichweite: ${[...pages]}`);
+});
+
+test('in den Listen-Kacheln des Dashboards steht der Avatar-Stapel am Zeilenende', async () => {
+  const ums = await import('../public/components/user-multi-select.ts');
+  const { renderUrgentTasks } = await import('../public/pages/dashboard/tiles/tasks.ts');
+  const tile = markupOf(renderUrgentTasks([{ id: 1, title: 'Muell', priority: 'none' }]));
+  // Der Loader gibt der Kachel einen leeren Stapel; hier kommt der echte an seine Stelle.
+  const row = elementOf(tile, '.widget__rows > .list-row');
+  row.insertAdjacentHTML('beforeend', ums.renderAvatarStack([{ id: 1, display_name: 'Ada', color: '#34C759' }], { size: 28 }));
+  const stack = /** @type {any} */ (row.querySelector('.avatar-stack'));
+  for (const env of [DESKTOP, PHONE]) assert.equal(val(appCss('dashboard.css'), stack, 'margin-left', env), 'auto');
+});
+
+test('Avatar-Stapel und Personenauswahl: die Schrift liest sich auf jeder gewaehlten Farbe, und nur #RRGGBB kommt ins Markup', async () => {
+  const ums = await import('../public/components/user-multi-select.ts');
+  const { contrastRatio } = await import('../public/utils/contrast.ts');
+  const { token } = await import('./css-cascade.js');
+  const { AVATAR_FALLBACK_COLOR } = await import('../public/utils/color.ts');
+  const { renderFamilyWidget } = await import('../public/pages/dashboard/tiles/family.ts');
+  const { markupOf } = await import('./lit-markup.js');
+  for (const color of ['#FDE047', '#1E3A8A', '#34C759', '#808080', 'red;position:fixed', null]) {
+    const user = { id: 1, display_name: 'Ada', color, avatar_color: color };
+    for (const html of [ums.renderAvatarStack([user], { size: 28 }), ums.renderUserMultiSelect([user], [], 'assignees', 'tasks.assignedTo')]) {
+      const [, ground, ink] = /background-color:([^;"]+);color:([^;"]+)/.exec(String(html)) ?? [];
+      assert.equal(ground, /^#[0-9A-F]{6}$/.test(color ?? '') ? color : AVATAR_FALLBACK_COLOR, `${color}: der Grund`);
+      assert.ok(Number(contrastRatio(ink.startsWith('var(') ? token(ink.slice(4, -1)) : ink, ground)) >= 4.5, `${color}: ${ink} auf ${ground}`);
+    }
+  }
+  // Die Familie der Uebersicht setzt Grund und Schrift selbst.
+  for (const color of ['#FDE047', '#1E3A8A', '#34C759', null]) {
+    const html = markupOf(renderFamilyWidget([/** @type {any} */ ({ id: 1, display_name: 'Ada', avatar_color: color })], {}));
+    const [, ground, ink] = /class="family-widget-avatar"[^>]*background:([^;"]+);\s*color:([^;"]+)/.exec(html) ?? assert.fail(html);
+    assert.equal(ground, color ?? AVATAR_FALLBACK_COLOR);
+    assert.ok(Number(contrastRatio(ink.startsWith('var(') ? token(ink.slice(4, -1)) : ink, ground)) >= 4.5, `Familie: ${ink} auf ${ground}`);
+  }
 });

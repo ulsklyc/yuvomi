@@ -514,6 +514,13 @@ test('Dialog: die Koch-Auswahl ist die Personenauswahl - Mitglieder plus "Nieman
   assert.deepEqual(optionen(bearbeiten).filter((o) => o.checked).map((o) => o.name), ['Ben'], 'der gespeicherte Koch ist gewaehlt');
 });
 
+test('Dialog: Anlegen beginnt im ersten Feld, Bearbeiten holt am Finger keine Tastatur', async () => {
+  const meal = mitBen();
+  const oeffnen = (/** @type {any} */ opts) => withAccess(SCHREIBEN, () => mitPlan({ meals: [meal] }, () => modalMitschnitt(() => meals.openMealModal({ date: meal.date, mealType: 'lunch', ...opts }))));
+  assert.equal((await oeffnen({ mode: 'create' }))[0].initialFocus, 'first-field');
+  assert.equal((await oeffnen({ mode: 'edit', meal }))[0].initialFocus, 'edit');
+});
+
 test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der Auswahl - sonst naehme das Speichern ihn still heraus', async () => {
   const meal = mitBen({ cook_user_id: 7, cook_name: 'Clara', cook_color: '#5856D6' });
   const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, { mode: 'edit', date: meal.date, mealType: 'lunch', meal })));
@@ -880,7 +887,7 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
 const { modalInternals } = takesFakes(await import('./modal-internals.js'));
-const echtesModal = takesFakes(await import('../public/components/modal.js'));
+const echtesModal = takesFakes(await import('../public/components/modal/index.ts'));
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {

@@ -343,6 +343,8 @@ test('Split-Ausgaben: im Archiv verschwindet die Neu-Aktion aus dem Kopf, zuruec
     fab.dispatchEvent(event('click', fab));
     await settle(30);
     assert.equal(page.opened.length, 0, 'im Archiv keine neue Ausgabe');
+    // #574: Archivieren war eine Einbahnstrasse - weder Filter noch Rueckweg.
+    assert.ok(page.asked.some((/** @type {string} */ a) => a.includes('/split-expenses/groups?status=archived')), 'der Server wird nach dem Archiv gefragt');
     await page.tap('#split-status-filter [data-tab-id="active"]');
     await settle(30);
     assert.equal(fab.hidden, false);

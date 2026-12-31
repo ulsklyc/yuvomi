@@ -2496,6 +2496,7 @@ main#component-root
                       box-shadow: rgb(107, 103, 95) 0px 0px 0px 1px inset
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3233,6 +3234,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3291,6 +3293,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3453,6 +3456,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3478,6 +3482,28 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      pointer-events: none
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(5, 150, 105)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -3487,6 +3513,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3521,6 +3548,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3546,6 +3574,28 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      pointer-events: none
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(5, 150, 105)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -3555,6 +3605,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3580,6 +3631,28 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      pointer-events: none
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -3589,6 +3662,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -3614,6 +3688,28 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      pointer-events: none
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(124, 58, 237)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -3623,6 +3719,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -4084,6 +4181,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -4678,6 +4776,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -5893,6 +5992,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6119,6 +6219,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6144,6 +6245,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -6209,6 +6331,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6234,6 +6357,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -6296,6 +6440,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6321,6 +6466,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -6424,6 +6590,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6449,6 +6616,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -6514,6 +6702,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6539,6 +6728,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -6604,6 +6814,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6629,6 +6840,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -6694,6 +6926,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6752,6 +6985,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -6777,6 +7011,27 @@ main#component-root
                     font-weight: 500
                     line-height: 16.8px
                     white-space: nowrap
+                    span.cal-person-marks
+                      display: flex
+                      position: absolute
+                      box-sizing: border-box
+                      background-color: rgb(255, 255, 255)
+                      box-shadow: rgb(255, 255, 255) 0px -1px 0px 0px
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      row-gap: 1px
+                      column-gap: 1px
+                      span.cal-person-marks__seg
+                        display: block
+                        box-sizing: border-box
+                        min-height: auto
+                        background-color: rgb(217, 119, 6)
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-grow: 1
+                        flex-basis: 0px
                     span
                       display: block
                       box-sizing: border-box
@@ -7325,6 +7580,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -8443,6 +8699,7 @@ main#component-root
                     line-height: 14px
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px
@@ -8501,6 +8758,7 @@ main#component-root
                       text-overflow: ellipsis
                   div.month-day__event
                     display: flex
+                    position: relative
                     box-sizing: border-box
                     margin-bottom: 2px
                     padding-top: 3px

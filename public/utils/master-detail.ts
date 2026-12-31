@@ -135,7 +135,7 @@ export function splitViewDetailHtml({ id, label, empty = {} }: { id: string; lab
  * @param opts.title
  * @param [opts.actions]
  *   `dock`: die Aktion oeffnet ein Formular, das sich in DIESE Spalte legt
- *   statt als Fenster darueber („Bearbeiten", Critique R19; components/modal.js,
+ *   statt als Fenster darueber („Bearbeiten", Critique R19; components/modal/,
  *   dockNextModal). Unter der Schwelle steht die Spalte nicht - dann bleibt es
  *   das Modal.
  * @returns

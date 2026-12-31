@@ -831,12 +831,12 @@ test('modulesOutsideHouseholdAudience: modules without an allowlisted key, in or
   }
 });
 
-test('wallMeals: the display wall gets the ten fields of the wall line, everyone else the rows unchanged', () => {
+test('wallMeals: the display wall gets the twelve fields of the wall line, everyone else the rows unchanged', () => {
   const wallMeals = rowApi('wallMeals');
   const full = {
     id: 1, date: '2026-11-17', meal_type: 'dinner', title: 'Suppe', recipe_id: 4,
     cook_user_id: 2, cook_name: 'Ada', cook_color: '#123456',
-    recipe_has_image: 1, recipe_has_own_image: 0,
+    start_time: '14:00', duration_minutes: 45, recipe_has_image: 1, recipe_has_own_image: 0,
     notes: 'private note', created_by: 3, recipe_url: 'https://example.invalid/x', extra: true,
   };
   const bare = { id: 2, date: '2026-11-17', meal_type: 'lunch', title: 'Brot', notes: 'x', created_by: 3 };
@@ -851,17 +851,17 @@ test('wallMeals: the display wall gets the ten fields of the wall line, everyone
       {
         id: 1, date: '2026-11-17', meal_type: 'dinner', title: 'Suppe', recipe_id: 4,
         cook_user_id: 2, cook_name: 'Ada', cook_color: '#123456',
-        recipe_has_image: 1, recipe_has_own_image: 0,
+        start_time: '14:00', duration_minutes: 45, recipe_has_image: 1, recipe_has_own_image: 0,
       },
       {
         id: 2, date: '2026-11-17', meal_type: 'lunch', title: 'Brot', recipe_id: undefined,
         cook_user_id: undefined, cook_name: undefined, cook_color: undefined,
-        recipe_has_image: null, recipe_has_own_image: null,
+        start_time: null, duration_minutes: null, recipe_has_image: null, recipe_has_own_image: null,
       },
     ]);
     assert.deepEqual(Object.keys(out[0]), [
       'id', 'date', 'meal_type', 'title', 'recipe_id', 'cook_user_id', 'cook_name', 'cook_color',
-      'recipe_has_image', 'recipe_has_own_image',
+      'start_time', 'duration_minutes', 'recipe_has_image', 'recipe_has_own_image',
     ]);
     // What a JSON answer carries: never the note or the author.
     const wire = JSON.stringify(out);

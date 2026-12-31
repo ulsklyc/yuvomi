@@ -17,6 +17,7 @@ import { register } from 'node:module';
 import { matchesComplex } from './fake-dom.js';
 import { DESKTOP, elementOf, parseHtml, sheet, stylesheet, token } from './css-cascade.js';
 import { stage, settle } from './overview-harness/stage.js';
+import { BAD_CONNECT_IDS, CONNECT_ID } from './connect-ids.js';
 import { readFileSync } from './read-source.js';
 import { generatePairingCode, normalizePairingCode } from '../server/services/display-accounts.js';
 
@@ -69,7 +70,7 @@ const HEALTHY = ({ path }) => {
 };
 
 /** Baut Buehne und Netz, ruft `draw(container)` und liefert, womit ein Fall die Seite bedient. */
-async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { search = '', answer = /** @type {Answer} */ (() => undefined), local = /** @type {[string, string][]} */ ([]) } = {}) {
+async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { search = '', answer = /** @type {Answer} */ (() => undefined), local = /** @type {[string, string][]} */ ([]), prepare = /** @type {(s: ReturnType<typeof stage>) => void} */ (() => {}) } = {}) {
   /** @type {Asked[]} */
   const asked = [];
   /** @type {string[]} */
@@ -91,6 +92,7 @@ async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { s
   registerNavigation(/** @type {any} */ ({ navigate: async (/** @type {string} */ path) => { navigated.push(path); } }));
   /** @type {any} */ (s.doc).cookie = '';
   s.window.location.search = search;
+  prepare(s);
   const container = s.doc.createElement('div');
   s.doc.body.append(container);
   try {
@@ -108,7 +110,7 @@ async function open(/** @type {(container: HTMLElement) => unknown} */ draw, { s
     return el;
   };
   return {
-    $, asked, container, navigated, doc: s.doc, restore: s.restore,
+    $, asked, container, navigated, doc: s.doc, window: s.window, restore: s.restore,
     /** Der Fokus steht auf `el`. Verglichen wird die Identitaet: ein Fehlschlag druckte sonst den ganzen Baum. */
     hasFocus: (/** @type {FakeElement} */ el, /** @type {string} */ why = `der Fokus steht auf #${el.id}`) => assert.ok(s.doc.activeElement === el, `${why} (er steht auf ${s.doc.activeElement?.id || s.doc.activeElement?.tagName})`),
     /** Alle Anfragen, die etwas schreiben (ohne die Vorpruefung des Links). */
@@ -464,6 +466,14 @@ test('/login: falsche Zugangsdaten stehen am Passwort und nennen den Weg, den es
   assert.match(de.login.invalidCredentialsAskAdmin, /^Ungültige Anmeldedaten\. .*Administration/);
 });
 
+test('/login: das Namensfeld ist ein Benutzername, keine E-Mail - die Tastatur schreibt ihn nicht um', async () => {
+  await on(login, {}, (page) => {
+    const field = page.$('#username');
+    assert.deepEqual(['type', 'autocomplete', 'autocapitalize', 'autocorrect'].map((name) => field.getAttribute(name)), ['text', 'username', 'none', 'off']);
+    assert.notEqual(field.getAttribute('inputmode'), 'email');
+  });
+});
+
 test('/login: ein leeres Feld bekommt die Meldung und den Fokus', async () => {
   for (const [values, field] of /** @type {const} */ ([[{}, '#username'], [{ '#username': 'kim' }, '#password']])) {
     await on(login, {}, async (page) => {
@@ -472,6 +482,216 @@ test('/login: ein leeres Feld bekommt die Meldung und den Fokus', async () => {
       assertAtField(page, field, 'login.fillAllFields', { error: '#form-error' });
     });
   }
+});
+
+/** Die Antwort auf die Frage nach den Anmeldewegen. @param {object} body */
+const ways = (body) => (/** @type {Asked} */ { path }) => (path.endsWith('/auth/oidc/config') ? { body } : undefined);
+const asksWays = (/** @type {Page} */ page) => page.asked.filter((r) => r.path.endsWith('/auth/oidc/config')).length;
+
+test('/login nur SSO: der Gast holt das Formular hervor und meldet sich damit an (#847)', async () => {
+  // Der Server laesst Gaeste der geteilten Ausgaben ausdruecklich weiter herein: das Formular ist
+  // versteckt, nicht weggelassen.
+  await on(login, { answer: (r) => (r.path.endsWith('/auth/login') ? { body: { user: { id: 7 } } } : ssoOnly(r)) }, async (page) => {
+    assert.ok(visible(page.$('#sso-only-block a[href="/api/v1/auth/oidc/start"]')), 'SSO ist der Hauptweg');
+    assert.ok(!visible(page.$('#auth-form')), 'das Formular tritt zurueck');
+    page.$('#show-password-form').click();
+    assert.ok(visible(page.$('#auth-form')));
+    assert.ok(!page.container.querySelector('#show-password-form'), 'der Knopf hat seine Arbeit getan');
+    page.hasFocus(page.$('#username'));
+    page.fill({ '#username': 'gast', '#password': 'geheim' });
+    page.$('#auth-form').requestSubmit();
+    await settle();
+    assert.deepEqual(page.writes().map((r) => r.body), [{ username: 'gast', password: 'geheim' }]);
+    assert.deepEqual(page.navigated, ['/']);
+  });
+});
+
+test('/login nur SSO: den Gast-Weg zeigt die Seite nur, wenn der Server ihn meldet (#962)', async () => {
+  for (const guest of [false, undefined]) {
+    await on(login, { answer: ways({ enabled: true, password_login_enabled: false, guest_password_login_enabled: guest }) }, async (page) => {
+      assert.ok(visible(page.$('#sso-only-block')), 'die Seite steht in der SSO-Fassung');
+      assert.ok(!page.container.querySelector('#show-password-form'), `guest_password_login_enabled: ${guest}`);
+    });
+  }
+});
+
+test('/login fragt die Anmeldewege einmal, vor dem Zeichnen, und endet nie ohne Weg hinein', async () => {
+  for (const [name, answer, sso] of /** @type {[string, Answer, boolean][]} */ ([
+    ['beide Wege', bothWays, true],
+    // Ohne SSO gilt die Sperre nicht: sonst stuende die Seite ganz ohne Weg da.
+    ['Sperre ohne SSO', ways({ enabled: false, password_login_enabled: false }), false],
+    ['keine Antwort', ({ path }) => { if (path.endsWith('/auth/oidc/config')) throw new Error('offline'); return undefined; }, false],
+  ])) {
+    /** @type {any} */
+    let root;
+    /** @type {string[]} */
+    const beforePaint = [];
+    await on((container) => { root = container; return login(container); }, {
+      answer: (r) => { if (!root.querySelector('#auth-form')) beforePaint.push(r.path); return answer(r); },
+    }, async (page) => {
+      assert.ok(visible(page.$('#auth-form')), `${name}: das Formular steht da`);
+      assert.ok(!page.container.querySelector('#sso-only-block'), name);
+      assert.equal(page.container.querySelectorAll('a[href="/api/v1/auth/oidc/start"]').length, sso ? 1 : 0, name);
+      assert.equal(asksWays(page), 1, `${name}: eine Frage`);
+      assert.equal(beforePaint.length, 1, `${name}: nur sie haelt das Zeichnen auf (${beforePaint.join(', ')})`);
+    });
+  }
+});
+
+test('/login nach einer SSO-Absage: jeder Grund hat seinen eigenen Satz, in jeder Sprache', async () => {
+  // Bis #654 lief jeder `oidc_`-Fehler in die Sammelmeldung. Wer sie liest, sucht den Fehler
+  // bei seinem Passwort - hier fehlt das Konto, oder die Adresse benennt keines eindeutig
+  // (GHSA-6pmj-w42g-g6qv), und ein neuer Versuch endet genauso.
+  for (const [reason, key] of [
+    ['oidc_signup_disabled', 'ssoNoAccount'],
+    ['oidc_sign_in_blocked', 'accountCannotSignIn'],
+    ['oidc_email_ambiguous', 'ssoEmailAmbiguous'],
+    ['oidc_link_required', 'ssoLinkRequired'],
+    ['oidc_failed', 'ssoError'],
+  ]) {
+    await on(login, { search: `?error=${reason}`, answer: bothWays }, ({ $ }) => {
+      const alert = $('[role="alert"]');
+      assert.ok(visible(alert), `${reason}: die Meldung steht da`);
+      assert.equal(alert.textContent.trim(), `login.${key}`, reason);
+    });
+    for (const { file, dict } of locales) assert.ok(String(dict.login?.[key] ?? '').length > 0, `${file}: login.${key} fehlt`);
+  }
+  await on(login, { search: '?error=irgendwas' }, ({ $ }) => assert.ok(!visible($('[role="alert"]')), 'ein fremder Wert meldet nichts'));
+});
+
+test('/login: nur die Absage "Passwort-Anmeldung abgeschaltet" zeichnet neu, jede andere 403 sagt ihren Grund', async () => {
+  const refusal = (/** @type {string | undefined} */ reason) => {
+    let asked = 0;
+    // Die erste Frage nach den Wegen bleibt ohne Antwort: so kommt das Formular ueberhaupt auf den Schirm.
+    return (/** @type {Asked} */ r) => {
+      if (r.path.endsWith('/auth/login')) return { status: 403, body: { error: 'x', code: 403, reason } };
+      if (r.path.endsWith('/auth/oidc/config')) { asked += 1; if (asked === 1) throw new Error('timeout'); }
+      return ssoOnly(r);
+    };
+  };
+  for (const reason of ['password_login_disabled', 'account_cannot_sign_in', undefined]) {
+    await on(login, { answer: refusal(reason) }, async (page) => {
+      page.fill({ '#username': 'kim', '#password': 'geheim' });
+      await page.submit();
+      if (reason === 'password_login_disabled') {
+        assert.equal(asksWays(page), 2, 'die Wege sind neu gefragt');
+        assert.ok(visible(page.$('#sso-only-block')) && !visible(page.$('#auth-form')), 'und die Seite zeigt den Weg, den es gibt');
+        return;
+      }
+      assert.equal(asksWays(page), 1, `${reason}: kein Neuzeichnen, es verschluckte den Grund`);
+      assert.equal(page.$('#form-error').textContent, 'login.accountCannotSignIn', String(reason));
+      assert.ok(visible(page.$('#form-error')));
+    });
+  }
+});
+
+// ------------------------------- /login mit einer Verbindungsanfrage (#4166)
+
+const SSO_START = '/api/v1/auth/oidc/start';
+const ssoLinks = (/** @type {Page} */ page) => page.container.querySelectorAll('a').map((a) => a.getAttribute('href')).filter((href) => href?.startsWith(SSO_START));
+const addressOf = (/** @type {Page} */ page) => { const { pathname, search } = /** @type {any} */ (page.window).location; return `${pathname}${search}`; };
+/** Jede Anmeldung gelingt; `/auth/login` fragt mit `totp` zuerst nach dem zweiten Faktor. */
+const signsIn = ({ totp = false } = {}) => (/** @type {Asked} */ { path }) => {
+  if (path.endsWith('/auth/login')) return { body: totp ? { twoFactorRequired: true, recoveryAvailable: true } : { user: { id: 7 } } };
+  if (path.endsWith('/auth/2fa/verify')) return { body: { user: { id: 7 } } };
+  if (path.endsWith('/auth/passkeys/config')) return { body: { data: { enabled: true, login_enabled: true } } };
+  if (path.endsWith('/auth/passkeys/login/options')) return { body: { data: { challenge: 'AP_6AQID' } } };
+  if (path.endsWith('/auth/passkeys/login/verify')) return { body: totp ? { twoFactorRequired: true } : { user: { id: 7 } } };
+  return undefined;
+};
+const onLoginPage = (/** @type {ReturnType<typeof stage>} */ s) => { s.window.location.pathname = '/login'; };
+/** Ein Browser mit Passkeys: der Schluessel antwortet sofort. */
+const withPasskeys = (/** @type {ReturnType<typeof stage>} */ s) => {
+  onLoginPage(s);
+  const bytes = new Uint8Array([0, 255, 250, 1, 2, 3]).buffer;
+  /** @type {any} */ (s.window).isSecureContext = true;
+  const credential = { id: 'AP_6AQID', rawId: bytes, type: 'public-key', getClientExtensionResults: () => ({}),
+    response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: bytes } };
+  Object.assign(globalThis.navigator, { credentials: { get: async () => credential } });
+  /** @type {any} */ (globalThis).PublicKeyCredential = class {};
+};
+const noPasskeys = () => { delete (/** @type {any} */ (globalThis)).PublicKeyCredential; };
+const code = async (/** @type {Page} */ page) => { page.fill({ '#two-factor-code': '123456' }); await page.submit(); };
+
+/** Mit Id zur Anfrage, ohne und mit einer verfaelschten wie immer zur Startseite. @type {[string, string, string, string][]} */
+const RETURNS = [
+  ['mit Id', `?connect=${CONNECT_ID}`, `/connect?request=${CONNECT_ID}`, `/login?connect=${CONNECT_ID}`],
+  ['ohne Id', '', '/', '/login'],
+  ['zweimal dieselbe Id', `?connect=${CONNECT_ID}&connect=${CONNECT_ID}`, '/', '/login'],
+  ...BAD_CONNECT_IDS.map(([why, bad]) => /** @type {[string, string, string, string]} */ ([why, `?connect=${encodeURIComponent(bad)}`, '/', '/login'])),
+];
+
+test('/login: Passwort und zweiter Faktor enden bei der Verbindungsanfrage, ohne gueltige Id auf der Startseite', async () => {
+  for (const [why, search, target, signInPage] of RETURNS) {
+    await on(login, { search, answer: signsIn(), prepare: onLoginPage }, async (page) => {
+      page.fill({ '#username': 'kim', '#password': 'geheim-geheim' });
+      await page.submit();
+      assert.deepEqual(page.navigated, [target], `Passwort: ${why}`);
+    });
+    await on(login, { search, answer: signsIn({ totp: true }), prepare: onLoginPage }, async (page) => {
+      page.fill({ '#username': 'kim', '#password': 'geheim-geheim' });
+      await page.submit();
+      assert.deepEqual(page.navigated, [], 'der Code fehlt noch');
+      assert.equal(page.$('#two-factor-form a').getAttribute('href'), signInPage, `Abbruch: ${why}`);
+      await code(page);
+      assert.deepEqual(page.navigated, [target], `zweiter Faktor: ${why}`);
+    });
+  }
+});
+
+test('/login: ein Passkey endet bei der Verbindungsanfrage, auch mit zweitem Faktor', async () => {
+  for (const [why, search, target] of RETURNS.slice(0, 4)) {
+    for (const totp of [false, true]) {
+      try {
+        await on(login, { search, answer: signsIn({ totp }), prepare: withPasskeys }, async (page) => {
+          page.$('#passkey-login').click();
+          await settle();
+          if (totp) await code(page);
+          assert.deepEqual(page.navigated, [target], `${why}, zweiter Faktor: ${totp}`);
+        });
+      } finally { noPasskeys(); }
+    }
+  }
+});
+
+test('/login: der SSO-Knopf nimmt die Id mit, in beiden Fassungen der Seite', async () => {
+  for (const [why, search] of RETURNS) {
+    const href = why === 'mit Id' ? `${SSO_START}?connect=${CONNECT_ID}` : SSO_START;
+    for (const answer of [ssoOnly, bothWays]) {
+      await on(login, { search, answer }, (page) => assert.deepEqual(ssoLinks(page), [href], why));
+    }
+  }
+});
+
+test('/login nach dem SSO-Rueckweg: der Code-Schritt behaelt die Id in der Adresse, die Marke geht', async () => {
+  for (const [why, search, target, signInPage] of RETURNS) {
+    await on(login, { search: `?two_factor=1${search.replace('?', '&')}`, answer: signsIn(), prepare: onLoginPage }, async (page) => {
+      assert.equal(addressOf(page), signInPage, `Neuladen zeigt die Anmeldung mit derselben Id: ${why}`);
+      assert.equal(page.$('#two-factor-form a').getAttribute('href'), signInPage, why);
+      await code(page);
+      assert.deepEqual(page.navigated, [target], why);
+    });
+  }
+  await on(login, { search: `?error=oidc_failed&connect=${CONNECT_ID}`, answer: bothWays, prepare: onLoginPage }, (page) => {
+    assert.equal(page.$('#form-error').textContent, 'login.ssoError');
+    assert.deepEqual(ssoLinks(page), [`${SSO_START}?connect=${CONNECT_ID}`], 'der zweite Versuch nimmt sie wieder mit');
+  });
+});
+
+test('/login: das Neuzeichnen nach "Passwort-Anmeldung abgeschaltet" verliert die Id nicht', async () => {
+  let known = false;
+  await on(login, {
+    search: `?connect=${CONNECT_ID}`, prepare: onLoginPage,
+    answer: (r) => {
+      if (r.path.endsWith('/auth/login')) { known = true; return { status: 403, body: { error: 'x', code: 403, reason: 'password_login_disabled' } }; }
+      return known ? ssoOnly(r) : undefined;
+    },
+  }, async (page) => {
+    page.fill({ '#username': 'kim', '#password': 'geheim-geheim' });
+    await page.submit();
+    page.$('#sso-only-block');
+    assert.deepEqual(ssoLinks(page), [`${SSO_START}?connect=${CONNECT_ID}`]);
+  });
 });
 
 // ------------------------------------------------------------------ /join
@@ -675,6 +895,26 @@ test('/pair: ein falscher Code steht uebersetzt am Feld, ein anderer Fehler nich
     back.click();
     assert.deepEqual(navigated, ['/login'], 'der Link navigiert in der App');
   });
+});
+
+test('/pair: neu geladen wird erst, wenn der Offline-Cache wirklich leer ist', async () => {
+  // Das Loeschen laeuft im Worker: wer nur abschickt und neu laedt, zeigt dem Tablett die Antworten der Person davor.
+  const g = /** @type {any} */ (globalThis);
+  let cleared = () => {};
+  g.__clearApiCache = () => new Promise((resolve) => { cleared = () => resolve(undefined); });
+  try {
+    await on(pair, { answer: ({ path }) => (path.endsWith('/displays/pair') ? { body: {} } : undefined) }, async (page) => {
+      const { location } = /** @type {any} */ (page.doc).defaultView ?? g.window;
+      const before = location.href;
+      page.fill({ '#pair-code': generatePairingCode() });
+      await page.submit();
+      assert.equal(page.writes().length, 1, 'Reichweite: gekoppelt');
+      assert.equal(location.href, before, 'neu geladen, bevor der Worker quittiert hat');
+      cleared();
+      await settle();
+      assert.equal(location.href, '/');
+    });
+  } finally { delete g.__clearApiCache; }
 });
 
 // ----------------------------------------------------------- offline.html

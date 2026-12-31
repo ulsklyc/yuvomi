@@ -10,7 +10,7 @@ import { ingredientMatchKey } from '/shared/ingredient-match-key.ts';
 import { state, recipesMod } from './state.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList } from './views/list.ts';
-import type { DialogHandle } from '/components/modal.js';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe } from './types.ts';
 
 /**

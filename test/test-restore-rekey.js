@@ -378,12 +378,15 @@ async function restoreRoute() {
   }
   const db = await import('../server/db.js');
   const { default: router } = await import('../server/routes/backup.js');
+  const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
   const { default: express } = await import('express');
   const app = express();
   app.use((req, _res, next) => {
     req.authUserId = 1;
     req.authRole = 'admin';
+    req.authMethod = 'session';
     req.session = { userId: 1, role: 'admin' };
+    req.sessionModuleAccess = resolveRequestModuleAccess(db.get(), req);
     next();
   });
   // Der echte Praefix: validateRequest() liest die Operation aus `req.baseUrl` (#2810).

@@ -27,7 +27,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 
 const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
-  bindRRuleEvents, monthEndHintText,
+  bindRRuleEvents, monthEndHintText, recurrenceRow,
 } =
   await import('../public/rrule-ui.ts');
 
@@ -103,6 +103,14 @@ test('describeRRule beschreibt auch die eingelesene Schreibweise', () => {
   // Die Detailansicht zeigte hier eine leere Zeile - das erste sichtbare
   // Symptom, noch vor dem Datenverlust.
   assert.notEqual(describeRRule('RRULE:FREQ=WEEKLY;BYDAY=WE'), '');
+});
+
+test('die Zeile der Leseansicht nennt Takt, Wochentage und Ende; ohne Regel hat sie keinen Wert', () => {
+  assert.deepEqual(recurrenceRow('FREQ=WEEKLY;BYDAY=WE'), { icon: 'repeat', label: 'rrule.labelRepeat', value: 'rrule.freqWeekly (rrule.dayWe)' });
+  for (const none of [null, undefined, '']) assert.equal(recurrenceRow(none).value, '');
+  assert.equal(describeRRule('FREQ=MONTHLY;BYDAY=WE'), 'rrule.freqMonthly', 'Wochentage nur bei WEEKLY');
+  assert.equal(describeRRule('FREQ=DAILY;COUNT=5'), 'rrule.freqDaily · rrule.summaryCount{"count":5}');
+  assert.match(describeRRule('FREQ=DAILY;UNTIL=20261010'), /^rrule\.freqDaily · rrule\.summaryUntil\{"date":"[^"]*10[^"]*"\}$/);
 });
 
 test('das Formular zeigt eine eingelesene Serie als Wiederholung an', () => {

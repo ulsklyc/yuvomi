@@ -28,6 +28,8 @@ const TEST_FAILURE_KEYS: Record<string, string> = {
   not_configured: 'email.testFailedNotConfigured',
   auth: 'email.testFailedAuth',
   connection: 'email.testFailedConnection',
+  greeting: 'email.testFailedNoGreeting',
+  stalled: 'email.testFailedStalled',
   tls: 'email.testFailedTls',
   rejected: 'email.testFailedRejected',
 };
@@ -251,7 +253,7 @@ export async function render(container: HTMLElement) {
       // Der Fall, nicht der Text von nodemailer ("Invalid login: 535 ..."):
       // er stand englisch auf einer deutschen Seite (Re-Critique 2026-10-17).
       if (res?.ok) showSuccess(t('email.testSuccess'));
-      else showError(t(testFailureKey(res?.reason)));
+      else showError(t(testFailureKey(res?.reason), { step: res?.step ?? '' }));
     } catch (error) {
       if (refusalAtField(error)) return;
       if ((error as EmailError | undefined)?.data?.reason === 'email_no_recipient') showNoRecipient();

@@ -40,6 +40,8 @@ import {
   setAssignments,
   syncHousekeepingPaymentStatus,
   reopensSettledVisit,
+  movesVisitPayment,
+  VISIT_PAYMENT_ERROR,
   mayEditTaskDefinition,
   LOCKED_ERROR,
   FOREIGN_SERIES_ERROR,
@@ -69,7 +71,7 @@ import {
  * @returns {{ok: true, target: {accountId: number, listUrl: string}|null}
  *          |{ok: false, error: string}} target === null heißt "nur lokal".
  */
-function resolveTaskSyncTarget(value: any, current: any = null) {
+export function resolveTaskSyncTarget(value: any, current: any = null) {
   const parsed = parseSyncTargetValue(value);
   if (parsed === null) {
     return { ok: false, error: 'sync_target must be "caldav:<accountId>|<url>" or empty.' };
@@ -801,6 +803,7 @@ export function registerTaskUpdateRoute(router: any) {
     const status = (req.body.status === undefined || archiveRequested)
       ? task.status
       : req.body.status;
+    if (movesVisitPayment(db.get(), req, task.id, task.status, status)) return res.status(403).json(VISIT_PAYMENT_ERROR);
     // Gegen den Stand NACH dieser Anfrage: wer im selben Zug die Wiederholung
     // abschaltet, fuehrt die Serie hier nicht mehr weiter.
     if (completesForeignSeries({ ...task, is_recurring, recurrence_rule, due_date, due_time }, status)) {

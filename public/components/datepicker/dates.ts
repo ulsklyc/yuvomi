@@ -34,7 +34,7 @@ export function weekdayLabels(locale: string, weekStart: number): string[] {
 export function monthLabel(locale: string, year: number, month: number): string {
   // timeZone 'UTC' to match the Date.UTC() construction: otherwise the label shows the
   // previous month west of UTC (UTC midnight of the 1st falls on the 30th/31st locally).
-  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return new Intl.DateTimeFormat(locale, { calendar: 'gregory', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(Date.UTC(year, month, 1)));
 }
 

@@ -4311,32 +4311,23 @@ main#component-root
                           font-size: 14px
                           font-weight: 500
                           line-height: 20.58px
-                      div.empty-state.empty-state--compact
+                      div.card-empty-row
                         display: flex
                         box-sizing: border-box
                         min-width: auto
-                        min-height: auto
-                        padding-top: 16px
-                        padding-right: 12px
-                        padding-bottom: 16px
-                        padding-left: 12px
-                        flex-direction: column
-                        flex-shrink: 0
-                        justify-content: center
+                        min-height: 44px
+                        justify-content: space-between
                         align-items: center
-                        row-gap: 8px
-                        column-gap: 8px
-                        text-align: center
-                        p.empty-state__description
+                        row-gap: 12px
+                        column-gap: 12px
+                        span.card-empty-row__text
+                          display: block
                           box-sizing: border-box
-                          min-width: auto
-                          max-width: 280px
                           min-height: auto
-                          margin-top: 0px
-                          margin-bottom: 0px
+                          flex-grow: 1
                           color: rgb(99, 97, 91)
-                          font-size: 13px
-                          line-height: 19.11px
+                          font-size: 15px
+                          line-height: 22.05px
             section.health-panel
               display: none
               box-sizing: border-box

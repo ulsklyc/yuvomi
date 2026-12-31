@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
+import { moduleApp } from '/shell/module-app.ts';
 import { getExtensionWidgetMeta, isExtensionWidget, buildDefaultWidgetConfig } from '/utils/extension-widgets.ts';
 import { layoutHintTiles } from '/utils/dashboard-layout-hint.ts';
 import { emptyHintHTML } from '/utils/empty-state.ts';
@@ -101,6 +102,7 @@ interface SkeletonHead {
  * DENSELBEN drei Teilen, damit Geste und Aufbau nie zwei Fassungen einer Kachel
  * zeichnen: die Renderer je Widget, der Koerper einer Kachel, ihr Rahmen. */
 export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, now }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; now?: Date } = {}): TileRenderers {
+  const healthOptions = cfg.find((w) => w.id === 'health')?.options;
   return {
     tasks: (size) => renderUrgentTasks(data.urgentTasks ?? [], data.openTaskCount as null, size),
     calendar: (size, options) => renderCalendarWidget(data, size, options),
@@ -108,7 +110,7 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     countdown: (size) => renderCountdowns(data.countdowns ?? [], size, data.countdownTotal as null),
     budget: (size) => renderBudgetWidget(data.budget ?? {}, currency, size),
     rewards: (size) => renderRewardsWidget(data.rewards ?? {}, size),
-    health: (size) => renderHealthWidget(data.health ?? {}, size),
+    health: (size, options) => renderHealthWidget(data.health ?? {}, size, options),
     cycle: (size) => renderCycleWidget(data.cycle, size),
     fasting: (size) => renderFastingWidget(data.fasting, size),
     nutrition: (size) => renderNutritionWidget(data.nutrition, size),
@@ -135,7 +137,7 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     // Blatt nennt nichts.
     metrics: (size) => renderMetricTiles(data, currency, new Set(
       cfg.filter((w) => w.visible && w.id !== 'metrics' && isWidgetModuleEnabled(w.id)).map((w) => w.id),
-    ), glanceHidden ? new Set() : todaySheetSpeaks(data, cfg), size),
+    ), glanceHidden ? new Set() : todaySheetSpeaks(data, cfg), size, healthOptions),
   };
 }
 
@@ -351,6 +353,8 @@ const _extensionWidgetModules = new Map();
 
 export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[], user: DashboardUser | null) {
   const mounts = shell.querySelectorAll('[data-extension-widget-mount]');
+  // Before the first import: the toast belongs to the overview (shell/module-app.ts).
+  const app = moduleApp();
   await Promise.all([...mounts].map(async (mount) => {
     const wrapper = mount.closest<HTMLElement>('[data-widget-id]');
     const id = wrapper?.dataset?.widgetId;
@@ -372,6 +376,7 @@ export async function mountExtensionWidgets(shell: Element, cfg: WidgetConfig[],
         size: w?.size,
         options: w?.options ?? {},
         user,
+        app,
       });
       if (window.lucide) window.lucide.createIcons({ el: mount });
     } catch (err) {

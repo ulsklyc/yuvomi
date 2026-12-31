@@ -1,12 +1,12 @@
-<!-- version: 2.103.0 -->
-This update protects synced calendars, so installing it soon is worthwhile. Until now, deleting a single changed event of a repeating series could delete the whole series in iCloud or on your calendar server. Yuvomi now offers to delete the whole series and asks first. Days you deleted from a series also stay deleted when the series is uploaded.
+<!-- version: 2.104.0 -->
+This is a large update for the whole household. The calendar gains a column per person, blocks per weekday, comments on events and thin markers for longer periods. Tasks can be routines and templates, birthdays also holds anniversaries and memorial days, and a daily summary can reach you at a time you choose.
 
-If you use the Apple Calendar connection, one thing behaves differently: only events that everyone in the family can see are uploaded to iCloud. Private events and events for selected people stay in Yuvomi. Events that are already in iCloud stay there, and the event form offers to remove them.
+The kitchen modules work together more closely. Recipes can be imported from a web page and show what your pantry already covers, meals can have a time and a reminder, and shopping items can be planned for a shop. In the budget you can import bank files, split an expense while adding it and let subscriptions renew on their own.
 
-Connections to your calendar, contact and document servers are checked more strictly. Servers in your home network keep working as before. If a connection stops working after the update, enter the address of the server in your home network directly.
+If you use scripts or other tools with an administrator's API token, please check them. Creating administrators, changing their sign-in, restoring a backup, reading the database key and changing the mail server or backup target now need a sign-in in the browser.
 
-Signing in with a passkey no longer asks for the second code, as long as the passkey was added after two-factor sign-in was turned on.
+If school holidays are shown without a chosen region, they disappear until you choose one in the calendar settings. Shared albums from Immich in the photo screensaver need Immich 1.135 or newer.
 
-There is nothing to prepare for this update, and the database keeps its structure.
+The database is updated by itself at the first start. With many large documents this start can take a little longer. Please make a backup before you update, because going back to an older version with the updated database is not supported.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.103.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.104.0

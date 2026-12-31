@@ -276,8 +276,7 @@
  * Modultoenung: wer mit der Maus ueber die zweite Gruppe fuhr, sah zwei
  * gewaehlte Gruppen. Gewaehlt bleibt die Toenung (wie die Auswahl in jeder
  * Liste + Detail, layout.css); Hover ist die neutrale Flaeche einer Zeile,
- * und nur wo es Hover gibt (Regel am Dateiende - vor einem Raster duerfen
- * hier keine Media-Queries stehen, test:frontend-audit). */
+ * und nur wo es Hover gibt (Regel am Dateiende). */
 .split-group--active {
   background: color-mix(in srgb, var(--module-accent) var(--tint-state), var(--color-surface));
 }
@@ -610,8 +609,26 @@ button.split-expense:hover {
   flex: 1 1 auto;
 }
 
-.split-reverse-payment {
+.split-reverse-payment,
+.split-add-income {
   flex: 0 0 auto;
+}
+
+.split-activity-item > .split-activity-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.split-activity-item span.split-activity-income {
+  align-self: flex-start;
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface-2));
+  font-weight: var(--font-weight-medium);
 }
 
 .split-activity-item--reversed .split-activity-payment {

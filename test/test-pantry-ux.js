@@ -569,7 +569,7 @@ test('R16: ein Werkzeugmenue mit einem einzigen Eintrag ist ein direkter Knopf',
 // #1997: kommt die Antwort auf "Speichern" erst, nachdem der Nutzer den Dialog
 // geschlossen und einen anderen geoeffnet hat, darf das force-Schliessen nur
 // den eigenen treffen. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (test-modal-dead-time.js);
+// closeModal({ context }) in components/modal/ (test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: der echte Klick auf Speichern reicht den
 // Kontext von VOR der Anfrage hinein - beim Anlegen wie beim Aendern.
 test('#1997: Artikel speichern - eine spaete Antwort schliesst nur mit dem Kontext von VOR der Anfrage', async () => {
@@ -1723,6 +1723,7 @@ test('the bulk pill stands for the "low" products and leaves when no subset is l
     __test.state.filter = 'low';
     __test.renderList();
     assert.equal(layer.children.length, 1, 'two products are low: the pill stands');
+    assert.equal(textOf(byClass(layer, 'list-bulkbar__action-count')[0]), '2', 'the capsule carries the number: on a narrow pill the subject is gone');
 
     // No subset: the pill goes, also where the user may write to the shopping list.
     __test.state.filter = 'all';

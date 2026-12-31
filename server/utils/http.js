@@ -152,9 +152,14 @@ function decodeBody(res) {
  * Readable von Buffers (ggf. dekomprimiert) — so funktionieren sowohl
  * `for await (const chunk of res.body)` mit `chunk.toString()`/`chunk.length` als auch
  * `res.body.destroy()` unverändert weiter.
+ *
+ * @param {any} res
+ * @param {URL} url the address that answered
  */
-function fetchLike(res) {
+function fetchLike(res, url) {
   return {
+    // Where the redirects ended: relative addresses in the body count from here.
+    url: url.href,
     status: res.statusCode,
     statusText: res.statusMessage ?? '',
     // Name and value in turn, as they arrived: for a caller that builds a real Headers.
@@ -215,7 +220,7 @@ function limitConnect(req, socket, ms) {
  *        Eigene Verbindungen statt der gemeinsamen. Der `lookup` prueft nur den AUFBAU:
  *        eine offene Verbindung zum selben Namen, die ein Aufrufer mit anderer Regel
  *        aufgebaut hat, ginge sonst ungeprueft mit.
- * @returns {Promise<{status:number, statusText:string, ok:boolean, headers:{get:Function}, rawHeaders:string[], body:import('node:http').IncomingMessage}>}
+ * @returns {Promise<{url:string, status:number, statusText:string, ok:boolean, headers:{get:Function}, rawHeaders:string[], body:import('node:http').IncomingMessage}>}
  */
 export function safeRequest(rawUrl, {
   method = 'GET',
@@ -278,7 +283,7 @@ export function safeRequest(rawUrl, {
           return;
         }
         if (mayFollow && !mayFollow(url, next)) {
-          resolve(fetchLike(res));
+          resolve(fetchLike(res, url));
           return;
         }
         res.resume(); // Redirect-Body verwerfen, Socket freigeben
@@ -297,7 +302,7 @@ export function safeRequest(rawUrl, {
         }));
         return;
       }
-      resolve(fetchLike(res));
+      resolve(fetchLike(res, url));
     });
 
     // `catch` statt eines zweiten Arguments: node:http wirft synchron bei einem fremden

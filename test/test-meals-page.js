@@ -205,6 +205,199 @@ test('eine Mahlzeit ohne Titel und ohne Datum nennt beide Fehler auf einmal, in 
 });
 
 // ---------------------------------------------------------------------------
+// The reminder on a planned meal (#1702)
+// ---------------------------------------------------------------------------
+
+test('a card carries the bell only when the caller has a reminder on that meal', async () => {
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: true }, { ...WEEK[1], has_reminder: false }] }, (page) => {
+    const bell = (/** @type {number} */ id) => /** @type {FakeEl} */ (one(page.container, `.meal-card__open[data-meal-id="${id}"]`).closest('.meal-card'))
+      .querySelector('.meal-card__reminder');
+    assert.ok(bell(1));
+    assert.equal(bell(2), null);
+  });
+});
+
+test('a reminder link loads the week of its meal, not the current one', async () => {
+  const follow = () => {
+    for (const loc of [window.location, location]) {
+      Object.assign(loc, { search: '?open=9&date=2026-10-23', href: 'http://localhost/meals?open=9&date=2026-10-23' });
+    }
+  };
+  await withMeals({ onFirstRequest: follow }, (page) => {
+    assert.deepEqual(page.asked.filter((p) => p.startsWith('/meals?week=')), ['/meals?week=2026-10-19']);
+    // Left in the address, a reload would jump back to that week.
+    assert.equal(location.search.includes('date='), false);
+  });
+});
+
+test('a new weekly meal says that its reminder is for this one day', async () => {
+  await withMeals({ meals: WEEK }, async (page) => {
+    await page.tap(`.meal-slot--empty[data-date="${MONDAY}"][data-type="breakfast"] [data-action="add-meal"]`);
+    const { panel } = page.openDialog();
+    const hint = one(panel, '#meal-reminder-series-hint');
+    assert.equal(hint.hidden, true);
+    one(panel, '#modal-repeat-weekly').checked = true;
+    one(panel, '#modal-repeat-weekly').dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(hint.hidden, false);
+  });
+});
+
+test('the dialog shows the stored reminder, and its date follows the meal date by the same days', async () => {
+  const meal = { ...WEEK[0], has_reminder: true };
+  // 07:00 UTC the day before the meal.
+  const stored = { id: 1, remind_at: '2026-10-04T07:00:00', note: 'Thaw the beef' };
+  await withMeals({ meals: [meal], answers: { '/reminders': { data: stored } } }, async (page) => {
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    assert.equal(one(panel, '#meal-reminder-note').value, 'Thaw the beef');
+    const { formatDateInput, parseDateInput } = await import(I18N);
+    const reminderDate = () => parseDateInput(one(panel, '#meal-reminder-date').value);
+    assert.equal(reminderDate(), '2026-10-04');
+    const mealDate = one(panel, '#modal-date');
+    mealDate.value = formatDateInput('2026-10-08');
+    mealDate.dispatchEvent(new Event('change', { bubbles: true }));
+    assert.equal(reminderDate(), '2026-10-07');
+  });
+});
+
+/**
+ * Opens `meal` to edit, lets `fill` set the form, saves, and says what happened.
+ * @param {{ openDialog: () => { panel: FakeEl } }} page
+ * @param {unknown} meal
+ * @param {(panel: FakeEl) => void} fill
+ */
+async function saveEdit(page, meal, fill) {
+  const { mealsHooks } = await import('../public/pages/meals/state.ts');
+  mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' });
+  const { panel } = page.openDialog();
+  await settle(20);
+  one(panel, '#meal-reminder-toggle').checked = true;
+  one(panel, '#meal-reminder-toggle').dispatchEvent(new Event('change', { bubbles: true }));
+  fill(panel);
+  let closed = 0;
+  /** @type {any} */ (globalThis).__closeModal = () => { closed += 1; };
+  one(panel, '#modal-save').click();
+  await settle(40);
+  return { closed };
+}
+
+test('a reminder that cannot be saved closes the dialog of the already saved meal', async () => {
+  // Left open, a second save would add the new ingredients a second time.
+  await withMeals({ meals: [WEEK[0]] }, async (page) => {
+    const stub = /** @type {any} */ (globalThis).__apiStub;
+    const post = stub.post;
+    stub.post = async (/** @type {string} */ path, /** @type {unknown} */ body) => {
+      if (path === '/reminders') throw new Error('offline');
+      return post(path, body);
+    };
+    const { closed } = await saveEdit(page, WEEK[0], () => {});
+    assert.ok(page.asked.includes('PUT /meals/1'), 'precondition: the meal was saved');
+    assert.equal(closed, 1);
+  });
+});
+
+test('a stored reminder that answers late is neither overwritten nor deleted by the save', async () => {
+  const meal = { ...WEEK[0], has_reminder: true };
+  const stored = { id: 1, remind_at: '2026-10-04T07:00:00', note: 'Thaw the beef' };
+  /** @type {(value: unknown) => void} */
+  let arrive = () => {};
+  const late = new Promise((resolve) => { arrive = resolve; });
+  await withMeals({ meals: [meal], answers: { '/reminders': () => late } }, async (page) => {
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    /** @type {string[]} */
+    const written = [];
+    const stub = /** @type {any} */ (globalThis).__apiStub;
+    stub.post = async (/** @type {string} */ path) => { written.push(`POST ${path}`); return { data: {} }; };
+    stub.delete = async (/** @type {string} */ path) => { written.push(`DELETE ${path}`); return { data: {} }; };
+    stub.put = async () => { arrive({ data: stored }); await settle(20); return { data: {} }; };
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    assert.equal(one(panel, '#meal-reminder-toggle').disabled, true, 'locked while the stored one is unknown');
+    one(panel, '#modal-save').click();
+    await settle(80);
+    assert.equal(one(panel, '#meal-reminder-note').value, 'Thaw the beef', 'precondition: it answered during the save');
+    assert.deepEqual(written, []);
+    assert.equal(one(panel, '#meal-reminder-toggle').disabled, false, 'free once it is there');
+  });
+});
+
+test('switching a reminder off holds when the dialog closes while the meal is being saved', async () => {
+  const meal = { ...WEEK[0], has_reminder: true };
+  const stored = { id: 1, remind_at: '2026-10-04T07:00:00', note: null };
+  await withMeals({ meals: [meal], answers: { '/reminders': { data: stored } } }, async (page) => {
+    const { mealsHooks, state } = await import('../public/pages/meals/state.ts');
+    /** @type {string[]} */
+    const deleted = [];
+    const stub = /** @type {any} */ (globalThis).__apiStub;
+    stub.delete = async (/** @type {string} */ path) => { deleted.push(path); return { data: {} }; };
+    stub.put = async () => { state.modal = null; return { data: {} }; };
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: /** @type {any} */ (meal), date: MONDAY, mealType: 'lunch' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    one(panel, '#meal-reminder-toggle').checked = false;
+    one(panel, '#meal-reminder-toggle').dispatchEvent(new Event('change', { bubbles: true }));
+    one(panel, '#modal-save').click();
+    await settle(80);
+    assert.deepEqual(deleted, ['/reminders?entity_type=meal&entity_id=1']);
+  });
+});
+
+// A drag puts a dismissed reminder back into the future: it is active again.
+test('after a drag the card and the dialog know the reminder the server brought back', async () => {
+  const back = { id: 9, remind_at: '2026-10-07T07:00:00', note: 'Thaw the beef' };
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: false }], answers: { '/reminders': { data: back } } }, async (page) => {
+    const { moveMeal } = await import('../public/pages/meals/meal-actions.ts');
+    const { mealsHooks, state } = await import('../public/pages/meals/state.ts');
+    const bell = () => page.container.querySelector('.meal-card__reminder');
+    const asked = () => page.asked.filter((path) => path.startsWith('/reminders')).length;
+    await moveMeal(1, MONDAY, 'dinner');
+    assert.equal(asked(), 0, 'another slot of the same day leaves the reminder alone');
+    await moveMeal(1, '2026-10-08', 'dinner');
+    assert.ok(bell(), 'the card shows the bell');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal: state.meals[0], date: '2026-10-08', mealType: 'dinner' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    assert.equal(one(panel, '#meal-reminder-toggle').checked, true);
+    assert.equal(one(panel, '#meal-reminder-note').value, 'Thaw the beef');
+  });
+});
+
+test('two quick drags leave the bell to the last answer, a failed second one to the first', async () => {
+  /** @type {any} */
+  let stored = { id: 9, remind_at: '2026-10-07T07:00:00', note: null };
+  let puts = 0;
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: false }], answers: { '/reminders': () => ({ data: stored }) } }, async (page) => {
+    const { moveMeal } = await import('../public/pages/meals/meal-actions.ts');
+    const { state } = await import('../public/pages/meals/state.ts');
+    /** @type {any} */ (globalThis).__apiStub.put = async () => { puts += 1; if (puts === 2) throw new Error('boom'); return { data: {} }; };
+    await Promise.all([moveMeal(1, '2026-10-08', 'lunch'), moveMeal(1, '2026-10-09', 'lunch')]);
+    assert.deepEqual([state.meals[0].date, state.meals[0].has_reminder], ['2026-10-08', true]);
+    stored = null;
+    await Promise.all([moveMeal(1, '2026-10-06', 'lunch'), moveMeal(1, '2026-10-07', 'lunch')]);
+    assert.deepEqual([state.meals[0].date, state.meals[0].has_reminder], ['2026-10-07', false]);
+    assert.equal(page.container.querySelector('.meal-card__reminder'), null);
+  });
+});
+
+test('a drag that is saved stays quiet when the bell cannot be read, and asks nobody without calendar', async () => {
+  const answers = { '/reminders': () => { throw new Error('offline'); } };
+  await withMeals({ meals: [{ ...WEEK[0], has_reminder: true }], answers }, async (page) => {
+    const { moveMeal } = await import('../public/pages/meals/meal-actions.ts');
+    await moveMeal(1, '2026-10-08', 'lunch');
+    assert.equal(page.toasts.length, 0, 'the move itself is saved');
+    assert.ok(page.container.querySelector('.meal-card__reminder'), 'the bell stays as it was');
+    const { setPermissions } = await import('../public/permissions.ts');
+    setPermissions({ admin: false, modules: { meals: 'write', calendar: 'none' }, widgets: {}, capabilities: {} });
+    const before = page.asked.length;
+    await moveMeal(1, '2026-10-09', 'lunch');
+    assert.deepEqual(page.asked.slice(before).filter((path) => path.startsWith('/reminders')), []);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // meals.css an der gezeichneten Woche
 // ---------------------------------------------------------------------------
 
@@ -320,5 +513,72 @@ test('Board am Desktop: Woche oben, Kopf beieinander, leere Slots ohne Kante bis
     filled.classList.add('meal-slot--drop-target');
     const style = css.value(filled, 'outline-style', { env });
     assert.ok(style && style !== 'none', `die Ablage-Markierung bleibt: ${style}`);
+  });
+});
+
+test('#3792: a transfer from the week says what was left out as usually at home', async () => {
+  const lists = { '/shopping': { data: [{ id: 4, name: 'Woche' }] } };
+  for (const [answer, expected] of /** @type {[Record<string, unknown>, string][]} */ ([
+    [{ transferred: 0, updated: 0, skipped: 0, usual_skipped: 2 }, pageT('kitchen.transferAllUsual')],
+    [{ transferred: 0, updated: 0, skipped: 3 }, pageT('kitchen.transferAllPresent')],
+    [{ transferred: 0, updated: 0, skipped: 3, usual_skipped: 2 },
+      `${pageT('kitchen.transferSkipped', { count: 3 })} ${pageT('kitchen.transferUsualSkipped', { count: 2 })}`],
+    [{ transferred: 1, updated: 0, skipped: 0, usual_skipped: 2 },
+      `${pageT('meals.transferSuccess', { count: 1, list: 'Woche' })} ${pageT('kitchen.transferUsualSkipped', { count: 2 })}`],
+  ])) {
+    await withMeals({ meals: WEEK, answers: lists }, async (page) => {
+      /** @type {string[]} */
+      const toasts = [];
+      const g = /** @type {any} */ (globalThis);
+      g.window.yuvomi = { ...g.window.yuvomi, showToast: (/** @type {string} */ message) => { toasts.push(message); } };
+      g.__apiStub.post = async () => ({ data: answer });
+      await page.tap('[data-action="transfer-meal"]');
+      assert.deepEqual(toasts, [expected]);
+    });
+  }
+});
+
+test('ein Rezept auf einen belegten Platz gezogen fragt erst nach: Abbrechen schreibt nichts, Bestaetigen ersetzt', async () => {
+  const recipes = [{ id: 9, title: 'Curry', source: 'native', ingredients: [], meal_types: [], tags: [] }];
+  await withMeals({ meals: WEEK, recipes }, async ({ container, asked, state }) => {
+    /** @type {any} */
+    const g = globalThis;
+    /** @type {{ path: string, body: any }[]} */
+    const writes = [];
+    g.__apiStub.post = async (/** @type {string} */ path, /** @type {any} */ body) => {
+      writes.push({ path, body });
+      const curry = mealRow({ id: 50, title: 'Curry', recipe_id: 9, date: MONDAY });
+      return { data: path.endsWith('/apply-plan') ? [curry] : { ...curry, id: 51, meal_type: 'breakfast' } };
+    };
+    /** @type {string[]} */
+    const questions = [];
+    let answer = false;
+    g.__confirmModal = async (/** @type {string} */ question) => { questions.push(question); return answer; };
+    /** Zieht das Rezept der Leiste auf den Montag. @param {string} type */
+    const drop = async (type) => {
+      const dataTransfer = { setData() {}, effectAllowed: '' };
+      one(container, '[data-recipe-id="9"]').dispatchEvent({ type: 'dragstart', bubbles: true, dataTransfer });
+      one(container, `.meal-slot[data-date="${MONDAY}"][data-type="${type}"]`).dispatchEvent({ type: 'drop', bubbles: true, dataTransfer });
+      await settle(20);
+    };
+    const lunch = () => state.meals.filter((/** @type {any} */ m) => m.date === MONDAY && m.meal_type === 'lunch').map((/** @type {any} */ m) => m.title);
+    try {
+      await drop('lunch');
+      assert.deepEqual(questions, [pageT('meals.replaceExistingConfirm')], 'belegt: die Rueckfrage erscheint');
+      assert.deepEqual(writes.map(({ path }) => path), [], 'Abbrechen schreibt nichts');
+      assert.deepEqual(asked.filter((path) => /^(?:PUT|DELETE|PATCH) /.test(path)), []);
+      assert.deepEqual(lunch(), ['Linsensuppe']);
+
+      answer = true;
+      await drop('lunch');
+      assert.equal(questions.length, 2);
+      assert.deepEqual(writes.map(({ path, body }) => [path, body.replace_existing, ...(body.assignments ?? []).flatMap((/** @type {any} */ a) => [a.date, a.meal_type, a.recipe_id])]),
+        [['/meals/apply-plan', true, MONDAY, 'lunch', 9]]);
+      assert.deepEqual(lunch(), ['Curry'], 'Bestaetigen ersetzt');
+
+      await drop('breakfast');
+      assert.equal(questions.length, 2, 'ein leerer Platz fragt nicht');
+      assert.equal(writes.at(-1)?.path, '/meals');
+    } finally { delete g.__confirmModal; }
   });
 });

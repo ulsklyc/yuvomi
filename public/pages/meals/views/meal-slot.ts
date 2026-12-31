@@ -11,6 +11,7 @@ import { safeUrl } from '/utils/safe-url.ts';
 import { recipeThumbHtml } from '/utils/recipe-thumb.ts';
 import { readRowHintHtml } from '/utils/read-row.ts';
 import { dayLongName } from '../common.ts';
+import { compareMealsByTime } from '/shared/meal-time.ts';
 import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCookMark } from '../cook.ts';
 import type { Meal } from '../types.ts';
@@ -38,7 +39,8 @@ export function renderSlot(
   dayCol: number,
   typeRow: number,
 ): Markup {
-  const meals = mealsForDay.filter((m) => m.meal_type === type.key);
+  // Several meals of one slot stand in the order of their real times (#2676).
+  const meals = mealsForDay.filter((m) => m.meal_type === type.key).sort(compareMealsByTime);
   // Explizite Grid-Platzierung fürs Desktop-Board (day-column/day-slots werden
   // dort zu display:contents); mobil ohne Wirkung, da die Slots im Fluss liegen.
   const gridPos = `--day-col: ${dayCol}; --type-row: ${typeRow}`;
@@ -116,6 +118,9 @@ function mealCard(meal: Meal, type: MealTypeEntry, ro: boolean): Markup {
   const recurrenceBadge = meal.recurrence_template_id
     ? html`<span class="meal-card__recurrence" aria-label="${t('meals.recurrenceBadge')}"><i data-lucide="repeat-2" class="icon-sm" aria-hidden="true"></i></span>`
     : nothing;
+  const reminderBadge = meal.has_reminder
+    ? html`<span class="meal-card__reminder" aria-label="${t('meals.reminderBadge')}" title="${t('meals.reminderBadge')}"><i data-lucide="bell" class="icon-sm" aria-hidden="true"></i></span>`
+    : nothing;
   const withThumb = Boolean(meal.recipe_has_own_image || meal.recipe_has_image);
 
   // Die Karte ist bewusst KEIN Button: sie trägt Buttons und einen Link, und
@@ -164,7 +169,7 @@ function mealCard(meal: Meal, type: MealTypeEntry, ro: boolean): Markup {
             imageVersion: meal.recipe_image_version,
             className: 'meal-card__thumb',
           })) : nothing}
-          <span class="meal-card__title"><span class="meal-card__type">${type.label}</span><span class="meal-card__title-text">${meal.title}</span>${recurrenceBadge}</span>
+          <span class="meal-card__title"><span class="meal-card__type">${type.label}</span><span class="meal-card__title-text">${meal.title}</span>${recurrenceBadge}${reminderBadge}</span>
           ${ingLabel || cookMark !== nothing ? html`<span class="meal-card__meta">
             ${cookMark}${ingLabel ? html`<span class="meal-card__ingredients-count">${ingLabel}${ingDoneLabel}</span>` : nothing}
           </span>` : nothing}${ro ? foreign(readRowHintHtml()) : nothing}

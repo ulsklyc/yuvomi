@@ -387,51 +387,11 @@ main#component-root
               border-top-right-radius: 16px
               border-bottom-right-radius: 16px
               border-bottom-left-radius: 16px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
               overflow-x: hidden
               overflow-y: hidden
               align-self: start
-              div.empty-state
-                display: flex
-                box-sizing: border-box
-                padding-top: 48px
-                padding-right: 24px
-                padding-bottom: 48px
-                padding-left: 24px
-                flex-direction: column
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                row-gap: 12px
-                column-gap: 12px
-                text-align: center
-                i.empty-state__icon
-                  display: block
-                  box-sizing: border-box
-                  padding-top: 16px
-                  padding-right: 16px
-                  padding-bottom: 16px
-                  padding-left: 16px
-                  border-top-left-radius: 9999px
-                  border-top-right-radius: 9999px
-                  border-bottom-right-radius: 9999px
-                  border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.0823529 0.498039 0.239216 / 0.16)
-                  color: color(srgb 0.447059 0.643137 0.488235)
-                  font-style: italic
-                h2.empty-state__title
-                  box-sizing: border-box
-                  margin-top: 0px
-                  margin-bottom: 0px
-                  font-weight: 600
-                  line-height: 19.36px
-                p.empty-state__description
-                  box-sizing: border-box
-                  max-width: 280px
-                  margin-top: 0px
-                  margin-bottom: 0px
-                  color: rgb(99, 97, 91)
-                  font-size: 15px
-                  line-height: 22.05px
         div.page-columns__rail
           display: flex
           box-sizing: border-box

@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { syncFilterButton, openFilterSheet, filterChipsHtml, personChipsHtml } from '/utils/filter-sheet.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
@@ -372,11 +372,43 @@ export function syncFilterSheet(panel: HTMLElement | null) {
  * aendert (Tag an der Karte, Kategorie geloescht, gemerktes Set), ruft ihn
  * schon. Er baut nichts mehr, er gleicht ab.
  */
-export function renderFilters(container: HTMLElement) {
-  syncFilterButton(container?.querySelector?.<HTMLElement>('#tasks-filter-btn') as HTMLElement | null, activeFilterCount());
+export function renderFilters(container: HTMLElement, { chip = true }: { chip?: boolean } = {}) {
+  syncFilterButton(container?.querySelector?.<HTMLElement>('#tasks-filter-btn') as HTMLElement | null, state.viewMode === 'history' ? 0 : activeFilterCount());
   syncFilterMenu(container);
+  if (chip) syncDueTodayChip(container);
   if (state.filterSheet && !state.filterSheet.isConnected) state.filterSheet = null;
   syncFilterSheet(state.filterSheet);
+}
+
+/**
+ * "Due by today" stands on the page itself (#1503): the overview links here with
+ * the filter set, and the head only said "Filter 3". The history has no filter.
+ */
+export function syncDueTodayChip(container: HTMLElement) {
+  const row = container?.querySelector?.<HTMLElement>('#tasks-due-row');
+  if (!row) return;
+  const shown = state.dueToday && state.viewMode !== 'history';
+  row.hidden = !shown;
+  const label = t('tasks.filterDueToday');
+  draw(row, shown ? html`<button type="button" class="filter-chip filter-chip--sm filter-chip--active" data-clear-due-today
+            aria-label="${t('subscriptions.removeFilter', { label })}" @click=${() => clearDueToday(container)}>
+      <span>${label}</span><i data-lucide="x" class="icon-sm" aria-hidden="true"></i>
+    </button>` : html`${nothing}`);
+}
+
+/** The same way as the switch in the sheet; the focus goes to the button that holds the filters. */
+async function clearDueToday(container: HTMLElement) {
+  const filter = container.querySelector<HTMLElement>('#tasks-filter-btn');
+  const home = filter?.getClientRects().length ? filter : container.querySelector<HTMLElement>('.tasks-toolbar .page-tools-btn');
+  home?.focus();
+  await applyDueToday(false, container);
+}
+
+async function applyDueToday(on: boolean, container: HTMLElement) {
+  setDueToday(on);
+  writeDueTodayToUrl(state.dueToday);
+  renderFilters(container);
+  await loadTasks(container);
 }
 
 /**
@@ -480,10 +512,7 @@ export async function onFilterSheetChange(input: HTMLElement, container: HTMLEle
     // Derselbe Weg wie die Adresse (setDueToday): die Statusweitung laeuft mit,
     // also muss der Bestand nachgeladen werden - wie bei „Geplante anzeigen".
     // Die Adresse zieht mit, damit ein Neuladen dasselbe zeigt.
-    setDueToday((input as HTMLInputElement).checked);
-    writeDueTodayToUrl(state.dueToday);
-    renderFilters(container);
-    await loadTasks(container);
+    await applyDueToday((input as HTMLInputElement).checked, container);
   }
 }
 

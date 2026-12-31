@@ -318,7 +318,7 @@ test('migration 194 adds nullable metadata and the parent/start lookup index', (
 test('override fields use the closed canonical vocabulary and reject malformed metadata', () => {
   assert.deepEqual(OVERRIDE_FIELDS, [
     'title', 'description', 'start_datetime', 'end_datetime', 'all_day', 'location', 'color', 'icon',
-    'assignments', 'visibility', 'countdown', 'attachment', 'reminders',
+    'assignments', 'visibility', 'countdown', 'is_marker', 'attachment', 'reminders',
   ]);
   assert.deepEqual(parseOverrideFields('["location", "title", "location"]'), ['location', 'title']);
 
@@ -776,6 +776,18 @@ test('occurrence mutation rejects a merged interval whose end precedes its start
   assert.equal(database.prepare(`
     SELECT COUNT(*) AS count FROM calendar_events WHERE recurrence_parent_id = ?
   `).get(seriesId).count, 0);
+});
+
+test('an occurrence takes the ends POST /calendar takes: a day without a time, compared on the household clock (#4051)', () => {
+  const database = createDatabase();
+  const seriesId = Number(insertSeries(database, {
+    start_datetime: '2026-10-31T12:00', end_datetime: '2026-10-31T13:00', recurrence_rule: 'FREQ=DAILY',
+  }));
+  const write = (/** @type {Record<string, unknown>} */ changes) => upsertOccurrenceOverride(database, /** @type {any} */ ({
+    seriesId, recurrenceId: '2026-11-02T12:00:00', actorId: 1, changes,
+  }));
+  assert.doesNotThrow(() => write({ end_datetime: '2026-11-02' }));
+  assert.throws(() => write({ end_datetime: '2026-11-01' }), { code: 'invalid_occurrence_interval' });
 });
 
 test('resolved occurrence fields inherit unless their closed marker overrides them', () => {

@@ -27,6 +27,8 @@ import { createLogger } from '../logger.js';
  */
 import { withTx } from '../db/tx.ts';
 import { getAdapter } from './recipe-providers/index.js';
+import { NUTRIENT_KEYS } from './health-fields.js';
+import { householdCategories } from './recipe-providers/household-categories.js';
 import { householdDisabledModules } from './household-modules.js';
 import { isPrivateNetworkRefusal, withPrivateNetworkHint } from './recipe-providers/private-network.js';
 import { ProviderResponseError, classifyProviderFailure } from './recipe-providers/failure.js';
@@ -79,10 +81,28 @@ export class RecipeProviderAccountGoneError extends Error {
  * geholt - ohne Migration. Der Wert ist auch die Bildversion (?v=, ETag in
  * routes/recipes.js); dort ist er nur ein undurchsichtiger Schluessel, der
  * Wechsel kostet einmal einen frischen Bildabruf.
+ *
+ * Gleicht ein Adapter Labels ab (`matchesLabels`), haengt auch der Stand der
+ * Einkaufskategorien daran (#3790): nach einer neuen oder umbenannten Kategorie
+ * holt der naechste Lauf jedes Rezept einmal neu.
+ *
+ * @param {any} adapter
+ * @param {string|null|undefined} updatedAt
+ * @param {{ fingerprint: string }} categories
  */
-function syncStamp(adapter, updatedAt) {
+function syncStamp(adapter, updatedAt, categories) {
   if (!adapter.mirrorFormat || updatedAt == null) return updatedAt;
-  return `${updatedAt}#f${adapter.mirrorFormat}`;
+  const stamp = `${updatedAt}#f${adapter.mirrorFormat}`;
+  return adapter.matchesLabels ? `${stamp}#c${categories.fingerprint}` : stamp;
+}
+
+/**
+ * Hat der Provider das Rezept seit dem gespeicherten Stand nicht angefasst?
+ * @param {{ provider_updated_at: unknown }} current
+ * @param {unknown} updatedAt
+ */
+function unchangedAtSource(current, updatedAt) {
+  return updatedAt != null && String(current.provider_updated_at).split('#')[0] === String(updatedAt);
 }
 
 /**
@@ -111,6 +131,9 @@ async function syncAccount(conn, account) {
     };
   }
 
+  // Vor den Detailabrufen gelesen: aendert sich derweil eine Kategorie, traegt
+  // das Rezept den alten Stand und wird beim naechsten Lauf noch einmal geholt.
+  const stampCategories = householdCategories(conn);
   const existing = conn.prepare(
     'SELECT id, provider_recipe_id, provider_updated_at, provider_slug, recipe_url FROM recipes WHERE provider_account_id = ?'
   ).all(account.id);
@@ -132,7 +155,7 @@ async function syncAccount(conn, account) {
     // weiterhin für den Detail-Abruf gebraucht (adapter.getRecipe(ref)).
     seenIds.add(summary.id);
     const current = existingByProviderId.get(summary.id);
-    if (current && current.provider_updated_at === syncStamp(adapter, summary.updatedAt)) {
+    if (current && current.provider_updated_at === syncStamp(adapter, summary.updatedAt, stampCategories)) {
       // Unverändert beim Provider - den vollen Detail-Abruf sparen, aber
       // recipe_url trotzdem aus den gespeicherten Feldern neu bauen: ein Sync ist
       // der einzige Moment, in dem eine nachträgliche external_url/base_url-
@@ -181,11 +204,15 @@ async function syncAccount(conn, account) {
   const updRecipe = conn.prepare(`
     UPDATE recipes SET title = ?, notes = ?, preparation = ?, recipe_url = ?, provider_updated_at = ?, provider_slug = ?, provider_has_image = ?, servings = ? WHERE id = ?
   `);
+  // Eigene Anweisung, weil nicht jede Quelle Naehrwerte kennt (#1329): sagt sie nichts
+  // darueber, bleibt der letzte bekannte Stand; ein einzelner leerer Wert leert seine Spalte.
+  const setNutrition = conn.prepare(`UPDATE recipes SET ${NUTRIENT_KEYS.map((key) => `nutrition_${key} = @${key}`).join(', ')} WHERE id = @id`);
   const updUrl = conn.prepare('UPDATE recipes SET recipe_url = ? WHERE id = ?');
   const delIngredients = conn.prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?');
   const insIngredient = conn.prepare(`
-    INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, ?, ?, ?)
+    INSERT INTO recipe_ingredients (recipe_id, name, quantity, category, group_title) VALUES (?, ?, ?, ?, ?)
   `);
+  const oldIngredients = conn.prepare('SELECT name, category FROM recipe_ingredients WHERE recipe_id = ?');
   const delRecipe = conn.prepare('DELETE FROM recipes WHERE id = ?');
 
   // DIE BESTAETIGTEN VORRATS-ZUORDNUNGEN FASST DIESER WEG NICHT AN (#1314,
@@ -206,25 +233,40 @@ async function syncAccount(conn, account) {
   const accountExists = conn.prepare('SELECT 1 FROM recipe_provider_accounts WHERE id = ?');
   const written = withTx(conn, () => {
     if (!accountExists.get(account.id)) return false;
+    // Im selben Abschnitt wie das Schreiben gelesen: eine waehrend der Abrufe
+    // geloeschte Kategorie kommt nicht zurueck.
+    const categories = householdCategories(conn);
     for (const { current, detail, recipeUrl } of toUpsert) {
       const hasImage = detail.hasImage ? 1 : 0;
       // Portionen der Quelle (#2558, #2355); der Adapter liefert nur 1-99 oder null.
       const servings = detail.servings ?? null;
+      const stamp = syncStamp(adapter, detail.updatedAt, stampCategories);
+      // Holt der Lauf ein beim Provider unveraendertes Rezept nur der Kategorien
+      // wegen, setzt allein ein passendes Label eine Kategorie. Der Rest behaelt
+      // die gespeicherte, die Umbenennen und Loeschen nachgezogen haben
+      // (routes/shopping/categories.ts).
+      const kept = adapter.matchesLabels && current && unchangedAtSource(current, detail.updatedAt)
+        ? new Map(oldIngredients.all(current.id).map((row) => [row.name, row.category]))
+        : null;
       let id;
       if (current) {
-        updRecipe.run(detail.title, detail.notes || null, detail.preparation || null, recipeUrl, syncStamp(adapter, detail.updatedAt), detail.slug, hasImage, servings, current.id);
+        updRecipe.run(detail.title, detail.notes || null, detail.preparation || null, recipeUrl, stamp, detail.slug, hasImage, servings, current.id);
         id = current.id;
         updated++;
       } else {
         const result = insRecipe.run(
           detail.title, detail.notes || null, detail.preparation || null, recipeUrl,
-          account.created_by, account.id, detail.id, syncStamp(adapter, detail.updatedAt), detail.slug, hasImage, servings,
+          account.created_by, account.id, detail.id, stamp, detail.slug, hasImage, servings,
         );
         id = Number(result.lastInsertRowid);
         imported++;
       }
+      if (detail.nutrition) setNutrition.run({ ...detail.nutrition, id });
       delIngredients.run(id);
-      for (const ing of detail.ingredients) insIngredient.run(id, ing.name, ing.quantity, ing.category);
+      for (const ing of detail.ingredients) {
+        const category = categories.match(ing.label) ?? kept?.get(ing.name) ?? ing.category;
+        insIngredient.run(id, ing.name, ing.quantity, category, ing.groupTitle ?? null);
+      }
     }
     for (const r of urlRefresh) updUrl.run(r.recipeUrl, r.id);
     for (const r of stale) delRecipe.run(r.id);

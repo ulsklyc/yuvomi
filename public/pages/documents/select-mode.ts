@@ -3,7 +3,7 @@
  */
 
 import { api } from '/api.js';
-import { selectModal } from '/components/modal.js';
+import { selectModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.ts';

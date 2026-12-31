@@ -12,6 +12,7 @@
  * Dependencies: server/services/household-modules.js,
  *   server/authorize/ (actorForUser, authorize; it loads no server/db.js either)
  */
+import { peopleOfImportedBirthdays } from './birthday-people.ts';
 import { householdDisabledModules } from './household-modules.js';
 // The delivery passes in its own connection; the actor without a request
 // (server/authorize/, phase 2 B1) reads through exactly that connection.
@@ -43,6 +44,7 @@ export const ORIGIN_MODULE = Object.freeze({
   fasting_goal:           'health',
   fasting_next_start:     'health',
   shopping_move_returned: 'shopping',
+  meal:                   'meals',
 });
 
 /* THE SAME QUESTION FOR THE SUBSCRIPTION ADDRESSES (#2615).
@@ -62,6 +64,7 @@ export const FEED_MODULE = Object.freeze({
   cycle:                 'health',
   schedule:              'schedule',
   waste:                 'waste',
+  meals:                 'meals',
 });
 
 /**
@@ -73,7 +76,7 @@ export const FEED_MODULE = Object.freeze({
 function isBirthdayEvent(database, eventId) {
   return Boolean(database.prepare(`
     SELECT 1 FROM birthdays WHERE calendar_event_id = ? OR name_day_calendar_event_id = ? LIMIT 1
-  `).get(eventId, eventId));
+  `).get(eventId, eventId)) || peopleOfImportedBirthdays(database, eventId).has(Number(eventId));
 }
 
 /**

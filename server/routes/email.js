@@ -5,7 +5,7 @@
  */
 import express from 'express';
 import * as db from '../db.js';
-import { requireAdmin } from '../middleware/require-admin.js';
+import { mayAppoint, refuseAppoint, requireAdmin } from '../middleware/require-admin.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { emailService as defaultEmailService } from '../services/email.js';
 
@@ -76,6 +76,16 @@ export function buildRouter({ database, emailService = defaultEmailService, reso
     // gespeichert wäre er eine Zeitbombe: er würde in dem Moment aktiv, in dem
     // jemand die Umgebungsvariable entfernt.
     const locked = field => emailService.isEnvControlled?.(field) === true;
+    // Der Mailserver traegt die Ruecksetz-Links: ihn aendern geht nur mit
+    // Browser-Anmeldung (`appoint`). Verglichen wird mit dem, was GET /config
+    // zeigt - ein unveraendert zurueckgeschicktes Formular ist keine Aenderung.
+    // Ein mitgeschicktes Passwort ist immer eine: ein Vergleich verriete das alte.
+    /** @type {Record<string, unknown>} */
+    const shown = emailService.getPublicConfig(getDb());
+    const changes = Object.keys(FIELD_KEYS).some((field) => body[field] !== undefined && !locked(field)
+        && String(body[field] ?? '').trim() !== String(shown[field] ?? '').trim())
+      || (!locked('pass') && (!!body.pass || (body.clearPassword === true && shown.passwordSet)));
+    if (changes && !mayAppoint(req)) return refuseAppoint(req, res);
     for (const [field, key] of Object.entries(FIELD_KEYS)) {
       if (body[field] === undefined || locked(field)) continue;
       cfgSet(key, String(body[field] ?? '').trim());

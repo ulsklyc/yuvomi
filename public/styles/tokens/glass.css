@@ -244,7 +244,7 @@
    * 300ms, Mehr-Blatt Vollhub in 250ms, Suche Vollhub. Der Eintritt federt,
    * der Austritt ist kuerzer und ohne Ueberschwinger. Die Feder vertraegt nur
    * den kurzen Hub (`--sheet-lift`): ueber einen Vollhub wirft sie das Blatt
-   * sichtbar ueber seine Ruhelage (gemessen 28,5px bei 40 %, test:motion).
+   * sichtbar ueber seine Ruhelage (gemessen 28,5px bei 40 %, test:motion-computed).
    *
    * DIE BLATTFEDER (#1802): wo der Browser `linear()` kennt, ist sie eine
    * kritisch gedaempfte Feder (unten im @supports-Rahmen) - kein

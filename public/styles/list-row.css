@@ -350,7 +350,7 @@
  *
  * `:is()`/`:where()` kennt jeder Browser ab der Untergrenze; beide Regeln
  * stehen und fallen trotzdem zusammen - nie eine Strecke ueber Knoepfen, die
- * nicht gehoben sind. Guard: test:control-dialect "D10".
+ * nicht gehoben sind. Guard: test:control-cascade "D10".
  * -------------------------------------------------------- */
 .list-row {
   position: relative;

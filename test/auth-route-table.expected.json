@@ -24,7 +24,7 @@
   "GET /oidc/start | refuseWhileRestoring validateRequestMiddleware <anon>",
   "GET /oidc/link | requireAuth refuseWhileRestoring validateRequestMiddleware <anon>",
   "POST /oidc/link/start | requireAuth csrfMiddleware requireBrowserSessionMiddleware validateRequestMiddleware <anon>",
-  "DELETE /oidc/link | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
+  "DELETE /oidc/link | requireAuth csrfMiddleware requireAppointForAdmin validateRequestMiddleware <anon>",
   "GET /oidc/callback | refuseWhileRestoring validateRequestMiddleware <anon>",
   "POST /setup | rateLimit#1 requireSetupOpen validateRequestMiddleware <anon>",
   "GET /me | requireAuth validateRequestMiddleware <anon>",
@@ -33,8 +33,8 @@
   "POST /changelog-seen | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
   "POST /2fa/verify | rateLimit#9 validateRequestMiddleware rateLimit#3 <anon>",
   "GET /2fa | requireAuth validateRequestMiddleware <anon>",
-  "POST /2fa/setup | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
-  "POST /2fa/enable | requireAuth csrfMiddleware rateLimit#9 validateRequestMiddleware <anon>",
+  "POST /2fa/setup | requireAuth csrfMiddleware requireBrowserSessionMiddleware validateRequestMiddleware <anon>",
+  "POST /2fa/enable | requireAuth csrfMiddleware rateLimit#9 requireBrowserSessionMiddleware validateRequestMiddleware <anon>",
   "POST /2fa/disable | requireAuth csrfMiddleware rateLimit#9 validateRequestMiddleware rateLimit#3 <anon>",
   "POST /2fa/recovery-codes | requireAuth csrfMiddleware rateLimit#9 validateRequestMiddleware rateLimit#3 <anon>",
   "GET /2fa/overview | requireAuth requireAdmin validateRequestMiddleware <anon>",
@@ -55,6 +55,7 @@
   "PATCH /users/:id | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",
   "PATCH /me/profile | requireAuth csrfMiddleware validateRequestMiddleware <anon>",
   "POST /me/avatar/gravatar | requireAuth csrfMiddleware rateLimit#11 validateRequestMiddleware <anon>",
-  "PATCH /me/password | requireAuth csrfMiddleware validateRequestMiddleware rateLimit#2 <anon>",
-  "DELETE /users/:id | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>"
+  "PATCH /me/password | requireAuth csrfMiddleware requireAppointForAdmin validateRequestMiddleware rateLimit#2 <anon>",
+  "DELETE /users/:id | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>",
+  "POST /users/:id/reactivate | requireAuth requireAdmin csrfMiddleware validateRequestMiddleware <anon>"
 ]

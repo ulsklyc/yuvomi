@@ -907,7 +907,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
   // Codex an #1994: der Dialog der Handlung wird nur geschlossen, wenn er noch
   // der offene ist. Zwischen Anfrage und Antwort wechselt hier das Modal. Ob der
   // Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
-  // components/modal.js (am echten Modul gemessen in test-modal-dead-time.js),
+  // components/modal/ (am echten Modul gemessen in test-modal-dead-time.js),
   // wie auf den Erfolgswegen (#1997); hier zaehlt die Verdrahtung: der Kontext
   // von VOR der Anfrage geht hinein, nie keiner und nie der von jetzt.
   let modal = 'dialog-der-handlung';
@@ -969,7 +969,7 @@ test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwer
 // #1997: die ERFOLGSWEGE. Kommt die Antwort erst, nachdem der Nutzer den
 // Dialog geschlossen und einen anderen geoeffnet hat, schliesst sie nur den
 // EIGENEN. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (am echten Modul gemessen in
+// closeModal({ context }) in components/modal/ (am echten Modul gemessen in
 // test-modal-dead-time.js); hier zaehlt die Verdrahtung: jeder Erfolgsweg
 // reicht den VOR der Anfrage gemerkten Kontext hinein. Ohne ihn traefe das
 // force-Schliessen den Dialog, der gerade offen ist, samt seinen Eingaben.

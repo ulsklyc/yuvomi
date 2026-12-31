@@ -665,3 +665,15 @@ test('the MCP list says which task is a routine', async () => {
   const of = (/** @type {number} */ taskId) => rows.find((/** @type {any} */ task) => task.id === taskId).is_routine;
   assert.deepEqual([of(id), of(plain.data.id)], [true, false]);
 });
+
+// The gate runs before every API request: it may read the routines, not the task history.
+test('the gate reads through the routine index, in the order of the ids', () => {
+  const sql = /** @type {string[]} */ ([]);
+  const prepare = db.prepare;
+  db.prepare = (/** @type {string} */ text) => { sql.push(text); return prepare.call(db, text); };
+  try { moveRoutinesOn(db, day()); } finally { db.prepare = prepare; }
+  const behind = sql.find((text) => text.includes('is_routine = 1'));
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${behind}`).all(day(), null, null).map((/** @type {any} */ step) => step.detail);
+  assert.match(plan[0], /USING INDEX idx_tasks_routine_due \(due_date<\?\)/);
+  assert.match(String(behind), /ORDER BY/);
+});

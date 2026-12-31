@@ -15,6 +15,7 @@ import {
   viewerId, pathId, applyUpdate, badRequest,
   resolveOwner, wallClockInput,
 } from './helpers.js';
+import { answerFeed, wantsFeed } from './change-feed.js';
 import { careAwareClause, writableClause } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { MAX_TYPE } from '../../services/health-fields.js';
@@ -29,12 +30,13 @@ const router = express.Router();
  * `to` when one of them is given, and `unit_counts` over ALL readings of the
  * filter (the page shows the unit used most). Every query carries the same
  * visibility clause, so neither a row nor a count tells more than the list.
+ * Also read by GET /summary (summary.ts).
  *
  * @param {number} viewer
  * @param {{ user_id?: any, type?: unknown, from?: unknown, to?: unknown, latest?: unknown }} query  as GET /vitals takes it
  * @returns {{ data: any[], unit_counts?: any[] }}
  */
-function listVitals(viewer, { user_id, type, from, to, latest }) {
+export function listVitals(viewer, { user_id, type, from, to, latest }) {
   const personId = user_id ? parseInt(user_id, 10) : null;
   const clause = careAwareClause('v', viewer, personId);
   let where = clause.sql;
@@ -68,7 +70,9 @@ function listVitals(viewer, { user_id, type, from, to, latest }) {
 }
 
 // GET /vitals?user_id=&type=&from=&to=&latest=
+// GET /vitals?user_id=&updated_since=|cursor=&limit=  (change feed, #1002)
 router.get('/vitals', validateRequest(), (req, res) => {
+  if (wantsFeed(req)) return answerFeed(req, res, 'vital');
   res.json(listVitals(viewerId(req), req.query));
 });
 

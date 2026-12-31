@@ -3,6 +3,7 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
+import { navModuleAccess } from '/permissions.ts';
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.ts';
 import { mayWritePath } from '/utils/module-access.ts';
 import type { Meal } from './types.ts';
@@ -46,4 +47,13 @@ export function mealCanTransfer(meal: Meal) {
   const ingDone = meal.ingredients?.filter((i) => i.on_shopping_list).length ?? 0;
   const recipeCount = ownCount === 0 ? (meal.recipe_ingredient_count ?? 0) : 0;
   return (recipeCount > 0 || (ownCount > 0 && ingDone < ownCount)) && mayTransferMealToShopping(meal.id);
+}
+
+/**
+ * How far this dialog may touch the meal's reminder: 'write' | 'read' | 'none'.
+ * `/api/v1/reminders` routes under the `calendar` scope prefix (same rule as
+ * `tasks/access.ts#reminderAccess`).
+ */
+export function reminderAccess() {
+  return navModuleAccess('calendar');
 }

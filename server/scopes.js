@@ -48,12 +48,34 @@ const SCOPE_MODULES = [
 
 const MODULE_KEYS = SCOPE_MODULES.map((m) => m.key);
 
+/**
+ * THE MODULES A CONNECTED AI APP CAN BE GIVEN (#4167). An allowlist, so a module
+ * added later and every module of an extension stays out until somebody decides
+ * otherwise here. Never test such a grant against `getModuleKeys()`: that list
+ * grows by itself. Modules that belong to a person (health, budget, documents)
+ * must not be on it.
+ */
+const AI_SCOPE_MODULES = Object.freeze(['tasks', 'shopping', 'calendar', 'meals']);
+
+/**
+ * May a connected AI app be given this module at all? Exact key only; anything
+ * else is no.
+ * @param {unknown} moduleKey
+ * @returns {boolean}
+ */
+function isAiScopeModule(moduleKey) {
+  return typeof moduleKey === 'string' && AI_SCOPE_MODULES.includes(moduleKey);
+}
+
 /** Extension scope modules registered at runtime from third-party manifests. */
 let _extensionScopeModules = [];
 
 export function setExtensionScopeModules(modules) {
   _extensionScopeModules = Array.isArray(modules)
-    ? modules.filter((m) => m && typeof m.key === 'string' && Array.isArray(m.prefixes))
+    // A core key is refused: its prefixes would join the core module, and every
+    // scope given for that module would reach the extension's routes as well.
+    ? modules.filter((m) => m && typeof m.key === 'string' && Array.isArray(m.prefixes)
+      && !MODULE_KEYS.includes(m.key))
     : [];
   rebuildScopeMaps();
 }
@@ -185,6 +207,15 @@ function moduleForPath(path) {
  *     beides beim Routen ignoriert (GHSA-cvwj). Mahlzeit -> Einkauf faellt
  *     NICHT darunter: jene Route kippt `on_shopping_list` im Essensplan.
  *
+ *   - `own-feed-end` (#4101): DELETE on the seven personal calendar addresses.
+ *     Each route clears the token on the caller's OWN users row, so a member
+ *     who lost write access can still revoke a link they passed on. Ending
+ *     only: `/regenerate` issues a new link and stays at `write`, and so do the
+ *     options under the same path (`PUT /calendar/feed`). Exact paths without
+ *     folding, as above. Sessions only: a token limited to modules keeps its 403,
+ *     here with `read` and from the routes with `write`
+ *     (`refuseScopedCredential`).
+ *
  * `pattern`/`flags` sind die Teile eines RegExp als Text, damit die Kopie im
  * Client vergleichbar bleibt; `methods: null` heisst jede Methode.
  */
@@ -215,6 +246,13 @@ const READ_LEVEL_WRITES = Object.freeze([
     flags: 'i',
     methods: Object.freeze(['POST']),
     axes: Object.freeze(['session', 'token']),
+  }),
+  Object.freeze({
+    id: 'own-feed-end',
+    pattern: '^\\/(?:birthdays\\/feed|calendar\\/feed|health\\/cycle\\/feed|inventory\\/deadlines-feed|meals\\/feed|schedule\\/feed|waste\\/feed)$',
+    flags: '',
+    methods: Object.freeze(['DELETE']),
+    axes: Object.freeze(['session']),
   }),
 ]);
 
@@ -311,6 +349,8 @@ function integrationDetailsVisible(req) {
 export {
   integrationDetailsVisible,
   SCOPE_MODULES,
+  AI_SCOPE_MODULES,
+  isAiScopeModule,
   MODULE_KEYS,
   ALL_SCOPES,
   parseScopes,

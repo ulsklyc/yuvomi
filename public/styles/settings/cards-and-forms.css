@@ -12,6 +12,10 @@
   font-weight: var(--font-weight-medium);
 }
 
+.settings-banner .btn {
+  margin-top: var(--space-2);
+}
+
 .settings-banner--success {
   background: var(--color-success-light);
   color: var(--color-success-ink);
@@ -136,8 +140,7 @@
    hellen Tönen ergab das gemessene 3,5:1 und 2,8:1 (Critique 2026-07-27).
    `prefersInkText()` in `/utils/contrast.ts` entscheidet je Farbe; das Token
    ist laut tokens.css:104 genau dafür da. */
-.settings-avatar--ink,
-.perm-chip__avatar--ink {
+.settings-avatar--ink {
   color: var(--color-ink-on-bright);
 }
 
