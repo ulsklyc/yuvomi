@@ -992,7 +992,6 @@
         "emptyTitle": "이번 주에는 아직 계획이 없습니다",
         "emptyDescription": "아침, 점심, 저녁, 간식을 날짜별과 식사별로 계획하세요.",
         "emptyAction": "식사 계획하기",
-        "emptyHintRecipes": "저장한 레시피는 바로 계획에 넣을 수 있습니다.",
         "noMealPlanned": "계획된 식사 없음",
         "addMeal": "{{type}} 추가",
         "addMealOnDay": "{{day}}에 식사 추가",

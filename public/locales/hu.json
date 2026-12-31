@@ -973,7 +973,6 @@
         "emptyTitle": "Erre a hétre még nincs semmi betervezve",
         "emptyDescription": "Tervezd meg a reggelit, ebédet, vacsorát és a nassolást - naponta és étkezésenként.",
         "emptyAction": "Étkezés betervezése",
-        "emptyHintRecipes": "A mentett recepteket közvetlenül be lehet tervezni.",
         "noMealPlanned": "Nincs tervezett étkezés",
         "addMeal": "Étkezés hozzáadása: {{type}}",
         "addMealOnDay": "Étkezés hozzáadása: {{day}}",

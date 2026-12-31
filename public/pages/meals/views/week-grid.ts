@@ -37,7 +37,7 @@ export function emptyWeekOptions() {
     icon: 'utensils',
     title: t('meals.emptyTitle'),
     description: t('meals.emptyDescription'),
-    hint: state.recipes.length ? t('meals.emptyHintRecipes') : t('emptyHint.meals'),
+    hint: t('emptyHint.meals'),
     action: {
       label: t('meals.emptyAction'),
       icon: 'plus',
@@ -75,19 +75,12 @@ export function renderWeekGrid() {
     return;
   }
 
-  // Leere Woche: Leerzustand statt Slot-Raster.
-  //
-  // Der Essensplan ist die Default-Landung des Küchen-Moduls und war bis hierher
-  // der einzige der vier Tabs ohne Leerzustand - ein neuer Haushalt sah bis zu
-  // 28 gestrichelte Kästen ohne ein Wort, während die drei Geschwister je einen
-  // vollständigen Leerzustand mit CTA hatten (Critique P0, 2026-07-29).
-  //
-  // Der Hinweis richtet sich danach, was der Haushalt schon hat: ohne Rezepte
-  // nennt er die nächste Station des Kreislaufs (der Plan füllt die
-  // Einkaufsliste), mit Rezepten den schnelleren Weg (Rezept direkt einplanen).
-  // Die Wochennavigation im Kopf bleibt erreichbar - der Leerzustand ersetzt nur
-  // das Raster, nicht die Seite.
-  if (!state.meals.length) {
+  // An empty week is the slot grid too, so that a recipe has somewhere to go
+  // (#2767). The empty state stays for a household without recipes, so that a
+  // new one does not face up to 28 empty boxes, and for a reader, who cannot
+  // plan. The recipes are loaded before the first draw (render()); a list that
+  // could not be loaded is empty here and keeps the empty state.
+  if (!state.meals.length && (readOnly() || !state.recipes.length)) {
     grid.removeAttribute('aria-busy');
     mountEmptyState(grid, emptyWeekOptions());
     return;

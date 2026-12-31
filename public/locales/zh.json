@@ -973,7 +973,6 @@
         "emptyTitle": "本周还没有任何计划",
         "emptyDescription": "按天和按餐次安排早餐、午餐、晚餐和小食。",
         "emptyAction": "安排一餐",
-        "emptyHintRecipes": "已保存的食谱可以直接排入计划。",
         "noMealPlanned": "暂无饮食计划",
         "addMeal": "添加{{type}}",
         "addMealOnDay": "在{{day}}添加餐食",

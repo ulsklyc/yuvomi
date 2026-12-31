@@ -973,7 +973,6 @@
         "emptyTitle": "Bu hafta için henüz bir plan yok",
         "emptyDescription": "Kahvaltı, öğle yemeği, akşam yemeği ve ara öğünleri planla - gün ve öğün bazında.",
         "emptyAction": "Öğün planla",
-        "emptyHintRecipes": "Kaydedilmiş tarifler doğrudan planlanabilir.",
         "noMealPlanned": "Yemek planlanmadı",
         "addMeal": "{{type}} ekle",
         "addMealOnDay": "Yemek ekle ({{day}})",

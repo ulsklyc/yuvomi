@@ -973,7 +973,6 @@
         "emptyTitle": "Per questa settimana non è ancora previsto nulla",
         "emptyDescription": "Pianifica colazione, pranzo, cena e spuntini - per giorno e per pasto.",
         "emptyAction": "Pianifica un pasto",
-        "emptyHintRecipes": "Le ricette salvate si pianificano direttamente.",
         "noMealPlanned": "Nessun pasto pianificato",
         "addMeal": "Aggiungi {{type}}",
         "addMealOnDay": "Aggiungi pasto ({{day}})",

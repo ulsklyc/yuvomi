@@ -1147,7 +1147,6 @@
         "emptyTitle": "Na ten tydzień nic jeszcze nie zaplanowano",
         "emptyDescription": "Zaplanuj śniadanie, obiad, kolację i przekąski - na każdy dzień i posiłek.",
         "emptyAction": "Zaplanuj posiłek",
-        "emptyHintRecipes": "Zapisane przepisy można zaplanować od razu.",
         "noMealPlanned": "Brak zaplanowanych posiłków",
         "addMeal": "Dodaj {{type}}",
         "addMealOnDay": "Dodaj posiłek ({{day}})",

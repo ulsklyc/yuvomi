@@ -973,7 +973,6 @@
         "emptyTitle": "Nothing planned for this week yet",
         "emptyDescription": "Plan breakfast, lunch, dinner and snacks - per day and per meal.",
         "emptyAction": "Plan a meal",
-        "emptyHintRecipes": "Saved recipes can be planned in directly.",
         "noMealPlanned": "No meal planned",
         "addMeal": "Add {{type}}",
         "addMealOnDay": "Add meal on {{day}}",

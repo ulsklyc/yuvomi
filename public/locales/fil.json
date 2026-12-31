@@ -992,7 +992,6 @@
         "emptyTitle": "Wala pang nakaplano para sa linggong ito",
         "emptyDescription": "Planuhin ang almusal, tanghalian, hapunan at meryenda - bawat araw at bawat pagkain.",
         "emptyAction": "Magplano ng pagkain",
-        "emptyHintRecipes": "Maaaring iplano nang diretso ang mga naka-save na resipe.",
         "noMealPlanned": "Walang nakaplanong pagkain",
         "addMeal": "Magdagdag ng {{type}}",
         "addMealOnDay": "Magdagdag ng pagkain sa {{day}}",

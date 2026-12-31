@@ -973,7 +973,6 @@
         "emptyTitle": "Voor deze week staat nog niets gepland",
         "emptyDescription": "Plan ontbijt, lunch, avondeten en snacks - per dag en per maaltijd.",
         "emptyAction": "Maaltijd plannen",
-        "emptyHintRecipes": "Opgeslagen recepten plan je direct in.",
         "noMealPlanned": "Geen maaltijd gepland",
         "addMeal": "{{type}} toevoegen",
         "addMealOnDay": "Maaltijd toevoegen ({{day}})",

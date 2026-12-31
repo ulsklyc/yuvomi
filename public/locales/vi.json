@@ -973,7 +973,6 @@
         "emptyTitle": "Tuần này chưa có kế hoạch nào",
         "emptyDescription": "Lên kế hoạch bữa sáng, bữa trưa, bữa tối và bữa phụ - theo từng ngày và từng bữa.",
         "emptyAction": "Lên kế hoạch bữa ăn",
-        "emptyHintRecipes": "Công thức đã lưu có thể được lên kế hoạch ngay.",
         "noMealPlanned": "Không có kế hoạch bữa ăn",
         "addMeal": "Thêm {{type}}",
         "addMealOnDay": "Thêm bữa ăn vào {{day}}",
