@@ -940,6 +940,34 @@ await (async () => {
       assert(row.etag === null && row.last_modified === null, JSON.stringify(row));
     });
 
+    await atest('Titles stored garbled are read again although the feed has not changed (#4232)', async () => {
+      const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{description: string}} */ x) => x.description.includes('#4232')));
+      assert(m, 'the migration is missing');
+      const feed = http.createServer((req, res) => {
+        if (req.headers['if-none-match'] === '"same"') { res.writeHead(304); res.end(); return; }
+        res.writeHead(200, { ETag: '"same"' });
+        res.end(Buffer.from(icsWith('Würzburg'), 'utf8'));
+      });
+      await new Promise((r) => feed.listen(0, '127.0.0.1', () => r(null)));
+      const { port: feedPort } = /** @type {import('node:net').AddressInfo} */ (feed.address());
+      try {
+        const id = syncDb.prepare(`
+          INSERT INTO ics_subscriptions (name, url, color, created_by)
+          VALUES ('G', ?, '#000000', 1)
+        `).run(`http://127.0.0.1:${feedPort}/cal.ics`).lastInsertRowid;
+        const title = () => /** @type {{ title: string }} */ (syncDb.prepare('SELECT title FROM calendar_events WHERE subscription_id = ?').get(id)).title;
+        await sync(id);
+        syncDb.prepare("UPDATE calendar_events SET title = 'W\uFFFD\uFFFDrzburg' WHERE subscription_id = ?").run(id);
+        await sync(id);
+        assert(title() === 'W\uFFFD\uFFFDrzburg', `the 304 should have kept the row: ${title()}`);
+        syncDb.exec(m.up);
+        await sync(id);
+        assert(title() === 'Würzburg', title());
+      } finally {
+        await new Promise((r) => feed.close(() => r(null)));
+      }
+    });
+
     // Migration 273: Altbestand bekommt ein leeres ETag und Last-Modified, damit
     // der nächste Abruf den vollen Feed (200) statt 304 liefert.
     await atest('Migration 273 leert ETag und Last-Modified der Abos', async () => {
