@@ -1040,6 +1040,9 @@ main#component-root
                   span.family-member__short
                     display: none
                     box-sizing: border-box
+                  span.family-member__state
+                    display: none
+                    box-sizing: border-box
                   span.family-member__body.list-row__main
                     display: grid
                     box-sizing: border-box

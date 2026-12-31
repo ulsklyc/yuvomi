@@ -875,18 +875,18 @@ test('wallMeals: the display wall gets the twelve fields of the wall line, every
   }
 });
 
-test('wallFamilyStatuses: a display account drops the note (household or not), everyone else the rows unchanged', () => {
+test('wallFamilyStatuses: a display account and the household answer drop the note, a personal answer is unchanged', () => {
   const wallFamilyStatuses = rowApi('wallFamilyStatuses');
   const rows = [
     { user_id: 1, state: 'busy', note: 'in a meeting', expires_at: '2026-11-17T12:00:00Z', updated_at: '2026-11-17T10:00:00Z' },
     { user_id: 2, state: 'available', note: null, expires_at: '2026-11-17T12:00:00Z', updated_at: '2026-11-17T09:00:00Z' },
   ];
-  // Unlike wallMeals/wallPantryExpiring, the gate is `audience.display` alone: a
-  // coupled display drops the note on its personal answer too (no `?audience=
-  // household` needed) - the device hangs in a shared room either way.
+  // Unlike wallMeals/wallPantryExpiring, either axis alone is enough: the
+  // household answer is the shared surface (#1591), and a coupled display hangs
+  // in a shared room on its personal answer too.
   for (const audience of AUDIENCES) {
     const out = wallFamilyStatuses(rows, audience);
-    if (!audience.display) {
+    if (!audience.display && !audience.household) {
       assert.equal(out, rows, `unchanged (${JSON.stringify(audience)})`);
       continue;
     }

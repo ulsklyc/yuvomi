@@ -470,6 +470,32 @@
   color: var(--color-text-secondary);
 }
 
+/* The self-set status (#1591): a dot, and the state in words next to it. */
+.wall-who__status {
+  grid-column: 1 / -1;
+  max-width: 100%;
+  font-size: var(--wall-row-sub);
+  color: var(--color-text-secondary);
+  hyphens: auto;
+  hyphenate-limit-chars: 8 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.wall-who__status::before {
+  content: '';
+  display: inline-block;
+  width: var(--space-2h);
+  height: var(--space-2h);
+  margin-inline-end: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+}
+
+.wall-who__status[data-avail="available"]::before { background: var(--color-success); }
+.wall-who__status[data-avail="busy"]::before { background: var(--color-warning); }
+.wall-who__status[data-avail="do_not_disturb"]::before { background: var(--color-danger); }
+
 /* MIT TITELN wird aus der Reihe von Gesichtern ein Raster von Personen: das
  * Gesicht mit dem Namen daneben als Kopf, darunter die Zeilen in voller
  * Spaltenbreite. Ein Titel ist laenger als ein Vorname - unter einem 48px-
@@ -531,6 +557,16 @@
   grid-row: 1;
   grid-column: 3;
   justify-self: start;
+}
+
+/* In the header line, not a row of its own: the titles under the face keep their
+ * height, or `fitWallWho` sheds them. */
+.wall-who__list--tasks .wall-who__status {
+  grid-row: 1;
+  grid-column: 4;
+  display: flex;
+  align-items: center;
+  line-height: var(--line-height-tight);
 }
 
 .wall-who__list--tasks .wall-who__name {

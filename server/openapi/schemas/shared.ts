@@ -330,6 +330,7 @@ export const sharedSchemas = {
       note: { type: ['string', 'null'], maxLength: 200 },
       expires_at: { type: 'string', format: 'date-time', description: 'ISO-8601 UTC timestamp' },
       updated_at: { type: 'string', format: 'date-time', description: 'ISO-8601 UTC timestamp' },
+      source: { type: 'string', enum: ['schedule'], description: 'Present and set to `schedule` when derived automatically from a full-day absence (vacation or sick) in Schedule today.' },
     },
   },
 };

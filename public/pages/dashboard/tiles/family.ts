@@ -35,6 +35,7 @@ export interface AvailabilityRow {
   state: string;
   note?: string | null;
   expires_at?: string | null;
+  source?: string;
 }
 
 /** An event as the family tile reads it: the payload's calendar entry (`familyEvents`). */
@@ -276,7 +277,7 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
       <div class="list-row family-member" data-avail-set="${String(u.id)}">
         <span class="list-row__lead family-member__face">
           <span class="family-widget-avatar" style="background:${u.avatar_color || AVATAR_FALLBACK_COLOR};color:${getReadableTextColor(u.avatar_color || AVATAR_FALLBACK_COLOR)}"
-                data-avail=${avail ? avail.state : nothing} data-avail-note=${avail ? avail.note || '' : nothing} data-avail-expires=${avail ? avail.expires_at || '' : nothing}>
+                data-avail=${avail ? avail.state : nothing} data-avail-note=${avail ? avail.note || '' : nothing} data-avail-expires=${avail ? avail.expires_at || '' : nothing} data-avail-source=${avail?.source ? avail.source : nothing}>
             ${u.avatar_data ? lazyImage(u.avatar_data) : initials(u.display_name)}
             ${avail ? html`<span class="sr-only">${stateLabel}</span>` : nothing}
           </span>
@@ -287,6 +288,8 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
           ${open > 0 ? html`<span class="family-member__count" aria-hidden="true"><i data-lucide="${MODULE_ICON.tasks}" class="family-member__count-icon"></i>${getNumberFormat().format(open)}</span>` : nothing}
         </span>
         <span class="family-member__short" aria-hidden="true">${firstName}</span>
+        ${/* In the phone face row the sentence below is clipped, so the state is written under the face (#1591). */ nothing}
+        ${avail ? html`<span class="family-member__state" aria-hidden="true">${stateLabel}</span>` : nothing}
         <span class="list-row__main family-member__body">
           <span class="list-row__name family-member__name">${u.display_name}</span>
           <span class="list-row__meta family-member__status${free ? ' family-member__status--free' : ''}">${status}</span>

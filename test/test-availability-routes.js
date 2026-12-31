@@ -182,3 +182,128 @@ test('PUT/DELETE: read-only family module member can still set and clear own sta
   const { status: delStatus } = await call('DELETE', '/', undefined, USER_A);
   assert.equal(delStatus, 200, 'read-only member DELETE 200');
 });
+
+test('slice: expiry boundary uses ctx.now exactly (1s before included, exact/after excluded)', async () => {
+  const { familyStatusesOverviewSlice } = await import('../server/services/family-statuses-slices.ts');
+  db.prepare(`
+    INSERT INTO user_availability (user_id, state, note, expires_at, updated_at)
+    VALUES (?, 'busy', 'Call', '2026-06-15T14:00:00Z', '2026-06-15T13:00:00Z')
+    ON CONFLICT(user_id) DO UPDATE SET
+      state='busy', note='Call', expires_at='2026-06-15T14:00:00Z', updated_at='2026-06-15T13:00:00Z'
+  `).run(USER_A);
+
+  const before = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today: '2026-06-15', zone: 'UTC', now: new Date('2026-06-15T13:59:59Z') },
+  ).familyStatuses;
+  assert.equal(before.some((r) => r.user_id === USER_A), true, 'active 1s before expiry');
+
+  const at = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today: '2026-06-15', zone: 'UTC', now: new Date('2026-06-15T14:00:00Z') },
+  ).familyStatuses;
+  assert.equal(at.some((r) => r.user_id === USER_A), false, 'expired at exact boundary');
+
+  const after = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today: '2026-06-15', zone: 'UTC', now: new Date('2026-06-15T14:00:01Z') },
+  ).familyStatuses;
+  assert.equal(after.some((r) => r.user_id === USER_A), false, 'expired 1s after boundary');
+
+  db.prepare('DELETE FROM user_availability WHERE user_id = ?').run(USER_A);
+});
+
+test('slice: schedule full-day vacation and sick types derive away in household timezone', async () => {
+  const { familyStatusesOverviewSlice } = await import('../server/services/family-statuses-slices.ts');
+  const vacationId = db.prepare(`
+    INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color, icon)
+    VALUES ('Urlaub', 'U', NULL, NULL, '#78808C', 'tree-palm')
+  `).run().lastInsertRowid;
+  const sickId = db.prepare(`
+    INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color, icon)
+    VALUES ('Krank', 'K', NULL, NULL, '#EF4444', 'thermometer')
+  `).run().lastInsertRowid;
+  const homeOfficeId = db.prepare(`
+    INSERT INTO schedule_shift_types (name, short_code, start_time, end_time, color, icon)
+    VALUES ('Home office', 'HO', NULL, NULL, '#0EA5E9', 'home')
+  `).run().lastInsertRowid;
+
+  const userC = db.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('carol','Carol','x','member')`).run().lastInsertRowid;
+  const today = '2026-01-15';
+  const now = new Date('2026-01-15T15:00:00Z');
+
+  db.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id) VALUES (?, ?, ?)').run(USER_A, today, vacationId);
+  db.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id) VALUES (?, ?, ?)').run(USER_B, today, sickId);
+  db.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id) VALUES (?, ?, ?)').run(userC, today, homeOfficeId);
+  // Extra sick entry for USER_A should deduplicate to a single away row.
+  db.prepare('INSERT INTO schedule_extra_shifts (user_id, date_key, shift_type_id) VALUES (?, ?, ?)').run(USER_A, today, sickId);
+
+  // Disabled/omitted: no derived rows.
+  const withoutSchedule = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today, zone: 'America/New_York', now }, { includeScheduleAbsences: false },
+  ).familyStatuses;
+  assert.equal(withoutSchedule.length, 0);
+
+  // Enabled: USER_A (vacation) and USER_B (sick) derive away with NY end-of-day expiry; USER_C (home office) does not.
+  const rows = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today, zone: 'America/New_York', now }, { includeScheduleAbsences: true },
+  ).familyStatuses;
+  const aliceRows = rows.filter((r) => r.user_id === Number(USER_A));
+  assert.equal(aliceRows.length, 1, 'deduplicated to one row');
+  assert.equal(aliceRows[0].state, 'away');
+  assert.equal(aliceRows[0].note, null);
+  assert.equal(aliceRows[0].source, 'schedule');
+  // 2026-01-15T23:59:59 in America/New_York (EST, UTC-5) is 2026-01-16T04:59:59Z.
+  assert.equal(aliceRows[0].expires_at, '2026-01-16T04:59:59Z');
+  // Stable over the day: an unchanged household answers with unchanged bytes.
+  assert.equal(aliceRows[0].updated_at, '2026-01-15T05:00:00Z');
+  const bob = rows.find((r) => r.user_id === Number(USER_B));
+  assert.ok(bob);
+  assert.equal(bob.state, 'away');
+  assert.equal(bob.note, null);
+  assert.equal(bob.source, 'schedule');
+  assert.equal(rows.find((r) => r.user_id === Number(userC)), undefined, 'non-absence timeless type is ignored');
+
+  // Active self-set status overrides derived away.
+  db.prepare(`
+    INSERT INTO user_availability (user_id, state, note, expires_at, updated_at)
+    VALUES (?, 'busy', 'Checking email', '2026-01-15T16:00:00Z', '2026-01-15T15:00:00Z')
+  `).run(USER_A);
+  const overridden = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today, zone: 'America/New_York', now }, { includeScheduleAbsences: true },
+  ).familyStatuses;
+  const aliceOverride = overridden.filter((r) => r.user_id === Number(USER_A));
+  assert.equal(aliceOverride.length, 1);
+  assert.equal(aliceOverride[0].state, 'busy');
+  assert.equal(aliceOverride[0].note, 'Checking email');
+  assert.equal(aliceOverride[0].source, undefined);
+
+  // Once the self-set status expires, derived away returns automatically.
+  const afterExpiry = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today, zone: 'America/New_York', now: new Date('2026-01-15T16:00:01Z') }, { includeScheduleAbsences: true },
+  ).familyStatuses;
+  const aliceBack = afterExpiry.filter((r) => r.user_id === Number(USER_A));
+  assert.equal(aliceBack.length, 1);
+  assert.equal(aliceBack[0].state, 'away');
+  assert.equal(aliceBack[0].source, 'schedule');
+
+  // Free-day override over a vacation pattern produces no away status.
+  db.prepare('DELETE FROM user_availability WHERE user_id = ?').run(USER_A);
+  db.prepare('DELETE FROM schedule_extra_shifts WHERE user_id = ?').run(USER_A);
+  db.prepare('DELETE FROM schedule_overrides WHERE user_id = ?').run(USER_A);
+  const patId = db.prepare(`
+    INSERT INTO schedule_patterns (user_id, name, anchor_date, cycle_length, is_active)
+    VALUES (?, 'Vacation block', '2026-01-15', 1, 1)
+  `).run(USER_A).lastInsertRowid;
+  db.prepare('INSERT INTO schedule_pattern_days (pattern_id, position, shift_type_id) VALUES (?, 0, ?)').run(patId, vacationId);
+  db.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id) VALUES (?, ?, NULL)').run(USER_A, today);
+  const clearedByOverride = familyStatusesOverviewSlice(
+    db, { userId: null, wall: false }, { today, zone: 'America/New_York', now }, { includeScheduleAbsences: true },
+  ).familyStatuses;
+  assert.equal(clearedByOverride.find((r) => r.user_id === Number(USER_A)), undefined, 'free override cancels vacation absence');
+
+  // Cleanup.
+  db.prepare('DELETE FROM schedule_overrides').run();
+  db.prepare('DELETE FROM schedule_pattern_days').run();
+  db.prepare('DELETE FROM schedule_patterns').run();
+  db.prepare('DELETE FROM schedule_extra_shifts').run();
+  db.prepare('DELETE FROM schedule_shift_types').run();
+  db.prepare('DELETE FROM users WHERE id = ?').run(userC);
+});
