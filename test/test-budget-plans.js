@@ -4,6 +4,7 @@
  * Validierung (Kategorie, Positivbetrag), Sparziel-Sentinel, Routen-Reihenfolge vor /:id.
  */
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import os from 'node:os';
 import path from 'node:path';
 import { createBudgetApp } from './budget-app.js';
@@ -239,6 +240,198 @@ try {
     const stats = budget.computeStats(database, { range: 'month', anchor: `${MONTH}-15` });
     assert.equal(stats.plans[catA], 250);
     assert.ok(!(BUDGET_SAVINGS_KEY in stats.plans), 'Sparziel nicht in Kategorie-Plänen');
+  });
+
+  // ---- One month's own amount, and a history that stays (#1001) -------------
+  const send = async (method, url, body) => {
+    const res = await fetch(`${base}${url}`, {
+      method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: res.status, body: await res.json() };
+  };
+  const onDay = async (day, fn) => {
+    mock.timers.enable({ apis: ['Date'], now: Date.parse(`${day}T12:00:00Z`) });
+    try { return await fn(); } finally { mock.timers.reset(); }
+  };
+  const fresh = (startDay = 1) => {
+    seedEntries();
+    database.prepare('DELETE FROM budget_plan_history').run();
+    database.prepare('DELETE FROM budget_plan_months').run();
+    database.prepare("UPDATE sync_config SET value = '2026-01-10' WHERE key = 'budget_plan_history_since'").run();
+    database.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('budget_month_start', ?)").run(String(startDay));
+  };
+  const month = async (m) => (await send('GET', `/plans?month=${m}`)).body.data;
+  const row = async (m, cat) => (await month(m)).plans.find((p) => p.category === cat);
+  const pick = (p) => p && { planned: p.planned, over: p.over };
+
+  await test('the migration records since when the history is known', () => {
+    const since = database.prepare("SELECT value FROM sync_config WHERE key = 'budget_plan_history_since'").get();
+    assert.match(since?.value ?? '', /^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  await test('a new steady amount holds from this month on, earlier months keep theirs and are judged', async () => {
+    fresh();
+    await onDay('2026-03-15', () => send('PUT', `/plans/${catB}`, { amount: 500 }));
+    await onDay('2026-07-15', () => send('PUT', `/plans/${catB}`, { amount: 400 }));
+    await onDay('2026-07-20', async () => {
+      // June has 999 spent on catB.
+      assert.deepEqual(pick(await row('2026-06', catB)), { planned: 500, over: true });
+      assert.equal((await row('2026-06', catB)).steady, 400);
+      assert.equal((await row('2026-07', catB)).planned, 400);
+      assert.equal((await row('2026-09', catB)).planned, 400);
+      assert.equal((await row('2026-09', catB)).over, null);
+    });
+  });
+
+  await test('months before the history began are measured against the steady amount, without a verdict', async () => {
+    fresh();
+    await onDay('2026-03-15', () => send('PUT', `/plans/${catB}`, { amount: 500 }));
+    await onDay('2026-07-15', async () => {
+      assert.deepEqual(pick(await row('2025-12', catB)), { planned: 500, over: null });
+      assert.equal((await month('2025-12')).recorded, undefined);
+      assert.equal((await month('2026-06')).recorded, true);
+    });
+  });
+
+  await test('a budget set later does not appear in months that had none, a removed one stays in them', async () => {
+    fresh();
+    await onDay('2026-05-15', () => send('PUT', `/plans/${catB}`, { amount: 500 }));
+    await onDay('2026-07-15', async () => {
+      assert.equal(await row('2026-04', catB), undefined);
+      await send('DELETE', `/plans/${catB}`);
+      assert.equal(await row('2026-07', catB), undefined);
+      assert.equal((await row('2026-06', catB)).planned, 500);
+      assert.equal((await row('2026-06', catB)).steady, null);
+    });
+  });
+
+  await test('one month gets its own amount and can be set back', async () => {
+    fresh();
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${catB}`, { amount: 400 });
+      const put = await send('PUT', `/plans/${catB}/months/2026-12`, { amount: 700 });
+      assert.equal(put.status, 200);
+      const dec = await row('2026-12', catB);
+      assert.deepEqual([dec.planned, dec.steady, dec.own, dec.over], [700, 400, true, null]);
+      assert.equal((await row('2026-11', catB)).planned, 400);
+      assert.equal((await send('DELETE', `/plans/${catB}/months/2026-12`)).status, 200);
+      assert.equal((await row('2026-12', catB)).planned, 400);
+      assert.equal((await row('2026-12', catB)).own, undefined);
+    });
+  });
+
+  await test('a month amount of its own is judged in a closed month, also before the history began', async () => {
+    fresh();
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${catB}/months/2026-06`, { amount: 1000 });
+      assert.deepEqual(pick(await row('2026-06', catB)), { planned: 1000, over: false });
+      await send('PUT', `/plans/${catB}/months/2025-12`, { amount: 10 });
+      assert.deepEqual(pick(await row('2025-12', catB)), { planned: 10, over: false });
+    });
+  });
+
+  await test('0 for a month is a plan, no plan is no row; the steady amount still refuses 0', async () => {
+    fresh();
+    await onDay('2026-06-15', async () => {
+      assert.equal((await send('PUT', `/plans/${catB}`, { amount: 0 })).status, 400);
+      assert.equal(await row('2026-06', catB), undefined);
+      assert.equal((await send('PUT', `/plans/${catB}/months/2026-06`, { amount: 0 })).status, 200);
+      const june = await row('2026-06', catB);
+      assert.deepEqual([june.planned, june.steady, june.over, june.ratio], [0, null, true, 1]);
+    });
+  });
+
+  await test('removing the steady amount leaves a month that has its own', async () => {
+    fresh();
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${catB}`, { amount: 400 });
+      await send('PUT', `/plans/${catB}/months/2026-08`, { amount: 700 });
+      await send('DELETE', `/plans/${catB}`);
+      assert.equal((await row('2026-08', catB)).planned, 700);
+      assert.equal(await row('2026-09', catB), undefined);
+    });
+  });
+
+  await test('a client that knows only the steady amount does not wipe a month amount', async () => {
+    fresh();
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${catB}/months/2026-07`, { amount: 700 });
+      await send('PUT', `/plans/${catB}`, { amount: 300 });
+      assert.equal((await row('2026-07', catB)).planned, 700);
+      assert.equal((await row('2026-08', catB)).planned, 300);
+    });
+  });
+
+  await test('two writes in one month: the last one holds, earlier months keep the original', async () => {
+    fresh();
+    await onDay('2026-03-15', () => send('PUT', `/plans/${catB}`, { amount: 500 }));
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${catB}`, { amount: 400 });
+      await send('PUT', `/plans/${catB}`, { amount: 450 });
+      assert.equal((await row('2026-07', catB)).planned, 450);
+      assert.equal((await row('2026-06', catB)).planned, 500);
+    });
+  });
+
+  await test('with a month starting on the 25th, the change belongs to the running household month', async () => {
+    fresh(25);
+    await onDay('2026-03-15', () => send('PUT', `/plans/${catB}`, { amount: 500 }));
+    // 26 July is already the household month August.
+    await onDay('2026-07-26', async () => {
+      await send('PUT', `/plans/${catB}`, { amount: 400 });
+      assert.equal((await row('2026-07', catB)).planned, 500);
+      assert.equal((await row('2026-08', catB)).planned, 400);
+    });
+  });
+
+  await test('the savings goal keeps its history and takes a month amount', async () => {
+    fresh();
+    await onDay('2026-03-15', () => send('PUT', `/plans/${BUDGET_SAVINGS_KEY}`, { amount: 100 }));
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${BUDGET_SAVINGS_KEY}`, { amount: 200 });
+      await send('PUT', `/plans/${BUDGET_SAVINGS_KEY}/months/2026-07`, { amount: 0 });
+      assert.equal((await month('2026-06')).savings.planned, 100);
+      assert.equal((await month('2026-06')).savings.met, false);
+      const july = (await month('2026-07')).savings;
+      assert.deepEqual([july.planned, july.steady, july.own, july.met], [0, 200, true, true]);
+    });
+  });
+
+  await test('the reports markers and the overview tile read the amount of their month', async () => {
+    fresh();
+    await onDay('2026-07-15', async () => {
+      await send('PUT', `/plans/${catB}`, { amount: 400 });
+      await send('PUT', `/plans/${catB}/months/2026-07`, { amount: 700 });
+      await send('PUT', `/plans/${BUDGET_SAVINGS_KEY}/months/2026-07`, { amount: 250 });
+      assert.equal(budget.computeStats(database, { range: 'month', anchor: '2026-07-15' }).plans[catB], 700);
+      assert.equal(budget.computeStats(database, { range: 'month', anchor: '2026-08-15' }).plans[catB], 400);
+      const { budgetOverviewSlice } = await import('../server/services/budget-slices.ts');
+      assert.equal(budgetOverviewSlice(database, { userId: 1, now: new Date() }).budget.savingsGoal, 250);
+    });
+  });
+
+  await test('a household without month amounts gets the answer it got before', async () => {
+    fresh();
+    await send('PUT', `/plans/${catA}`, { amount: 300 });
+    await send('PUT', `/plans/${BUDGET_SAVINGS_KEY}`, { amount: 100 });
+    const data = await month(MONTH);
+    assert.deepEqual(Object.keys(data.plans[0]), ['category', 'planned', 'actual', 'remaining', 'ratio', 'over']);
+    assert.deepEqual(Object.keys(data.savings), ['planned', 'actual', 'remaining', 'ratio', 'met', 'income']);
+  });
+
+  await test('a renamed category keeps its month amounts', async () => {
+    fresh();
+    await send('PUT', `/plans/${catB}/months/2026-12`, { amount: 700 });
+    database.prepare('UPDATE budget_categories SET name = ? WHERE key = ?').run('Renamed', catB);
+    assert.equal((await row('2026-12', catB)).planned, 700);
+  });
+
+  await test('the month route refuses a bad month, an unknown category and a negative amount', async () => {
+    fresh();
+    assert.equal((await send('PUT', `/plans/${catB}/months/2026-13`, { amount: 5 })).status, 400);
+    assert.equal((await send('PUT', '/plans/nope/months/2026-12', { amount: 5 })).status, 400);
+    assert.equal((await send('PUT', `/plans/${catB}/months/2026-12`, { amount: -1 })).status, 400);
+    assert.equal((await send('PUT', `/plans/${catB}/months/2026-12`, {})).status, 400);
   });
 
   console.log(`\n${passed} passed`);
