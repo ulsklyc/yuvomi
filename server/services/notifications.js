@@ -599,6 +599,18 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
       -- eine oeffentliche Zeile kaeme sonst auch der Haushaltskanal in Frage.
       -- Der Filter steht in der Abfrage und damit vor Push UND Kanaelen.
       AND EXISTS (SELECT 1 FROM users recipient WHERE recipient.id = r.created_by AND ${activeAccountSql('recipient')})
+      -- Die geerbte Vorsorge-Zeile bleibt in der App, auch wenn der Schalter
+      -- aus ist. Der Push mit dem Namen der betreuten Person geht nur raus,
+      -- wenn die betreute Person ihn eingeschaltet hat (#4226). Die eigene
+      -- Zeile der betreuten Person bleibt davon unberührt.
+      AND NOT (
+        r.entity_type = 'health_prevention_due'
+        AND r.assigned_from IS NOT NULL
+        AND IFNULL((
+          SELECT value FROM sync_config
+          WHERE key = 'health_prevention_notify_caregivers:user:' || r.assigned_from
+        ), '0') != '1'
+      )
       -- Alle faelligen Zeilen, oder nur die eine, die die Schleife vor dem
       -- Senden noch einmal fragt (#2942, siehe dueNow()).
       AND (? IS NULL OR r.id = ?)

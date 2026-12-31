@@ -494,6 +494,30 @@ test('PATCH /:id/dismiss verwirft eigene Erinnerung und entfernt sie aus /pendin
   assert.equal(pending.body.data.length, 0, 'verworfene Erinnerung erscheint nicht mehr in /pending');
 });
 
+test('PATCH /:id/dismiss laesst eine faellige Vorsorge auf der Uebersicht (#4226)', async () => {
+  const owner = freshUser();
+  currentUid = owner;
+  const typeId = db.prepare(`
+    INSERT INTO health_prevention_types (name, kind, default_interval_months, icon)
+    VALUES ('Tetanus', 'vaccination', 120, 'syringe')
+  `).run().lastInsertRowid;
+  const recordId = db.prepare(`
+    INSERT INTO health_prevention_records (user_id, type_id, given_on, next_due_on, visibility, created_by)
+    VALUES (?, ?, '2020-01-01', '2020-06-01', 'private', ?)
+  `).run(owner, typeId, owner).lastInsertRowid;
+  const rid = insertReminder(owner, 'health_prevention_due', recordId, PAST);
+
+  const res = await call('PATCH', `/${rid}/dismiss`);
+  assert.equal(res.status, 200);
+  assert.equal(db.prepare('SELECT dismissed FROM reminders WHERE id = ?').get(rid).dismissed, 1);
+
+  const pending = await call('GET', '/pending');
+  const row = pending.body.data.find((/** @type {{ id: number, dismissed: number, entity_title: string }} */ item) => item.id === rid);
+  assert.ok(row, 'die verworfene Vorsorge bleibt in /pending');
+  assert.equal(row.dismissed, 1);
+  assert.equal(row.entity_title, 'Tetanus');
+});
+
 // --------------------------------------------------------
 // DELETE /:id - Löschung + Isolation
 // --------------------------------------------------------

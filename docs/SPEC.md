@@ -5918,14 +5918,15 @@ anchor table, unlike the cycle's predicted-period anchors, because the record it
 already exists) is recomputed on every record write, after `PUT /caregivers/:subjectId`, and in the
 60-second `processDueNotifications()` pass.
 
-**The caregiver fan-out (D6) is the one genuinely new privacy rule in this feature — and it is
-opt-in.** A care grant (`health_care_grants`) governs read/write access to the data; it does not by
-itself decide whether a push naming the subject and the overdue item lands on someone else's
-device. That second question is `health_prevention_notify_caregivers` (`server/settings/registry.ts`,
-per owner, **default off** — the same shape as `cycle_settings.notify_partner_user_id`): without the
-owner's opt-in, a caregiver gets no inherited row at all, even with a standing care grant. Turning
-the opt-in off removes any already-inherited row **immediately**, the same "a change takes effect at
-once" guarantee described below for a revoked grant.
+**The caregiver fan-out (D6) follows the care grant; the push stays opt-in.** A care grant
+(`health_care_grants`) gives a caregiver the due prevention row in the app, so they see what is due
+when they open it. It does not by itself decide whether a push naming the subject and the overdue
+item lands on someone else's device. That second question is `health_prevention_notify_caregivers`
+(`server/settings/registry.ts`, per owner, **default off** — the same shape as
+`cycle_settings.notify_partner_user_id`): without the owner's opt-in, the inherited row stays in the
+app and no push goes out. Turning the opt-in off stops the push and leaves the inherited row.
+Dismissing the notification does not remove a due prevention row from the overview; the row stays
+until a new record of that type or a new due date replaces it (#4226).
 
 Built against the only existing precedent for "more than one person gets a reminder off the same
 source", `server/services/event-reminder-fanout.js` (#921): one `reminders` row **per recipient** —
