@@ -28,7 +28,7 @@ async function copyLink(box: Element, url: string) {
 }
 
 const linkView = (box: Element, link: TapLink) => html`
-  <input type="text" readonly class="form-input detail-tap-link__url" .value=${link.url} aria-label="${t('tasks.tapLinkLabel')}"
+  <input type="text" readonly data-dirty-ignore class="form-input detail-tap-link__url" .value=${link.url} aria-label="${t('tasks.tapLinkLabel')}"
          @focus=${(e: Event) => (e.currentTarget as HTMLInputElement).select()}>
   <button type="button" class="btn btn--secondary" @click=${() => copyLink(box, link.url)}>${t('tasks.tapLinkCopy')}</button>
   <img class="detail-tap-link__qr" ${imageSource(link.qr)} alt="${t('tasks.tapLinkQrAlt')}" width="200" height="200">

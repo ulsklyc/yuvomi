@@ -111,9 +111,12 @@ test('tap link in the read view: fetched on demand, a refusal leaves the button'
     assert.equal(show.disabled, false);
     assert.equal(page.toasts.length, 1);
     refuse = false;
+    const { serializeForm } = await import('../public/components/modal/dirty.ts');
+    const typed = serializeForm(/** @type {any} */ (page.container));
     show.click();
     await settle(20);
     assert.equal(asked(), 2);
+    assert.equal(serializeForm(/** @type {any} */ (page.container)), typed, 'the link field is not an entry: closing the task must not ask "Discard changes?"');
     assert.equal(one(/** @type {any} */ (node), '.detail-tap-link__url').value, url);
     assert.equal(one(/** @type {any} */ (node), '.detail-tap-link__qr').getAttribute('src'), 'data:image/svg+xml;base64,AA');
   });
