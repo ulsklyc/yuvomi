@@ -4,19 +4,18 @@
    Mehrfachauswahl: der Auswahlkreis (Re-Critique 2026-09-27, D5)
 
    Er STEHT AN DER STELLE des Statuskreises, nicht daneben, und traegt dessen
-   Geometrie: dieselbe Trefflaeche im ::before, derselbe Ausgleich, der die
+   Geometrie: dieselbe Trefflaeche, derselbe Ausgleich, der die
    Zeilenhoehe nicht mitbestimmen laesst, derselbe 20px-Ring. Nur die Bedeutung
-   wechselt - gefuellt im App-Akzent heisst "gewaehlt". NICHT im Modulton: der
+   wechselt - Ring und Haken im App-Akzent heissen "gewaehlt". NICHT im Modulton: der
    ist bei den Aufgaben Gruen (#157F3D) und damit vom erledigten Haken
    (--color-success, #1E7B35) nicht zu unterscheiden - gemessen im Browser,
    2026-09-27. Der Akzent ist auch die Farbe des Fokusrings, also die Farbe
-   von "hier bin ich dran". Vorher stand hier eine native Checkbox im Browser-Blau
-   (`appearance: auto`), die einzige ungestaltete Auswahl der App.
+   von "hier bin ich dran".
 
-   Die Leiste dazu ist die Pille der Shell (utils/bulk-pill.ts); eine eigene
-   Leiste ueber der Liste gibt es nicht mehr. Der Kreis selbst ist seit R8 der
-   Shell-Baustein `.select-circle` (layout.css), den auch Kontakte und
-   Dokumente tragen; hier steht nur der Ausgleich an der Statuskreis-Stelle.
+   Die Leiste dazu ist die Pille der Shell (utils/bulk-pill.ts). Der Kreis
+   selbst ist der Shell-Baustein `.select-circle`
+   (layout/selection-and-drag.css), den auch Kontakte und Dokumente tragen;
+   hier steht nur der Ausgleich an der Statuskreis-Stelle.
    -------------------------------------------------------- */
 .task-select-btn {
   margin-top: calc((var(--target-base) - var(--space-5)) / -2);
@@ -24,7 +23,7 @@
 
 /* Hinweistext unter Formularfeldern im Aufgaben-Modal (z. B. Punkte).
  * Seit Aufgaben PR 2b steht das Blatt in `@layer pages` und schlaegt jede Regel
- * aus `legacy` unabhaengig von der Spezifitaet. Darum nur `margin-top` (den Rest
+ * aus `components` unabhaengig von der Spezifitaet. Darum nur `margin-top` (den Rest
  * nullt der Reset, und reminders.css gibt `.reminder-section .task-field-hint`
  * den Abstand nach unten) und die Farbe nicht fuer die Warn-Variante, die ihre
  * aus layout.css (`p.field-hint--warn`) behaelt. */
@@ -140,223 +139,6 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* --------------------------------------------------------
- * Kommentare an einer Aufgabe (#734)
- *
- * Bewusst keine Sprechblasen und keine Avatare in der Reihe: die Unterhaltung
- * steht in einer Detailansicht mit zwölf anderen Zeilen, und ein Chat-Look
- * würde sie zum lautesten Element darin machen. Was sie braucht, ist die
- * Zuordnung (wer, wann) und Luft zwischen den Beiträgen.
- * -------------------------------------------------------- */
-.task-comments {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: 100%;
-}
-
-.task-comments__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.task-comments__status {
-  margin: 0;
-  color: var(--color-text-tertiary);
-}
-
-.task-comment {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.task-comment + .task-comment {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.task-comment__head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.task-comment__author {
-  font-weight: var(--font-weight-semibold, 600);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-}
-
-.task-comment__when {
-  font-size: var(--text-xs);
-  color: var(--color-text-tertiary);
-}
-
-/* Die Aktionen treten zurück, bis der Beitrag berührt wird - sie gehören zum
- * eigenen Kommentar und nicht zur Unterhaltung. Auf Zeigegeräten ohne Hover
- * (Telefon) bleiben sie sichtbar, sonst wären sie unerreichbar. */
-.task-comment__actions {
-  display: flex;
-  gap: var(--space-1);
-  margin-inline-start: auto;
-  /* Dauerhaft sichtbar wie jede Zeilenaktion (ignore.md, Komponenten-Kanon):
-   * bis 2026-09-26 stand der Traeger auf opacity 0 und erschien erst beim
-   * Ueberfahren - Ruhe kommt hier aus dem tertiaeren Ruhezustand von
-   * `.row-action`, nicht aus Unsichtbarkeit. */
-}
-
-/* Zeilenumbrüche des Verfassers bleiben stehen: ein Kommentar mit drei
- * Aufzählungspunkten liest sich sonst als ein Absatz. */
-.task-comment__text {
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.task-comment__mention {
-  color: var(--color-accent);
-  font-weight: var(--font-weight-medium, 500);
-}
-
-/* Die eigene Erwähnung bekommt eine Fläche: „mich hat jemand gemeint" ist der
- * Grund, aus dem der Beitrag überhaupt gelesen wird. */
-.task-comment__mention--me {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-accent) var(--tint-surface), transparent);
-}
-
-.task-comments__form,
-.task-comment__edit {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  align-items: flex-end;
-}
-
-.task-comments__field,
-.task-comment__edit {
-  position: relative;
-  width: 100%;
-}
-
-/* EIN FELD, DAS MIT DEM TEXT WAECHST (Critique R24, G2-Aufgaben-P2-2): kein
- * Ziehgriff mehr (`resize: vertical` war ein Werkzeug fuer den Browser, nicht
- * fuer den Kommentar), sondern eine Zeile, die beim Tippen hoeher wird und ab
- * vier Zeilenhoehen in sich scrollt. Wo `field-sizing` fehlt (Firefox, Safari
- * vor 26), bleibt es einzeilig und scrollt - kein Verlust, nur kein Wachsen. */
-textarea.task-comment__input {
-  width: 100%;
-  resize: none;
-  field-sizing: content;
-  min-height: var(--target-lg);
-  max-height: calc(var(--target-lg) * 4);
-}
-
-/* Leer ist das Feld EINE Zeile, auch wenn der Hinweis laenger ist als das
- * Telefon breit (390: "Kommentar schreiben, @ erwaehnt jemanden" brach um und
- * zog das leere Feld auf zwei Zeilen). Der Hinweis endet dann mit Ellipse;
- * sobald getippt wird, waechst das Feld mit dem Text. */
-textarea.task-comment__input:placeholder-shown {
-  field-sizing: fixed;
-  height: var(--target-lg);
-  overflow: hidden;
-}
-
-textarea.task-comment__input::placeholder {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Der Senden-Pfeil steht IM Feld an der Endkante (die Bauart des Auges im
- * Passwortfeld, layout.css `.password-toggle`): das Feld reserviert ihm den
- * Platz, er sitzt unten, damit er beim Wachsen an der letzten Zeile bleibt. */
-.task-comments__field > .task-comment__input {
-  /* block: als inline-block liess die Textarea unter sich die Unterlaenge
-   * der Zeile stehen, und der Pfeil sass 7px unter ihrer Kante. */
-  display: block;
-  padding-inline-end: calc(var(--target-lg) + var(--space-1));
-}
-
-.task-comments__send {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-end: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--target-lg);
-  height: var(--target-lg);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: var(--color-accent);
-  cursor: pointer;
-  transition: color var(--transition-fast);
-}
-
-.task-comments__send > svg {
-  width: var(--icon-lg);
-  height: var(--icon-lg);
-}
-
-/* Leer ist der Pfeil ruhig: er wird erst zur Einladung, wenn es etwas zu
- * senden gibt. Bedienbar bleibt er - ein leerer Kommentar geht ohnehin nicht
- * ab (der Submit-Handler kehrt zurueck). */
-.task-comments__field:has(> .task-comment__input:placeholder-shown) > .task-comments__send {
-  color: var(--color-text-tertiary);
-}
-
-.task-comments__send:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset-inset);
-}
-
-.task-comment__edit-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-/* Vorschläge beim Tippen eines @. Sie liegen über dem Feld und nicht darunter:
- * in der Detailansicht steht das Eingabefeld ganz unten, eine Liste darunter
- * fiele aus dem sichtbaren Bereich. */
-.task-comment__suggest {
-  position: absolute;
-  bottom: calc(100% + var(--space-1));
-  inset-inline-start: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  min-width: 12rem;
-  max-width: 100%;
-  padding: var(--space-1);
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-}
-
-.task-comment__suggest-item {
-  padding: var(--space-1) var(--space-2);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--color-text-primary);
-  font-size: var(--text-sm);
-  text-align: start;
-  cursor: pointer;
-}
-
-.task-comment__suggest-item:hover,
-.task-comment__suggest-item.is-active {
-  background: var(--color-surface-2);
-}
-
 /* Büroklammer-Badge auf der Aufgabenkarte (Anzahl verknüpfter Dokumente). */
 .task-card__docs {
   display: inline-flex;
@@ -388,7 +170,7 @@ textarea.task-comment__input::placeholder {
   width: 100%;
   /* KEIN `background` hier (Aufgaben PR 2b, `@layer pages`): den Knopf-Grund
    * nimmt schon der Reset (`button`), und in `pages` schluege ein eigener Wert
-   * die Auswahl der Spaltenform und den Druckzustand aus `legacy`
+   * die Auswahl der Spaltenform und den Druckzustand aus `components`
    * (layout.css `.split-view [data-md-id].is-selected`, list-row.css `:active`). */
   border: 0;
   font: inherit;
@@ -399,7 +181,7 @@ textarea.task-comment__input::placeholder {
 
 .history-row:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: calc(var(--focus-ring-offset) * -1);
+  outline-offset: var(--focus-ring-offset-inset);
   border-radius: var(--radius-xs);
 }
 
@@ -509,4 +291,74 @@ textarea.task-comment__input::placeholder {
   color: var(--color-text-tertiary);
   font-size: var(--text-sm);
 }
+}
+
+@layer pages {
+  /* Statistics above the history feed (#1753). Same reading measure as the rows. */
+  .task-stats {
+    max-width: var(--page-measure, var(--content-max-width-narrow));
+    margin-bottom: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .task-stats__counts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+  }
+
+  .task-stats__count {
+    display: flex;
+    flex-direction: column-reverse;
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+
+  .task-stats__count dt {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .task-stats__count dd {
+    margin: 0;
+    font-size: var(--text-2xl);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .task-stats__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .task-stats__title {
+    font-size: var(--text-base);
+  }
+
+  .task-stats__chart {
+    display: block;
+    width: 100%;
+    height: calc(var(--space-12) * 2);
+    border-bottom: 1px solid var(--color-border);
+    fill: var(--module-accent);
+  }
+
+  .task-stats__axis {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .task-stats__axis,
+  .task-stats__note {
+    color: var(--color-text-secondary);
+    font-size: var(--text-sm);
+  }
 }

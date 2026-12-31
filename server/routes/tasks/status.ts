@@ -23,6 +23,8 @@ import {
   setArchived,
   syncHousekeepingPaymentStatus,
   reopensSettledVisit,
+  movesVisitPayment,
+  VISIT_PAYMENT_ERROR,
   mayEditTaskDefinition,
   LOCKED_ERROR,
   FOREIGN_SERIES_ERROR,
@@ -33,6 +35,7 @@ import {
 import {
   nextDueDateAfter,
   discardRecurrenceFollowup,
+  followupSource,
   spawnRecurrenceFollowup,
 } from './recurrence.ts';
 
@@ -177,10 +180,14 @@ export function registerStatusRoute(router: any) {
     // Ablegen ist kein Statuswechsel: kein Punkte-Storno, keine Serien-Bewegung,
     // kein CalDAV-Push. Genau daran hing #688 - die Ablage überschrieb das 'done'
     // und syncTaskRewards nahm die Gutschrift dafür wieder zurück.
+    // Das Recht ist das der Ablage (PATCH /:id/archive).
     if (status === ARCHIVE_STATUS) {
+      if (!mayEditTaskDefinition(prev, req)) return res.status(403).json(LOCKED_ERROR);
       const archivedAt = setArchived(pathId(req), true);
       return res.json({ data: { id: pathId(req), status: prev.status, archived_at: archivedAt } });
     }
+
+    if (movesVisitPayment(db.get(), req, prev.id, prev.status, status)) return res.status(403).json(VISIT_PAYMENT_ERROR);
 
     if (completesForeignSeries(prev, status)) return res.status(409).json(FOREIGN_SERIES_ERROR);
 
@@ -244,7 +251,7 @@ export function registerStatusRoute(router: any) {
       // Sonst stünde die beim Erledigen erzeugte nächste Instanz neben der wieder
       // geöffneten Aufgabe - die Serie sähe doppelt aus.
       if (prev.status === 'done' && status !== 'done') {
-        undone = discardRecurrenceFollowup(pathId(req));
+        undone = discardRecurrenceFollowup(pathId(req), followupSource(prev));
       }
 
       // Wiederkehrende Aufgabe: nächste Instanz erstellen wenn erledigt

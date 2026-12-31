@@ -5,13 +5,14 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import { google } from 'googleapis';
+import { googleApi } from '../../utils/google-api.js';
 import crypto from 'node:crypto';
 import { withTx } from '../../db/tx.ts';
 import { decodeHtmlEntities } from '../../utils/html-entities.js';
 import { assigneeFields, readAllDefaultAssignees } from '../default-assignees.js';
 import { countSourceEvents, deleteSourceEvents } from '../calendar-prune.js';
 import { readSyncOutcome } from '../sync-outcome.js';
+import { announceReauthNeeded } from '../calendar-reauth-notice.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -48,7 +49,7 @@ function createClient() {
     throw Object.assign(new Error('[Google] GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI must be set.'), { code: 'google_not_configured' });
   }
 
-  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+  return new (googleApi().auth.OAuth2)(clientId, clientSecret, redirectUri);
 }
 
 // --------------------------------------------------------
@@ -274,6 +275,8 @@ export async function withReauthGuard(conn, run) {
       throw err;
     }
     log.warn('Google refused the refresh token (invalid_grant). Sync paused until the account is reconnected.');
+    // Right away (#3663); not awaited, a slow push service must not hold the sync.
+    announceReauthNeeded(conn);
     throw new GoogleReauthRequiredError(err?.response?.data?.error_description || 'invalid_grant');
   }
 }
@@ -560,7 +563,7 @@ export async function listCalendars(conn) {
 /** @param {Connection} conn */
 async function listCalendarsWith(conn, track = (client) => client) {
   const client   = track(loadAuthorizedClient(conn));
-  const calendar = google.calendar({ version: 'v3', auth: client });
+  const calendar = googleApi().calendar({ version: 'v3', auth: client });
   const enabledSet = new Set(enabledCalendarIds(conn));
   // Standard-Personen je Kalender (#459, #1897) aus der geteilten
   // external_calendars-Tabelle und ihrer Join-Tabelle.
@@ -688,7 +691,7 @@ function shareRefreshes(client) {
  * @param {Connection} conn
  */
 export function authorizedCalendar(conn) {
-  return google.calendar({ version: 'v3', auth: loadAuthorizedClient(conn) });
+  return googleApi().calendar({ version: 'v3', auth: loadAuthorizedClient(conn) });
 }
 
 // --------------------------------------------------------

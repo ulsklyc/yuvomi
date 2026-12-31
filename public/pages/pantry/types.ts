@@ -7,6 +7,7 @@
  */
 
 import type { renderList } from './views/list.ts';
+import type { PantryStepKey } from './outbox.ts';
 
 /** A batch (`pantry_items`), with the product's minimum and its place's name and icon. */
 export interface PantryItem {
@@ -19,6 +20,7 @@ export interface PantryItem {
   location_icon?: string | null;
   category: string;
   expires_on: string | null;
+  purchased_on: string | null;
   min_quantity: number | null;
   notes?: string | null;
   product_id: number | null;
@@ -81,6 +83,12 @@ export interface PantryProductEntry {
   openForSearch: boolean;
 }
 
+/** A product that stays at its place in the list while its stepper is in use (#3845). */
+export interface PantryHold {
+  key: string;
+  index: number;
+}
+
 /** The page state: what the server said last (never what the user wants, see `intents`). */
 export interface PantryPageState {
   items: PantryItem[];
@@ -116,6 +124,8 @@ export interface PantryIntent {
    * settled row starts a new one.
    */
   sent: PantryOpenStep[];
+  /** What the step is parked under, with the steps it replaced while they were open (#3722). */
+  key: PantryStepKey;
   flush: () => void;
 }
 
@@ -131,6 +141,7 @@ export interface PantryModuleState {
   _container: HTMLElement | null;
   _search: PantrySearchHandle | null;
   QUANTITY_DEBOUNCE_MS_OVERRIDE: number | null;
+  LATE_LANDING_MS_OVERRIDE: number | null;
   _quantitySeq: number;
   _pantryLoadSeq: number;
   _pantryAppliedLoad: number;
@@ -187,6 +198,7 @@ export interface PantryItemPayload {
   location_id: number | null;
   category: string;
   expires_on: string | null;
+  purchased_on?: string | null;
   notes: string | null;
   min_quantity?: number | null;
 }

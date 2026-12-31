@@ -165,6 +165,11 @@ function drawUpcoming(host: HTMLElement) {
     draw(host, html`${foreign(renderSkeletonList({ rows: 4, lines: 2 }))}`);
     return;
   }
+  // Without a waste type the page has its one empty state in the types section (#4110).
+  if (!state.types.length) {
+    draw(host, nothing);
+    return;
+  }
   if (!state.occurrences.length) {
     draw(host, html`${foreign(emptyStateHTML({
       title: t('waste.emptyUpcomingTitle'),

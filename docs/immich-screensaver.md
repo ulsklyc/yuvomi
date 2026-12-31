@@ -1,18 +1,22 @@
 # Immich photo screensaver
 
-Yuvomi can replace the dashboard with photos from an [Immich](https://immich.app/) server after
-a period without keyboard, pointer, touch, or scroll activity - five minutes unless the device
+Yuvomi can replace the dashboard with photos from an [Immich](https://immich.app/) server after a
+period without keyboard, pointer, touch, or scroll activity - five minutes unless the device
 chooses otherwise (see [Delay on each device](#delay-on-each-device)). It requests a random set of
-photos, changes the photo every 20 seconds, and returns to Yuvomi on the next interaction. Photo
-metadata moves between corners so that the screensaver does not introduce another fixed bright
-area. If Immich is unavailable, Yuvomi leaves the current screen visible and tries again after a
-later idle period.
+photos, changes the photo every 20 seconds, requests a new set once all of them have been shown
+(after ten minutes at the earliest) and returns to Yuvomi on the next interaction. A new set can
+repeat photos of an earlier one. Photo metadata moves between corners so that the screensaver does
+not introduce another fixed bright area. If Immich is unavailable, Yuvomi leaves the current screen
+visible and tries again after a later idle period.
 
 ## Before you start
 
 Create an Immich API key with these permissions:
 
-- `asset.read`, to select random image assets;
+- `asset.read`, to select random photos. With an album set (below), Yuvomi reads the album's own
+  timeline with it: Immich's random search only returns photos owned by the key's own user, so a
+  shared album would show nobody else's. The user of the key needs access to the album,
+  and Immich has to be version 1.135 or newer.
 - `asset.view`, to retrieve preview-sized thumbnails.
 
 The Immich server must be reachable from the Yuvomi server or container. A URL that works only in
@@ -52,7 +56,7 @@ refuses the photos to that tablet.
 ## Delay on each device
 
 How long a device waits before the screensaver starts is chosen on that device, under
-**Settings → Account → Appearance → Start the screensaver after**: 1, 2, 5, 10 or 15 minutes,
+**Settings → Account → This device → Start the screensaver after**: 1, 2, 5, 10 or 15 minutes,
 five by default. It is stored in the browser like wall mode, so a photo frame can start after one
 minute while a kitchen tablet and every phone in the household keep their own delay. A new value
 applies at once, without a reload. There is deliberately no household setting or environment

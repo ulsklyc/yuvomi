@@ -13,9 +13,7 @@ import { todayKey } from '../public/shared/date.ts';
 import { t } from '../public/i18n.js';
 import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.ts';
 import { parseQuantity } from '../server/services/shopping-import.js';
-import { eachRule } from './css-rules.js';
 import { markupOf } from './lit-markup.js';
-import { pageSource } from './page-files.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
 /**
@@ -28,7 +26,6 @@ const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.ts';
-import { readFileSync } from './read-source.js';
 
 /** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
 /** @type {(...args: any[]) => any} markup; loose like the `__test` surface it reads */
@@ -518,14 +515,6 @@ test('Randomize-Helfer vermeidet gleiche Rezepte in benachbarten Mahlzeiten dess
   const lunch = plan.assignments.find((item) => item.date === '2026-03-23' && item.mealType === 'lunch');
   assert(breakfast && lunch, 'benachbarte Mahlzeiten desselben Tages müssen geplant sein');
   assert(breakfast.recipe.id !== lunch.recipe.id, 'benachbarte Mahlzeiten desselben Tages sollen unterschiedliche Rezepte nutzen');
-});
-
-test('Meals-Route bietet einen atomaren apply-plan Endpunkt für Replace-Flows', () => {
-  const source = readFileSync(new URL('../server/routes/meals.js', import.meta.url), 'utf8');
-  assert(/router\.post\('\/apply-plan'/.test(source), 'apply-plan Route muss existieren');
-  assert(/withTx\(db\.get\(\), \(\) => \{[\s\S]*replaceExisting/.test(source), 'apply-plan muss als DB-Transaktion laufen');
-  assert(/deleteMealOccurrence/.test(source), 'apply-plan soll bestehende Mahlzeiten serverseitig mit Wiederholungs-Semantik ersetzen');
-  assert(!/const created = withTx\([\s\S]*\}\)\(\);/.test(source), 'apply-plan darf das Ergebnis des DB-Transaction-Helfers nicht erneut aufrufen');
 });
 
 // --------------------------------------------------------
@@ -1564,6 +1553,10 @@ test('#1317: ohne sichtbaren Griff (breites Board auf Touch) bleibt es beim bish
   assert(f.down(f.open, 'touch').dragging, 'Touch auf dem Board ohne Griff beginnt keinen Zug mehr - dort gibt es keinen anderen Ort');
   const g = dragFixture();
   assert(!g.down(g.actions, 'touch').dragging, 'die Aktionsleiste ist weiterhin kein Griff');
+  for (const pointer of ['touch', 'mouse']) {
+    const h = dragFixture({ handleShown: false });
+    assert(!h.down(h.actions, pointer).dragging, `${pointer}: ein Knopf der Aktionsleiste verschiebt das Essen, statt zu wirken`);
+  }
 });
 
 // --------------------------------------------------------
@@ -1728,30 +1721,6 @@ test('Critique 2026-09-26: die Kartenaktionen tragen mobil die Stufe der Zeilena
   // --icon-lg im 48px-Knopf rechnet test-meals-page.js an der gezeichneten Karte aus.
 });
 
-test('D3 Kueche: die Tab-Koepfe halten die Kante der Kuechen-Leiste, keiner das Lesemass (Re-Critique 2026-09-27, A1 P2-5)', () => {
-  // Die Primaeraktion dockt am Ende des Kopfes an. Trugen Rezepte, Vorrat und
-  // Einkauf `--narrow`, endete ihr Kopf am Lesemass (FAB x 865 bei 1440),
-  // der Essensplan an der Leistenkante (x 1288): der Knopf sprang beim
-  // Tabwechsel um 420px. Ein Gruppenkopf gehoert der Leiste seiner Gruppe.
-  // Den Kopf des Essensplans misst test-meals-page.js an der gezeichneten Seite.
-  const pages = ['recipes', 'pantry', 'shopping'];
-  let heads = 0;
-  for (const name of pages) {
-    const src = pageSource(name);
-    const lists = [
-      ...src.matchAll(/class="([^"]*\bpage-toolbar--in-group\b[^"]*)"/g),
-      ...src.matchAll(/className\s*=\s*'([^']*\bpage-toolbar--in-group\b[^']*)'/g),
-    ].map((m) => m[1]);
-    assert(lists.length === 1, `${name}.js: genau ein Gruppenkopf erwartet, gefunden ${lists.length} - der Test liest den Kopf nicht mehr`);
-    for (const cls of lists) {
-      heads += 1;
-      assert(!/\bpage-toolbar--narrow\b/.test(cls), `${name}.js: "${cls}" - der Kuechenkopf endet an der Leistenkante, nicht am Lesemass`);
-    }
-    assert(/data-dock-label|dataset\.dockLabel\s*=/.test(src), `${name}.js: die Primaeraktion traegt kein Nomen zum Andocken (data-dock-label)`);
-  }
-  assert(heads === 3, `nur ${heads} Kuechenkoepfe gelesen`);
-});
-
 // --------------------------------------------------------
 // R9 M6 (Re-Critique 2026-09-27, A4 P2): mobil ist ein Tag EIN Traeger mit
 // Haarlinien-Zeilen. Gemessen bei 390px: Woche 3217px -> 2014px Scrollhoehe
@@ -1805,72 +1774,6 @@ test('Mahlzeit-Dialog: Name zuerst auf jedem Weg, Mahlzeitart als Chips wie im R
   assert((html.match(/aria-checked="true"/g) ?? []).length === 1, 'genau einer gewaehlt');
   // Dass die Chips beim Oeffnen verdrahtet werden und der Slot-Knopf sagt, dass
   // er aus dem Slot kommt, misst test-meals-page.js am geoeffneten Dialog.
-});
-
-// Re-Critique 2026-09-28 (P11 / A4 P2-8) zog den Rezept-Aufklapper mit
-// expandIn/collapseOut auf. Seit R19 (Critique 2026-10-16, "Zeilentipp hat
-// vier Bedeutungen") gibt es ihn nicht mehr: mobil OEFFNET die Zeile das
-// Rezept als Leseblatt (openDetailView), wie Kontakte, Inventar, Aufgaben.
-// Re-Critique 2026-09-28 (P7 / A4 P2-7): die Mahlzeit-Typen im
-// Rezeptformular waren native Checkbox PLUS Farbbadge je Option -
-// Doppelkodierung, und der Kanon nennt die native Checkbox fuer Mehrfachauswahl
-// unter "Nicht mehr". Jetzt Umschalt-Chips (`filter-chip`, aria-pressed).
-// Re-Critique 2026-09-28 (P7 / A4 P2-7): die Zutatenzeile teilte drei Felder
-// in EINER Flex-Reihe - im 520px-Dialog las sich die Kategorie als
-// "Fleisch &...", mobil blieben ihr rund 100px. Regel: der Name steht allein
-// in der ersten Zeile (mit dem Entfernen-Knopf), Menge und Kategorie teilen
-// sich die zweite; kein Feld der Zeile wird per Flex-Anteil gekappt.
-test('Zutatenzeile: Name allein in Zeile eins, Menge und Kategorie teilen Zeile zwei', () => {
-  const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)].filter((r) => /(^|,)\s*\.ingredient-row(\b|__)/.test(r.selector));
-  const row = rules.find((r) => r.selector.trim() === '.ingredient-row' && !r.at.length);
-  assert(row && /display:\s*grid/.test(row.body), '.ingredient-row ist ein Raster');
-  const areas = (row.body.match(/grid-template-areas:\s*([^;]+);/) || [])[1] || '';
-  const lines = [...areas.matchAll(/"([^"]+)"/g)].map((m) => m[1].trim().split(/\s+/));
-  assert(lines.length === 2, 'zwei Zeilen');
-  assert(lines[0].includes('name') && !lines[0].includes('qty') && !lines[0].includes('cat'), 'Zeile eins traegt nur den Namen');
-  assert(lines[1].includes('qty') && lines[1].includes('cat'), 'Zeile zwei traegt Menge und Kategorie');
-  for (const r of rules) {
-    assert(!/(^|[;\s])flex:/.test(r.body), `${r.selector.trim()}: kein Flex-Anteil kappt ein Feld`);
-    assert(!/(?:^|[;\s])(?:max-)?width:\s*\d+px/.test(r.body), `${r.selector.trim()}: keine feste Pixelbreite`);
-  }
-  assert(rules.some((r) => r.selector.trim() === '.ingredient-row > .row-action' && /grid-area:\s*remove/.test(r.body)),
-    'der Entfernen-Knopf steht in Zeile eins neben dem Namen');
-});
-
-// R19 (Critique 2026-10-16): "Rezepte-Werkzeugzeile mobil 65px nur fuer die
-// Lupe". Die Zeile unter der Kuechen-Leiste traegt nur die Suche - dort bleibt
-// sie ein Feld (`.page-search--field`), statt zur Icon-Form zu schrumpfen.
-test('R19: die Rezeptsuche ist mobil ein Feld, keine Lupe in einer eigenen Zeile', () => {
-  // Die Rezeptsuche misst test-recipes-page.js am gezeichneten Kopf.
-  // R20 (Re-Critique 2026-10-17 a2 P2-4): der Vorrat ebenso - seine Zeile trug
-  // nur Lupe und Ortsnadel (65px fuer zwei Icons).
-  // Gemessen an der gezeichneten Seite: test:pantry-page.
-  const layout = [...eachRule(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'))];
-  const phone = layout.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)));
-  const iconForm = phone.filter((r) => /\.page-toolbar \.page-search:[^,{]*:not\(:focus-within\)/.test(r.selector));
-  assert(iconForm.length >= 4, `Icon-Form-Regeln gefunden: ${iconForm.length}`);
-  for (const r of iconForm) {
-    for (const part of r.selector.split(',').filter((x) => /\.page-toolbar/.test(x))) {
-      assert(/\.page-search:not\(\.page-search--field\)/.test(part), `Icon-Form ohne Ausnahme: ${part.trim()}`);
-    }
-  }
-  assert(phone.some((r) => /\.page-toolbar \.page-search\.page-search--field/.test(r.selector) && /flex:\s*1 1 auto/.test(r.body)), 'das Feld fuellt die Zeile');
-});
-
-
-// R20 (Re-Critique 2026-10-17 a2 P3): die Typ-Chips im Mahlzeit- und im
-// Rezept-Dialog standen ohne die Mahlzeit-Toene des Plans.
-test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialogen', () => {
-  const css = readFileSync(new URL('../public/styles/filter-chip.css', import.meta.url), 'utf8');
-  for (const type of ['breakfast', 'lunch', 'dinner', 'snack']) {
-    assert(new RegExp(`\\.filter-chip\\[data-meal-type="${type}"\\]\\s+\\{ --meal-type-dot: var\\(--meal-${type}\\); \\}`).test(css), `${type} hat seinen Ton`);
-  }
-  const dot = [...eachRule(css)].find((r) => r.selector.trim() === '.filter-chip[data-meal-type]::before');
-  assert(/background:\s*var\(--meal-type-dot/.test(dot?.body ?? ''), 'der Punkt nimmt den Ton');
-  const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-21', mealType: 'dinner' });
-  assert(/class="filter-chip meal-type-chip[^"]*"[^>]*data-meal-type="dinner"/.test(html), 'der Mahlzeit-Dialog baut die Chips mit data-meal-type');
-  // Den Rezept-Dialog misst test-recipes-page.js.
 });
 
 // --------------------------------------------------------

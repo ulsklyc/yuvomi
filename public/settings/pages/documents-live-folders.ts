@@ -6,7 +6,7 @@ import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { settingRowTemplate, settingSwitchRowTemplate, bindInstantSwitch, createInlineError, createRetryState } from '/settings/components.ts';
-import { reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 type LiveAccount = {

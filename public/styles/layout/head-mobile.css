@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * KOPFREGEL MOBIL - DIE GETEILTEN BAUSTEINE (2026-09-26)
  *
@@ -48,6 +48,16 @@
   line-height: var(--space-4);
   text-align: center;
   pointer-events: none;
+}
+
+/* The count of a filter button that folded into the "..." (utils/dock-fold.ts,
+ * #1503): drawn only while the head is docked (large-title.css). */
+.page-tools-btn:has(> .page-tools-btn__fold-count) {
+  position: relative;
+}
+
+.page-tools-btn > .page-tools-btn__fold-count {
+  display: none;
 }
 
 /* Mit Wort steht die Zahl IN der Zeile statt als Ecke - eine Ecke ueber
@@ -368,11 +378,6 @@
  * „zu" zeigte - dieselbe Falle, drittes Mal. Ein Prüfskript, das nur die
  * DOM-Property `hidden` liest, sieht sie NICHT; es braucht das berechnete
  * `display`. */
-/* `.list-bulkbar` stand hier als vierte Fundstelle derselben Falle, solange sie
- * ein dauerhafter, leerer Knoten im Seitenfluss war. Seit Etappe 5 wird sie
- * ANGELEGT und ENTFERNT (utils/bulk-pill.ts) und trägt nie `hidden` - und ein
- * Eintrag für einen Zustand, den niemand setzt, ist keine Absicherung, sondern
- * eine Behauptung über den Bestand. */
 /* Seit #1340 haelt test:hidden-cascade die Regel fuer den ganzen Baum. Der erste
  * Lauf fand zwei weitere geteilte Klassen: `.form-field` (Freitextfeld der
  * Aktivitaet und Name der Vorsorge in health.js) und `.row-action` (der
@@ -391,23 +396,20 @@
 /* DER RESET DER ZEITRAUM-NAVIGATION (Kalender „Heute", Essensplan „Heute",
  * Budget „Aktuell") BRAUCHT `hidden` GERADE NICHT - er braucht das Gegenteil.
  *
- * `hidden` loest oben in `display: none` auf und entfernt die Box komplett aus
- * dem Fluss. Der Nachbar in der Zeile ist aber ein flexibles Label
- * (`flex: 1`/`flex: 1 1 auto`): faellt die Box weg, waechst das Label in genau
- * den frei gewordenen Platz - und "›" ruckt um exakt die Breite des Knopfes
- * nach links. Ein Klick auf "›", der den aktuellen Zeitraum verlaesst, laesst
- * den Reset an GENAU DER STELLE erscheinen, an der eben noch "›" stand: ein
- * zweiter Klick ohne Mausbewegung trifft den Reset statt des Pfeils (PR #1200
- * Review, gemessen 11/11 im Budget, 7/11 im Kalender, 5/11 im Essensplan ueber
- * 33 Layouts).
+ * `hidden` loest oben in `display: none` auf und nimmt die Box komplett aus dem
+ * Fluss. Der Nachbar in der Zeile ist aber ein flexibles Label (`flex:
+ * 1`/`flex: 1 1 auto`): faellt die Box weg, waechst das Label in genau den frei
+ * gewordenen Platz - und "›" ruckt um exakt die Breite des Knopfes nach links.
+ * Ein Klick auf "›", der den aktuellen Zeitraum verlaesst, laesst den Reset an
+ * GENAU DER STELLE erscheinen, an der eben noch "›" stand: ein zweiter Klick
+ * ohne Mausbewegung trifft den Reset statt des Pfeils (PR #1200 Review).
  *
  * `.is-current` reserviert die Box stattdessen dauerhaft: `visibility: hidden`
  * blendet nur die MALEREI aus, die Breite bleibt im Fluss und "›" bewegt sich
  * nie. Die Zeiger-, Fokus- und Barrierefreiheits-Seite uebernimmt das
- * `inert`-Attribut, das dieselben drei Module am Element setzen (siehe
- * calendar.js/meals.js/budget.js `syncTodayButton`/`syncCurrentButton`) -
- * dieselbe Kombination, die shell/router/focus.ts und modal.js fuer geparkte Elemente
- * schon nutzen. */
+ * `inert`-Attribut, das dieselben drei Module am Element setzen
+ * (`syncTodayButton`/`syncCurrentButton`) - dieselbe Kombination, die
+ * shell/router/focus.ts und modal.js fuer geparkte Elemente nutzen. */
 .btn.is-current {
   visibility: hidden;
 }

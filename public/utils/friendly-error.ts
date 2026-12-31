@@ -57,10 +57,23 @@ export const REFUSAL_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['amounts_hidden', 'housekeeping.errorAmountsHidden'],
   // Fremdes aendern ohne `*_edit_others` (R23, D5) - Kalender, Notizen, Inventar.
   ['not_owner', 'common.errorNotOwner'],
+  // Kategorie oder Ort loeschen, in dem Gegenstaende anderer liegen.
+  ['inventory_holds_items_of_others', 'inventory.errorHoldsItemsOfOthers'],
   // Die Handordnung der Aufgaben ohne `tasks_reorder_family` (R23, D15).
   ['reorder_not_allowed', 'tasks.errorReorderNotAllowed'],
   // Die eine Absage jedes Admin-Gates (Phase 2, C2): derselbe Satz wie ohne Grund.
   ['admin_required', 'common.errorNoPermission'],
+  // #1669: hinter diesen steht nur "das darfst du nicht" - die Oberflaeche bietet
+  // die Handlung nicht an, der Servertext waere der einzige englische Satz.
+  ['not_authorized', 'common.errorNoPermission'],
+  ['family_member_contact', 'common.errorNoPermission'],
+  ['rewards_reopen_not_allowed', 'common.errorNoPermission'],
+  ['FASTING_CAPABILITY_REQUIRED', 'common.errorNoPermission'],
+  ['FASTING_SUBJECT_FORBIDDEN', 'common.errorNoPermission'],
+  ['FASTING_ACK_FORBIDDEN', 'common.errorNoPermission'],
+  ['FASTING_SETTINGS_FORBIDDEN', 'common.errorNoPermission'],
+  // Das Recht fehlt in einem beteiligten Modul; welches, sagt nur der Servertext (#1669).
+  ['cross_module_access', 'common.errorCrossModuleAccess'],
 ]);
 
 /**
@@ -175,6 +188,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['health_prevention_selected_type_not_found', 'health.errorSelectedPreventionTypeGone'],
   ['health_prevention_record_not_found', 'health.errorPreventionRecordGone'],
   ['health_nutrition_entry_not_found', 'health.errorNutritionEntryGone'],
+  ['health_nutrition_recipe_no_servings', 'recipes.logNeedsServings'],
   ['health_cycle_period_not_found', 'health.errorPeriodGone'],
   ['health_cycle_log_not_found', 'health.errorCycleDayGone'],
   // Import der Perioden-Historie: was eine eingefuegte oder gewaehlte Datei
@@ -223,8 +237,18 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // nicht mehr hat (gespeichert oder abgeglichen seit dem Laden). KEIN "gibt es
   // nicht mehr": das Rezept steht, die Seite zeigt den Stand aus der Antwort.
   ['recipes_ingredients_changed', 'recipes.errorIngredientsChanged'],
+  // Import eines Rezepts von einer Webseite (#1890).
+  ['recipes_import_url_invalid', 'recipes.importErrorInvalidUrl'],
+  ['recipes_import_blocked', 'recipes.importErrorBlocked'],
+  ['recipes_import_no_recipe', 'recipes.importErrorNoRecipe'],
+  ['recipes_import_not_html', 'recipes.importErrorNotHtml'],
+  ['recipes_import_too_large', 'recipes.importErrorTooLarge'],
+  ['recipes_import_http_status', 'recipes.importErrorHttpStatus'],
+  ['recipes_import_timeout', 'recipes.importErrorTimeout'],
+  ['recipes_import_unreachable', 'recipes.importErrorUnreachable'],
   // Eine Mahlzeit aus einem Rezept, das es nicht mehr gibt (server/routes/meals.js).
   ['meals_selected_recipe_not_found', 'recipes.errorRecipeGone'],
+  ['meals_series_day_taken', 'meals.errorSeriesDayTaken'],
   // Abos (#1909). Die "gibt es nicht mehr" stehen auch in GONE_REASONS. Die
   // 404 eines Abos heisst nur "geloescht": die Schreibrouten lesen es ohne
   // Sichtbarkeitsfilter, ein fremdes privates Abo endet mit 403. Ein Loeschen
@@ -232,6 +256,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['subscriptions_subscription_not_found', 'subscriptions.errorSubscriptionGone'],
   // Ein abgeschlossenes Abo laesst sich nicht als bezahlt markieren (#2011).
   ['subscriptions_subscription_completed', 'subscriptions.errorSubscriptionCompleted'],
+  ['subscriptions_no_exchange_rate', 'subscriptions.errorNoExchangeRate'],
+  // The earlier payments (#1056).
+  ['subscriptions_history_range', 'subscriptions.errorHistoryRange'],
+  ['subscriptions_history_not_past', 'subscriptions.errorHistoryNotPast'],
+  ['subscriptions_history_too_long', 'subscriptions.errorHistoryTooLong'],
+  ['subscriptions_history_too_many', 'subscriptions.errorHistoryTooMany'],
+  ['subscriptions_history_changed', 'subscriptions.errorHistoryChanged'],
+  ['subscriptions_history_not_booked', 'subscriptions.errorHistoryNotBooked'],
   ['subscriptions_category_not_found', 'subscriptions.errorCategoryGone'],
   ['subscriptions_payment_method_not_found', 'subscriptions.errorPaymentMethodGone'],
   // Nicht die Kategorie, um die es geht, sondern die im Abo-Dialog GEWAEHLTE:
@@ -333,6 +365,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['pantry_location_not_found', 'pantry.errorLocationGone'],
   ['pantry_location_exists', 'pantry.errorLocationExists'],
   ['pantry_location_last', 'pantry.errorLocationLast'],
+  // Schritt-Uebernahme Einkauf -> Vorrat (#1630): die gewaehlte Zeile ist weg.
+  ['pantry_target_not_found', 'recipes.errorSelectedPantryItemGone'],
   // Formular "DMS verbinden" (#1909): es prueft selbst nichts.
   ['dms_field_required', 'common.requiredFields'],
   ['dms_url_invalid', 'settings.dmsErrorUrlInvalid'],
@@ -340,6 +374,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Vorrat (#1448): ein Produkt ohne Charge wird geloescht, und im
   // Rueckgaengig-Fenster hat jemand wieder eine Charge eingebucht.
   ['pantry_product_has_batches', 'pantry.errorProductHasStock'],
+  // Ein Produkt bearbeitet, zusammengefuehrt, mit Chargen geloescht (#1448,
+  // Schritt 5): Name und Einheit eines anderen Produkts (die Seite fragt dann
+  // nach dem Zusammenfuehren), verschiedene Einheiten, ein Produkt in sich
+  // selbst, und die Chargen haben sich im Rueckgaengig-Fenster geaendert.
+  ['pantry_product_exists', 'pantry.errorProductExists'],
+  ['pantry_product_unit_mismatch', 'pantry.errorProductUnitMismatch'],
+  ['pantry_product_merge_same', 'pantry.errorProductMergeSame'],
+  ['pantry_product_batches_changed', 'pantry.errorProductBatchesChanged'],
   // Aufgaben (#1909). Die 404 heisst "geloescht oder nicht mehr sichtbar"
   // (privat gestellt) - fuer diese Person ist die Aufgabe in beiden Faellen
   // weg, ein Loeschen mit diesem Grund ist deshalb ein Erfolg.
@@ -347,7 +389,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Die Aufgabe, an die eine neue Teilaufgabe sollte, ist inzwischen weg; ein
   // Kommentar, der geaendert oder geloescht werden sollte, ebenso (#1909).
   ['tasks_parent_not_found', 'tasks.errorParentGone'],
+  ['task_template_not_found', 'tasks.errorTemplateGone'],
+  ['task_template_too_large', 'tasks.errorTemplateTooLarge'],
   ['tasks_comment_not_found', 'tasks.errorCommentGone'],
+  // Routinen (#1713): das Formular bietet den Schalter dort gar nicht an; eine
+  // zweite Ansicht, die hinterherhinkt, kann die Absage trotzdem bekommen.
+  ['tasks_routine_subtask', 'tasks.errorRoutine'],
+  ['tasks_routine_needs_interval', 'tasks.errorRoutine'],
+  ['tasks_routine_synced', 'tasks.errorRoutine'],
   // Eine Serie, deren Regel eine andere App fuehrt (#2506): abgehakt wird dort.
   // Alle Wege nach 'done' erreichen ihn (Liste, Wisch, Detail, Tablett, Kanban).
   ['task_foreign_series', 'tasks.errorForeignSeries'],
@@ -440,15 +489,24 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   // Einzelausnahme ohne Praefix (invalid_recurrence_id ...) liest die Seite
   // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
+  ['calendar_comment_not_found', 'tasks.errorCommentGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
+  // Ein geaendertes Vorkommen einer Serie aus CalDAV oder iCloud: beide liegen
+  // dort in einem Objekt, einzeln loescht der Server es nicht.
+  ['calendar_foreign_series_occurrence', 'calendar.errorForeignOccurrence'],
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein
   // Serienende vor dem Start (#1607): das Formular prueft das zweite selbst,
   // dieser Satz ist derselbe wie dort.
   ['calendar_series_no_occurrence', 'calendar.errorSeriesNoOccurrence'],
   ['calendar_series_ends_before_start', 'calendar.recurrenceEndBeforeStart'],
+  // The event itself ends before it starts (#4021): the form checks it too, with this sentence.
+  ['calendar_end_before_start', 'calendar.endBeforeStart'],
   // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
   // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
   ['calendar_series_changed', 'calendar.errorSeriesChanged'],
+  // Der Haken "Aus iCloud entfernen": in beiden Faellen ist nichts gespeichert.
+  ['calendar_icloud_not_connected', 'calendar.errorIcloudNotConnected'],
+  ['calendar_icloud_part_of_series', 'calendar.errorIcloudPartOfSeries'],
   // Personen einer Sync-Quelle oder eines Imports (#1897, #1221, #1940): die
   // Auswahl bietet nur Mitglieder an, beide Saetze erreicht nur ein veralteter
   // Stand (Person entfernt, Konto geloescht). Die Einkaufsliste nennt, warum
@@ -473,6 +531,7 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
   ['members_username_taken', 'settings.memberErrorUsernameTaken'],
   ['members_member_not_found', 'settings.memberErrorGone'],
+  ['account_already_active', 'settings.memberAlreadyActiveError'],
   ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
   ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
   // Home-Assistant-Bindung im Mitglieder-Dialog: die ID hat nicht 32 Hex-
@@ -546,7 +605,14 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['remote_auth_failed', 'settings.remoteErrorAuthFailed'],
   ['remote_http_status', 'settings.remoteErrorStatus'],
   ['remote_unreachable', 'settings.remoteErrorUnreachable'],
+  // Der Server hat geantwortet, fuehrt aber von https auf http.
+  ['remote_redirect_refused', 'settings.remoteErrorRedirect'],
   ['remote_failed', 'settings.remoteErrorFailed'],
+  // The last run of a CalDAV account (#3530): one calendar or list was not read,
+  // or the run failed on this server and not at the remote one.
+  ['caldav_sync_failed', 'settings.caldavSyncFailed'],
+  ['caldav_sync_calendar_unreadable', 'settings.caldavSyncCalendarUnreadable'],
+  ['caldav_sync_nothing_listed', 'settings.caldavSyncNothingListed'],
   // A WebDAV backup route failed on this server - the local file or the
   // database, not the WebDAV server (#2622).
   ['backup_local_failed', 'settings.backupLocalFailed'],
@@ -589,6 +655,7 @@ export const CASE_PARAMS: ReasonMap<string[]> = new Map<string, string[]>([
   ['contacts_address_label_too_long', ['limit']],
   ['contacts_address_part_too_long', ['limit']],
   ['recipe_providers_sync_http_status', ['status']],
+  ['recipes_import_http_status', ['status']],
   ['calendar_name_invalid', ['limit']],
   ['immich_http_status', ['status']],
   ['calendar_ics_http_status', ['status']],
@@ -602,8 +669,8 @@ const PARAM_MAX = 1_000_000_000;
 const NO_DETAIL = 'Internal server error.';
 
 // Die Klasse eines Fehlers bei einem fremden Dienst (`detail`, Phase 0 H): ein
-// Statuscode, ein Netzcode oder `timeout`/`blocked`, nie freier Text.
-const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked)$/;
+// Statuscode, ein Netzcode oder `timeout`/`blocked`/`redirect`, nie freier Text.
+const REMOTE_DETAIL = /^(?:HTTP [1-5]\d\d|[A-Z][A-Z0-9_]{2,47}|timeout|blocked|redirect)$/;
 
 /**
  * Die erlaubten Zahlen aus `params`, oder null, wenn eine fehlt oder keine ist.
@@ -668,6 +735,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipes_recipe_not_found',
   'recipes_ingredient_not_found',
   'recipes_selected_pantry_item_not_found',
+  'pantry_target_not_found',
   'meals_selected_recipe_not_found',
   'subscriptions_subscription_not_found',
   'subscriptions_category_not_found',
@@ -697,6 +765,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'pantry_location_not_found',
   'tasks_task_not_found',
   'tasks_parent_not_found',
+  'task_template_not_found',
   'tasks_comment_not_found',
   'schedule_shift_type_not_found',
   'schedule_custom_field_not_found',
@@ -717,6 +786,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'recipe_providers_account_not_found',
   'calendar_calendar_not_found',
   'calendar_event_not_found',
+  'calendar_comment_not_found',
   'calendar_selected_calendar_not_found',
   'calendar_subscription_not_found',
   'caldav_account_not_found',
@@ -863,7 +933,8 @@ export function errorSentenceWithDetail(err: unknown, frameKey: string, fallback
   // englischen Satz in `error`. Die Klasse kommt in den Rahmen; ohne sie sagt
   // ein `remote_*`-Grund seinen Satz, nie den englischen.
   const remote = typeof (err as ErrorLike | null | undefined)?.data?.detail === 'string' ? (err as { data: { detail: string } }).data.detail.trim() : '';
-  if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote });
+  // `redirect` allein sagt niemandem etwas: im Rahmen steht der ganze Satz.
+  if (REMOTE_DETAIL.test(remote)) return t(frameKey, { error: remote === 'redirect' ? t('settings.remoteErrorRedirect') : remote });
   // Without a class a case the app knows says its own sentence (#2622): the
   // server's `error` is a fixed English sentence there ("WebDAV upload
   // failed."), never something to frame. A case whose numbers are missing

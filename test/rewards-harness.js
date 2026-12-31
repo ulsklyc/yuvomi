@@ -36,6 +36,7 @@ import { apiStub, installGlobals, settle, stage, orCleanUp } from './overview-ha
  *   ledger?: Record<string, unknown>[],
  *   money?: Record<string, unknown> | null,
  *   redemptions?: Record<string, unknown>[],
+ *   participants?: Record<string, unknown>[],
  *   patch?: (path: string, body?: unknown) => unknown,
  *   put?: (path: string, body?: any) => unknown,
  * } & StageOptions} RewardsRenderOptions
@@ -49,7 +50,7 @@ import { apiStub, installGlobals, settle, stage, orCleanUp } from './overview-ha
  */
 export async function renderRewards({
   user = { id: 1, role: 'admin' }, access = 'write', path = '/rewards',
-  overview = { me: 1, balances: [], catalog: [] }, catalog = [], ledger = [], money = null, redemptions = [],
+  overview = { me: 1, balances: [], catalog: [] }, catalog = [], ledger = [], money = null, redemptions = [], participants = [],
   patch = () => ({ data: null }), put = () => ({ data: {} }), ...stageOptions
 } = {}) {
   const s = stage(stageOptions);
@@ -67,6 +68,7 @@ export async function renderRewards({
     '/rewards/ledger': { data: ledger },
     '/rewards/money': { data: money },
     '/rewards/redemptions': { data: redemptions },
+    '/rewards/participants': { data: participants },
   };
   /** @param {string} p */
   const answer = (p) => {

@@ -1,14 +1,11 @@
 /* Part of calendar.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Kalender-Toolbar (Navigation + Ansichts-Umschalter)
  * -------------------------------------------------------- */
 /* Gerüst (Shell) jetzt geteilt via .page-toolbar in layout.css. Der Kalender hat
  * keinen Titel — er füllt das Shell mit Monats-Navigation (cal-toolbar__* unten).
  * Die Mobile-Wrap-Regeln weiter unten bleiben kalender-spezifisch. */
-/* `.cal-toolbar__nav` (samt Akzentfarbe der Pfeile) ist entfallen (R19): kein
- * Markup traegt die Klasse mehr, die Pfeile kommen aus utils/period-stepper.ts
- * und stehen neutral wie in jedem Zeitraum-Kopf. */
 .cal-toolbar__label {
   font-size: var(--text-base);
   font-weight: var(--font-weight-semibold);
@@ -33,6 +30,14 @@
   text-overflow: ellipsis;
 }
 
+/* Under larger text (#2886) the period keeps its size on a phone, like a page
+ * title: the row has no room to give, and "Dezember 2026" was cut to "Deze...". */
+@media (max-width: 767px) {
+  html[data-large-text] .cal-toolbar__label {
+    font-size: var(--text-xs); /* 15px of a 20px root, beside 16px by default */
+  }
+}
+
 /* AB 768px EINE FESTE BREITE STATT DES GANZEN RESTS. Mit Basis 0 fuellte das
  * Label bei 1280px die ganze Mitte der Titelzeile (571px), und die Pfeile
  * standen 630px auseinander - fuer jeden Zeitraumwechsel mit der Maus ein
@@ -46,6 +51,17 @@
   }
 }
 
+/* From 1024px the period is the title of the head: size, weight, least width and edge come from
+ * `.page-toolbar--period-as-title` (typography.css, layout/page-toolbar.css). */
+@media (min-width: 1024px) {
+  .cal-toolbar__label {
+    min-width: revert-layer;
+    font-size: revert-layer;
+    font-weight: revert-layer;
+    text-align: revert-layer;
+  }
+}
+
 /* „Heute" ist eine Aktion, keine Selektion - und stand als getönte Fläche neben
  * den getönten View-Segmenten, las sich also wie eine dritte aktive Ansicht.
  * Trägt jetzt .btn.btn--secondary: dieselbe Kapsel und dieselbe Outline-
@@ -55,22 +71,14 @@
   padding: var(--space-1) var(--space-3);
 }
 
-/* DIE ANSICHTSWAHL IST DAS KANON-SEGMENT (.segmented, panel.css; D1, Critique
- * 2026-10-16). Hier standen ein eigenes Well (radius-sm, ohne Kante) und eine
- * eigene Aktiv-Pille - die dritte Optik derselben Bedienfrage neben dem
- * Aufgaben-Umschalter und den Dokumenten. Seit R22 (D8) auch die Schrift des
- * Segments: hier stand die 15px-Sekundaerrolle, jedes andere Segment der App
- * schreibt 14px (`--text-sm`, panel.css). Keine eigene Regel mehr. */
+/* DIE ANSICHTSWAHL IST DAS KANON-SEGMENT (.segmented, panel.css; D1, D8), ohne
+ * eigene Regel. */
 
-/* Mobiles Umbrechen kommt jetzt aus .page-toolbar--wrap (layout.css): die
+/* Mobiles Umbrechen kommt aus .page-toolbar--wrap (layout.css): die
  * Datums-Navigation (.cal-toolbar__month = Center-Slot) rutscht als Gruppe auf
- * Zeile 2, Titel + Ansichts-Umschalter bleiben auf Zeile 1.
- *
- * Das Scrollen der Ansichts-Leiste stand hier als Modul-Rezept - ohne
- * `min-width: 0`, also scrollte sie zwar, schrumpfte aber nie: in `uk` lief der
- * Kopf damit bei 375px um 72px über die Viewport-Kante. Es kommt jetzt aus der
- * Shell-Regel „Tab-Leiste im Modulkopf" (layout.css), die über `[role=tablist]`
- * greift und deshalb jede Leiste erfasst, nicht die vier bekannten. */
+ * Zeile 2, Titel + Ansichts-Umschalter bleiben auf Zeile 1. Das Scrollen der
+ * Ansichts-Leiste kommt aus der Shell-Regel „Tab-Leiste im Modulkopf"
+ * (layout.css), die über `[role=tablist]` greift. */
 /* DER KOPF-WERKZEUG-SLOT (D1, Critique 2026-10-16).
  *
  * Die Bar-Zeile traegt das Ansichts-Segment und die Werkzeuge - Suchfeld,
@@ -151,6 +159,12 @@
 
   .cal-toolbar__views {
     flex-shrink: 0;
+  }
+
+  /* Room for the widest title of all views (calendar/toolbar.ts `keepPeriodRoom`):
+   * the view tabs behind it stand still when the view changes (#2358). */
+  .page-toolbar.cal-toolbar.cal-toolbar--one-row > .page-toolbar__center {
+    min-inline-size: var(--period-room, auto);
   }
 
   /* Basis 0 mit `min-content` als Untergrenze: die Gruppe waechst real in den
@@ -595,14 +609,10 @@
   }
 }
 
-/* DIE TITELZEILE KLAPPT GANZ EIN - die Regel steht seit der Budget-Critique
- * 2026-09-25 geteilt in layout.css (`.page-toolbar--period`), zusammen mit dem
- * halben Zeilenabstand mobil. Hier stand sie vorher als Kalender-Sonderfall mit
- * der Begruendung, das Budget habe neben dem Titel keinen Zeitraum - das war
- * falsch: sein Monatsstepper verankert die Seite genauso, und sein Kopf sparte
- * mit dem blossen Inline-Schnitt ebenfalls nur 14px. Der Kopf traegt die
- * Klasse im Markup (calendar.js). Gemessen im Kalender: ausgeklappt 166 statt
- * 230px, eingeklappt 121px (Critique 2026-09-24: Monat 56 -> 65 % Inhalt). */
+/* DIE TITELZEILE KLAPPT GANZ EIN - die Regel steht geteilt mit dem Budget in
+ * layout.css (`.page-toolbar--period`), zusammen mit dem halben Zeilenabstand
+ * mobil. Der Kopf traegt die Klasse im Markup. Gemessen im Kalender:
+ * ausgeklappt 166px, eingeklappt 121px. */
 @media (max-width: 1023px) {
   /* Der Aktions-Slot ist unter 1024px keine Zeile. „Neu" wohnt dort im
    * schwebenden FAB (angedockt wird erst ab 1024px), „Kalender verwalten" im

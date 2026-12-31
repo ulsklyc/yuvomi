@@ -35,9 +35,9 @@ import { PRIORITY_WAIT_MS, isAvailableArea, isSplitNow, prioritySkeletonMarkup, 
 import { refreshAllAreaStatuses } from './area-status.ts';
 import { fitHealthFabSlot } from './fab.ts';
 import { watchPhoneQuery } from './views/vitals-cards.ts';
-import { deleteVitalWithUndo, reloadVitals, reloadVitalsAfterSave, renderVitalsShell } from './views/vitals.ts';
+import { deleteVitalWithUndo, mountVitals, reloadVitals, reloadVitalsAfterSave, renderVitalsShell } from './views/vitals.ts';
 import { reloadMedViews, reloadMeds, renderMedsShell } from './views/meds.ts';
-import { reloadLabs, renderLabsShell } from './views/labs.ts';
+import { refreshLabs, reloadLabs, renderLabsShell } from './views/labs.ts';
 import { reloadActivity, renderActivityShell } from './views/activity.ts';
 import { reloadPrevention, renderPreventionShell } from './views/prevention.ts';
 import { reloadNutrition, renderNutritionShell } from './views/nutrition.ts';
@@ -52,10 +52,12 @@ healthHooks.reloadVitals = reloadVitals;
 healthHooks.reloadVitalsAfterSave = reloadVitalsAfterSave;
 healthHooks.deleteVitalWithUndo = deleteVitalWithUndo;
 healthHooks.renderVitalsShell = renderVitalsShell;
+healthHooks.retryVitals = mountVitals;
 healthHooks.reloadMedViews = reloadMedViews;
 healthHooks.reloadMeds = reloadMeds;
 healthHooks.renderMedsShell = renderMedsShell;
 healthHooks.reloadLabs = reloadLabs;
+healthHooks.refreshLabs = refreshLabs;
 healthHooks.renderLabsShell = renderLabsShell;
 healthHooks.reloadActivity = reloadActivity;
 healthHooks.renderActivityShell = renderActivityShell;
@@ -75,6 +77,7 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   healthState.md = null;
   healthState._panelsHost = null;
   healthState._activeArea = null;
+  healthState._wantedArea = null;
   healthState._overviewScroll = 0;
   healthState._pushedFromOverview = false;
   healthState._statusesRequested = false;
@@ -150,6 +153,9 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
       </header>
       <div class="split-view health-split">
         <div class="split-view__list page-scrollport health-browse" data-scroll-port="health">
+          <!-- Schmal: die Buehne eines Bereichs, ueber der Liste; die der
+               Uebersicht steht darunter (areas-nav.ts, placePanels). -->
+          <div class="health-stage" data-health-area-stage></div>
           <!-- Telefon-Uebersicht: Person, Heute faellig und Schnell erfassen
                VOR der Bereichsliste (health-hoist.js, R14 P3). Die h2 steht
                vor dem Umzugsziel, nicht darin: die Karten bringen ihre h3 mit,
@@ -210,8 +216,6 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
     ctx.signal?.addEventListener('abort', () => slotWatch.disconnect(), { once: true });
   }
 
-  if (window.lucide) window.lucide.createIcons({ el: container });
-
   const signal = ctx.signal;
   if (healthState._priorityPending) {
     const giveUp = setTimeout(() => {
@@ -226,6 +230,12 @@ export async function render(container: HTMLElement, ctx: { user?: HealthUser | 
   // Bereichsliste neu: fremd leer, zurueck bei mir wieder mit Status (D4).
   window.addEventListener(HEALTH_PERSON_EVENT, () => {
     if (healthState._statusesRequested) refreshAllAreaStatuses();
+  }, { signal });
+  // Back and forward between two entries of one area: the address may name another person
+  // (`?person=`), and the part below draws the same choice only when narrow (#1951).
+  window.addEventListener('popstate', () => {
+    const id = healthAreaId(location.pathname);
+    if (id && id === healthState._activeArea && isSplitNow()) activateArea(id);
   }, { signal });
   healthState.md = mountMasterDetail({
     root: container.querySelector('.health-split') as HTMLElement,
@@ -287,8 +297,11 @@ export async function update({ path, user }: { path?: string; user?: HealthUser 
     history.replaceState({ ...(history.state ?? {}), path: fixed }, '', fixed);
   }
   const id = healthAreaId(activeRoute) ?? HEALTH_OVERVIEW_ID;
+  const stands = healthState._activeArea === id;
   // Auch schmal ueber den Baustein: er merkt sich die Auswahl, und wird das
   // Fenster breiter, steht rechts genau dieser Bereich.
   healthState.md.select(id, { history: 'none' });
+  // The part draws a new choice only; the same area with another `?person=` is none.
+  if (stands) activateArea(id);
   return true;
 }

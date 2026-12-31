@@ -27,10 +27,12 @@ const VALID_SECURE = new Set(['ssl', 'starttls', 'none']);
 /**
  * nodemailer-Fehlercode -> Fall der Testmail. Die Codes stehen in nodemailers
  * ERROR_CODES (lib/errors); ein Netzfehler darunter traegt den Code von Node
- * (ECONNREFUSED, ENOTFOUND, EHOSTUNREACH ...).
- * @returns {'auth'|'connection'|'tls'|'rejected'|'unknown'}
+ * (ECONNREFUSED, ENOTFOUND, EHOSTUNREACH ...). `smtpStep` (createSmtpTrace)
+ * steht vor dem Code: ein erreichter Server ist nicht "nicht erreichbar".
+ * @returns {'auth'|'connection'|'tls'|'rejected'|'greeting'|'stalled'|'unknown'}
  */
 export function smtpFailureReason(err) {
+  if (err?.smtpStep) return err.smtpStep === 'greeting' ? 'greeting' : 'stalled';
   const code = String(err?.code ?? '');
   if (code === 'EAUTH' || code === 'ENOAUTH') return 'auth';
   if (code === 'ETLS' || code === 'EREQUIRETLS') return 'tls';
@@ -40,12 +42,80 @@ export function smtpFailureReason(err) {
   return 'unknown';
 }
 
+/** The commands the step names; everything else of a client line is never kept. */
+const SMTP_COMMAND_RE = /^(EHLO|HELO|STARTTLS|AUTH|MAIL|RCPT|DATA|RSET|QUIT)\b/;
+
+/**
+ * Follows one SMTP connection through nodemailer's transaction log, to say at
+ * which step it failed (#4050). Kept are command names only, never a line of
+ * the dialogue: that carries the sign-in.
+ */
+function createSmtpTrace() {
+  /** @type {unknown} */
+  let connection = null;
+  let opened = false;
+  let answered = false;
+  let last = '';
+  /** Commands still waiting for their reply, in order (MAIL, RCPT, DATA go out together). */
+  let pending = /** @type {string[]} */ ([]);
+  const reset = () => {
+    connection = null;
+    opened = false;
+    answered = false;
+    last = '';
+    pending = [];
+  };
+  const ignore = () => {};
+  /** @typedef {{ tnx?: string, sid?: string, remoteAddress?: string }} LogEntry */
+  return {
+    reset,
+    logger: {
+      trace: ignore, warn: ignore, error: ignore, fatal: ignore,
+      /** @param {LogEntry} entry */
+      info(entry) {
+        if (entry?.tnx !== 'network' || !entry.remoteAddress) return;
+        opened = true;
+        connection = entry.sid;
+      },
+      /**
+       * @param {LogEntry} entry
+       * @param {unknown} line
+       */
+      debug(entry, line) {
+        // The reply to an earlier connection's QUIT can still arrive.
+        if (entry?.sid !== connection) return;
+        if (entry.tnx === 'client') {
+          // A line that is no command continues the one before (AUTH LOGIN).
+          last = SMTP_COMMAND_RE.exec(String(line))?.[1] ?? last;
+          pending.push(last);
+        } else if (entry.tnx === 'server') {
+          if (answered) pending.shift();
+          answered = true;
+        }
+      },
+    },
+    /**
+     * The step a connection that was opened stopped at: 'greeting', or the
+     * command without a reply ('DATA' also covers the message after it).
+     * Null if it was never opened, or if the error is neither silence nor a
+     * closed connection.
+     * @param {any} err
+     * @returns {string | null}
+     */
+    stalledAt(err) {
+      const broke = ['ETIMEDOUT', 'ECONNECTION', 'ECONNRESET'].includes(err?.code) || err?.originalCode === 'ECONNRESET';
+      if (!opened || !broke) return null;
+      return answered ? pending[0] ?? last : 'greeting';
+    },
+  };
+}
+
 /**
  * Baut den Mail-Service. Die Verbindung kommt bei jedem Aufruf mit - der
  * Service haelt keine, weil ein Restore sie austauscht.
- * @param {{ nodemailer?: any, env?: Record<string, string | undefined> }} [options]
+ * @param {{ nodemailer?: any, env?: Record<string, string | undefined>, timeoutMs?: number }} [options]
  */
-export function createEmailService({ nodemailer = nodemailerDefault, env = process.env } = {}) {
+export function createEmailService({ nodemailer = nodemailerDefault, env = process.env, timeoutMs = 5_000 } = {}) {
   /**
    * @param {import('../authorize/index.ts').Database} db
    * @param {string} key
@@ -148,16 +218,17 @@ export function createEmailService({ nodemailer = nodemailerDefault, env = proce
    * nicht der Aufrufer: dann ist die Verbindung wirklich zu und ein erneuter
    * Versuch ist redlich.
    */
-  const TRANSPORT_TIMEOUT_MS = 5_000;
-
-  function buildTransport(c) {
+  function buildTransport(/** @type {any} */ c) {
+    const trace = createSmtpTrace();
     const opts = {
       host: c.host,
       port: c.port || (c.secure === 'ssl' ? 465 : 587),
       secure: c.secure === 'ssl',
-      connectionTimeout: TRANSPORT_TIMEOUT_MS,
-      greetingTimeout: TRANSPORT_TIMEOUT_MS,
-      socketTimeout: TRANSPORT_TIMEOUT_MS,
+      connectionTimeout: timeoutMs,
+      greetingTimeout: timeoutMs,
+      socketTimeout: timeoutMs,
+      logger: trace.logger,
+      transactionLog: true,
     };
     if (c.secure === 'starttls') opts.requireTLS = true;
     // "keine" heisst wirklich keine (#2326): ohne ignoreTLS versucht nodemailer
@@ -165,7 +236,28 @@ export function createEmailService({ nodemailer = nodemailerDefault, env = proce
     // selbstsignierten Zertifikat eines internen Relays auf Port 25.
     if (c.secure === 'none') opts.ignoreTLS = true;
     if (c.user) opts.auth = { user: c.user, pass: c.pass || '' };
-    return nodemailer.createTransport(opts);
+    return { transport: nodemailer.createTransport(opts), trace };
+  }
+
+  /**
+   * Runs one connection and names the step in the error of one that stalled,
+   * so every caller's log carries it.
+   * @param {ReturnType<typeof createSmtpTrace>} trace
+   * @param {() => Promise<any>} connect
+   */
+  async function overConnection(trace, connect) {
+    trace.reset();
+    try {
+      return await connect();
+    } catch (error) {
+      const err = /** @type {Error & { smtpStep?: string }} */ (error);
+      const step = trace.stalledAt(err);
+      if (step) {
+        err.smtpStep = step;
+        err.message = `${err.message} (SMTP step: ${step})`;
+      }
+      throw err;
+    }
   }
 
   function fromHeader(c) {
@@ -187,8 +279,8 @@ export function createEmailService({ nodemailer = nodemailerDefault, env = proce
   async function sendMail(db, { to, subject, html, text, logLabel = null }) {
     if (!isConfigured(db)) throw new Error('Email is not configured.');
     const c = getRawConfig(db);
-    const transport = buildTransport(c);
-    const info = await transport.sendMail({ from: fromHeader(c), to, subject, html, text });
+    const { transport, trace } = buildTransport(c);
+    const info = await overConnection(trace, () => transport.sendMail({ from: fromHeader(c), to, subject, html, text }));
     log.info(`Mail sent to ${to} (${logLabel || subject})`);
     return info;
   }
@@ -202,15 +294,15 @@ export function createEmailService({ nodemailer = nodemailerDefault, env = proce
     try {
       if (!isConfigured(db)) return { ok: false, reason: 'not_configured', error: 'Email is not configured.' };
       const c = getRawConfig(db);
-      const transport = buildTransport(c);
-      await transport.verify();
-      await transport.sendMail({
+      const { transport, trace } = buildTransport(c);
+      await overConnection(trace, () => transport.verify());
+      await overConnection(trace, () => transport.sendMail({
         from: fromHeader(c),
         to,
         subject: 'Yuvomi SMTP test',
         text: 'This is a test message confirming your Yuvomi SMTP configuration works.',
         html: '<p>This is a test message confirming your Yuvomi SMTP configuration works.</p>',
-      });
+      }));
       return { ok: true };
     } catch (err) {
       log.warn('SMTP test failed:', err?.message || err);
@@ -220,7 +312,9 @@ export function createEmailService({ nodemailer = nodemailerDefault, env = proce
       // Person. `error` is a fixed sentence since Phase 0 (section H): the
       // result goes to the browser as it is, and nodemailer's text names the
       // SMTP host and the server's reply. The raw text is in the log above.
-      return { ok: false, reason: smtpFailureReason(err), error: 'The test email could not be sent.' };
+      // `step` is a command name, nothing the server sent (#4050).
+      const step = /** @type {{ smtpStep?: string }} */ (err)?.smtpStep;
+      return { ok: false, reason: smtpFailureReason(err), ...(step && { step }), error: 'The test email could not be sent.' };
     }
   }
 

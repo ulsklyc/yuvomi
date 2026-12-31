@@ -5,7 +5,7 @@
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { scheduleMod } from '../state.ts';
 import { userName } from '../access.ts';
 import { wireRangeFollow } from '../range-fields.ts';

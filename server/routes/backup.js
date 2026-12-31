@@ -12,6 +12,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { backupToFile, currentVersion, get as getDb, restoreFromFile } from '../db.js';
 import { requireAdmin } from '../auth.js';
+import { mayAppoint, refuseAppoint, requireAppoint } from '../middleware/require-admin.js';
 import { createLogger } from '../logger.js';
 import { secretOrigin, storedSecretPath } from '../utils/auto-secrets.js';
 import { createLocalBackup, getStatus as getSchedulerStatus, triggerBackup } from '../services/backup-scheduler.js';
@@ -144,11 +145,12 @@ router.get('/status', requireAdmin, validateRequest(), (req, res) => {
  * damit der Admin ihn neben seine Backups legen kann. Ohne ihn oeffnet sich
  * nach dem Verlust des Volumes kein Backup mehr.
  *
- * Gleiche Schwelle wie `GET /database` (keine erneute Anmeldung): wer die
- * Datenbank herunterladen darf, hat ihren Inhalt ohnehin. Ein Geraet kommt
+ * Keine erneute Anmeldung, aber eine Browser-Anmeldung (`appoint`): der
+ * Schluessel gilt weiter, wenn ein Token laengst widerrufen ist. `GET /database`
+ * bleibt dagegen fuer Tokens offen (automatische Sicherungen). Ein Geraet kommt
  * nicht durch - `requireAuth` macht einen Admin dort zum Mitglied.
  */
-router.get('/database-key', requireAdmin, databaseKeyLimiter, validateRequest(), (req, res) => {
+router.get('/database-key', requireAdmin, requireAppoint, databaseKeyLimiter, validateRequest(), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const status = databaseKeyStatus();
   if (!databaseKeyIsRevealable(status)) {
@@ -197,6 +199,9 @@ router.post(
   // Restore wartete sonst auf sich selbst (Review #1431).
   (_req, res, next) => { untrackWriteRequest(res); next(); },
   requireAdmin,
+  // Ein Restore ersetzt alle Konten: nur mit Browser-Anmeldung, und die Absage
+  // steht vor dem Lesen des Rumpfs.
+  requireAppoint,
   express.raw({ type: 'application/octet-stream', limit: RESTORE_LIMIT }),
   // Nach dem Lesen des Rumpfs (#2810): das Dokument beschreibt ihn als
   // application/octet-stream, den Rumpf und `X-Backup-Key` prueft der Handler.
@@ -289,6 +294,12 @@ router.get('/webdav/config', requireAdmin, validateRequest(), (req, res) => {
 router.put('/webdav/config', requireAdmin, validateRequest(), async (req, res) => {
   const db = getDb();
   const { enabled, url, username, password, remotePath, keep } = req.body;
+
+  // Der Zeitplan schickt jede Sicherung an dieses Ziel, auch wenn ein Token
+  // laengst widerrufen ist: aendern nur mit Browser-Anmeldung (`appoint`).
+  if (webdavBackup.configChanges(db, { enabled, url, username, password, remotePath, keep }) && !mayAppoint(req)) {
+    return refuseAppoint(req, res);
+  }
 
   if (url && !/^https?:\/\/.+/.test(url.trim())) {
     return res.status(400).json({ error: 'url must start with http:// or https://.', errorCode: 'url_invalid', code: 400 });

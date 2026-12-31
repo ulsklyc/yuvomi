@@ -3,17 +3,15 @@
  * Tab-Styles kommen aus sub-tabs.css; hier nur Kitchen-spezifische Overrides.
  */
 
-@layer legacy {
+@layer components {
 
 /* Höhe auf --kitchen-tabs-height überschreiben (56px statt Standard 52px) */
 .kitchen-tabs-bar {
   --sub-tabs-height: var(--kitchen-tabs-height);
-  /* Der 3px-Akzentstreifen über der Leiste ist mit dem HIG-Rollout entfallen
-   * (DESIGN.md: „Don't Akzentstreifen an Toolbars oder Köpfen"). Die
-   * Modul-Identität trägt jetzt der gefüllte aktive Tab - dieselbe
-   * Segment-Sprache wie überall. Der Sonderfall
-   * `.page-toolbar--in-group` (layout.css) bleibt trotzdem richtig: er hält
-   * den zweiten Kopf unter der Leiste flach (Issue #577). */
+  /* Kein Akzentstreifen über der Leiste (DESIGN.md: „Don't Akzentstreifen an
+   * Toolbars oder Köpfen"): die Modul-Identität trägt der gefüllte aktive Tab -
+   * dieselbe Segment-Sprache wie überall. `.page-toolbar--in-group`
+   * (layout.css) hält den zweiten Kopf unter der Leiste flach (Issue #577). */
 }
 
 /* DIE LEISTE STEHT, DIE KAPSEL GLEITET (Critique 2026-09-26, A4 P2).
@@ -53,43 +51,35 @@
   /* Der Zaehler ist eine eigene Marke neben dem Wort: 4px Abstand (gap unten)
    * und 4px Innenpolster, kein eigener Aussenrand. Er bleibt eine Pille
    * (min-width aus sub-tabs.css). Zusammen mit dem Abstand oben passt die
-   * Leiste bei 375px in allen vier Tabs; gerechnet in test-kitchen-tabs.js. */
+   * Leiste bei 375px in allen vier Tabs; gerechnet in test-kitchen-cascade.js. */
   .kitchen-tabs-bar .sub-tab__badge {
     margin-inline-start: 0;
     padding-inline: var(--space-1);
   }
 
-  /* Der Modultitel „Küche" entfällt mobil: die Bottom-Nav zeigt dasselbe Wort
-   * bereits als aktives Element, hier kostete er ~70px, die den Tab-Labels
-   * fehlten. Bei drei Tabs war die Leiste damit „randvoll" (so die frühere
-   * RAIL_PAD_EXCEPTIONS-Begründung); seit Vorrat als vierter Tab dazukam,
-   * ellipsierten bei 393px alle drei inaktiven Labels zu „Rez…" / „Eink…"
-   * (Critique 2026-07-29). Ohne den Titel reicht der Platz wieder, und die
-   * Leiste kann das reguläre --page-inline-pad tragen - womit auch der
-   * 8px-Versatz zum Body-Inhalt verschwindet. */
+  /* Der Modultitel „Küche" steht mobil nicht: die Bottom-Nav zeigt dasselbe
+   * Wort bereits als aktives Element, und seine ~70px fehlten den vier
+   * Tab-Labels (bei 393px ellipsierten sie zu „Rez…" / „Eink…", Critique
+   * 2026-07-29). So trägt die Leiste das reguläre --page-inline-pad und
+   * fluchtet mit dem Body-Inhalt. */
   .kitchen-tabs-bar .sub-tabs-bar__title {
     display: none;
   }
 
-  /* NATÜRLICHE BREITE, kein Gleichverteilen - die Leiste scrollt lieber, als ein
-   * Label zu kürzen.
+  /* NATÜRLICHE BREITE, kein Gleichverteilen - die Leiste scrollt lieber, als
+   * ein Label zu kürzen. Vier gleich breite Zellen reichen nicht, sobald ein
+   * Tab seine Zustandszahl trägt: der Badge kostet 20-22px aus derselben Zelle,
+   * und „Mahlzeiten" wird gekürzt.
    *
-   * Hier stand `flex: 1 1 0` mit `min-width: 0` plus Ellipse am Label: alle vier
-   * Tabs gleich breit, und wer nicht passt, wird gekürzt. Das ging auf, solange die
-   * Tabs nur Labels trugen (gemessen: 4 × 89px bei 393px, „Mahlzeiten" brauchte
-   * 72px und bekam sie knapp). Mit den Zustandszahlen kostete jeder Badge 20-22px
-   * aus derselben Zelle - bei 393px war „Mahlzeiten" wieder gekürzt (61 von 72),
-   * bei 320px drei von vier Labels.
+   * Die Rechnung: 72 + 55 + 66 + 41 Label + 42 Badge + 16 Polster + 6 Gap =
+   * 298px. Das passt in 320px, und Deutsch ist die längste Locale. Wo es doch
+   * nicht passt (längere Übersetzung, größere Systemschrift), scrollt die
+   * Leiste - sie ist `overflow-x: auto`, trägt die geteilten has-fade-Masken
+   * und holt den aktiven Tab per scrollActiveIntoView() ins Bild.
    *
-   * Die Rechnung ohne Gleichverteilung: 72 + 55 + 66 + 41 Label + 42 Badge + 16
-   * Polster + 6 Gap = 298px. Das passt in 320px, und Deutsch ist die längste
-   * Locale. Wo es doch nicht passt (längere Übersetzung, größere Systemschrift),
-   * scrollt die Leiste - sie ist `overflow-x: auto`, trägt die geteilten
-   * has-fade-Masken und holt den aktiven Tab per scrollActiveIntoView() ins Bild.
-   *
-   * Das folgt derselben Regel, mit der eine Zeile weiter unten das ICON weicht und
-   * nicht das Wort: ein gekürztes „Mahlz…" kostet mehr Orientierung als ein Tab, für
-   * den man wischen muss. */
+   * Das folgt derselben Regel, mit der eine Zeile weiter unten das ICON weicht
+   * und nicht das Wort: ein gekürztes „Mahlz…" kostet mehr Orientierung als ein
+   * Tab, für den man wischen muss. */
   .kitchen-tabs-bar .sub-tab {
     flex: 0 0 auto;
     justify-content: center;
@@ -146,7 +136,7 @@
  *
  * Klebt mit `position: sticky; inset-inline-end: 0` am Ende der scrollbaren
  * Leiste: Tabs können links hinter ihr durchscrollen, die Zone bleibt immer
- * sichtbar. Hintergrund deckt die durchlaufenden Tabs ab; ein schmaler
+ * sichtbar. Liegen Tabs hinter ihr, deckt ihr Hintergrund sie ab; ein schmaler
  * Farbverlauf links davon gibt einen weichen Übergang.
  *
  * Auf dem Desktop (≥ 640 px) ist die Zone ausgeblendet - dort steht die Suche
@@ -220,6 +210,23 @@
     padding-inline-end: var(--page-inline-pad);
     margin-inline-end: calc(-1 * var(--page-inline-pad));
   }
+
+  /* OHNE TABS HINTER IHR DECKT SIE NICHTS AB (#3848). Verborgene Tabs meldet
+   * `has-fade-end` an der Leiste (wireScrollFade). Passt alles oder ist das Ende
+   * erreicht, laege der Grund sonst auf dem letzten Tab und seinem Zaehler. */
+  .kitchen-tabs-bar:not(.has-fade-end) .kitchen-tabs-bar__trailing:not(:empty) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  /* FREIER PLATZ LIEGT VOR DER LUPE, NICHT DAHINTER (#3861). Sie steht auf der
+   * Seitenkante, sonst beruehrte sie die Kapsel eines aktiven "Vorrat". Ohne
+   * Platz waechst die Zone nicht, und der Rand oben bleibt, wie er ist. */
+  .kitchen-tabs-bar__trailing:not(:empty) {
+    flex-grow: 1;
+    justify-content: flex-end;
+  }
+
   .kitchen-tabs-bar__trailing .btn--icon {
     position: relative;
   }
@@ -230,4 +237,4 @@
     inset-block: calc((var(--space-6) - var(--target-base)) / 2);
   }
 }
-} /* @layer legacy */
+} /* @layer components */

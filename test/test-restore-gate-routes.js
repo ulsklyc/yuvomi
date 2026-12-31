@@ -42,6 +42,7 @@ const ROUTE_ALLOWLIST = new Map([
   ['/sw.js', 'Service Worker aus Datei und Release-Stand, keine Datenbank'],
   ['/manifest.webmanifest', 'liest `sync_config.app_name`, faellt bei geschlossener Verbindung im catch auf den Standardnamen zurueck'],
   ['/health', 'Container-Healthcheck, antwortet ohne Datenbank (ein 503 dort liesse Docker den Container waehrend des Restores neu starten)'],
+  ['/.well-known', 'JSON-404 fuer Adressen ohne eigenen Handler (#4165), keine Datenbank'],
   ['/{*path}', 'SPA-Fallback, liefert index.html aus public/'],
 ]);
 
@@ -99,7 +100,7 @@ const dbmod = await import('../server/db.js');
  *
  * Ein Router-Mount, den `needsDatabase()` nicht als Ganzes deckt, zaehlt mit
  * den Routen seines Routers (Mount plus Routenpfad, `kind: 'mounted'`): die
- * sechs ICS-Feeds stehen seit #2810 (Gruppe 13) in server/routes/ics-feeds.js
+ * sieben ICS-Feeds stehen seit #2810 (Gruppe 13) in server/routes/ics-feeds.js
  * unter `app.use('/feed', ...)`, und `/feed` selbst liefert nichts - gedeckt
  * sein muss jede Feed-Adresse darunter.
  */
@@ -163,7 +164,8 @@ test('#2810 die ICS-Feeds unter dem Mount /feed werden einzeln gelesen und sind 
   const feeds = topLevelLayers().filter((/** @type {any} */ l) => l.kind === 'mounted').flatMap((/** @type {any} */ l) => l.paths).sort();
   assert.deepEqual(feeds, [
     '/feed/birthdays/:token.ics', '/feed/calendar/:token.ics', '/feed/cycle/:token.ics',
-    '/feed/inventory-deadlines/:token.ics', '/feed/schedule/:token.ics', '/feed/waste/:token.ics',
+    '/feed/inventory-deadlines/:token.ics', '/feed/meals/:token.ics', '/feed/schedule/:token.ics',
+    '/feed/waste/:token.ics',
   ]);
   assert.ok(feeds.every((/** @type {string} */ path) => needsDatabase(path)), 'jede Feed-Adresse bekommt waehrend eines Restores 503');
 });

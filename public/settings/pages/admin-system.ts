@@ -1,15 +1,17 @@
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t, formatUnit } from '/i18n.js';
-import { esc } from '/utils/html.ts';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { savePreferences } from '/settings/preferences-cache.ts';
 import {
   createInfoList,
   createRetryState,
   createStatusSummary,
-  settingRowHtml,
+  settingRowTemplate,
 } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { dateTimeText } from '/utils/date-format.ts';
+import { showToast } from '/utils/toast-show.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 const APP_NAME_STORAGE_KEY = 'yuvomi-app-name';
@@ -45,8 +47,7 @@ function cachedAppName() {
 }
 
 function renderPage(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionAppName')}</h2>
       <div class="settings-card">
@@ -55,11 +56,11 @@ function renderPage(container: HTMLElement) {
         <form class="settings-form settings-form--compact" id="app-name-form" novalidate autocomplete="off">
           ${/* Eine Zeile der Gruppe (R19, ein Formular-Dialekt). */ ''}
           <div class="row-carrier settings-group">
-            ${settingRowHtml({
+            ${settingRowTemplate({
               label: t('settings.appNameLabel'), labelFor: 'app-name-input',
-              control: `<input class="form-input" type="text" id="app-name-input" maxlength="60"
+              control: html`<input class="form-input" type="text" id="app-name-input" maxlength="60"
               placeholder="${t('settings.appNamePlaceholder')}"
-              value="${esc(cachedAppName() || DEFAULT_APP_NAME)}">`,
+              ${fieldDefault(cachedAppName() || DEFAULT_APP_NAME)}>`,
             })}
           </div>
           <div id="app-name-error" class="form-error" role="alert" hidden></div>
@@ -112,10 +113,6 @@ function buildInfoRows(info: SystemInfo) {
   return rows;
 }
 
-function renderInfo(host: HTMLElement, info: SystemInfo) {
-  host.replaceChildren(createInfoList(buildInfoRows(info)));
-}
-
 function refreshBranding(appName: string) {
   if (appName) safeStorageSet(APP_NAME_STORAGE_KEY, appName);
   else safeStorageRemove(APP_NAME_STORAGE_KEY);
@@ -135,7 +132,7 @@ function bindAppNameEvents(container: HTMLElement) {
       await savePreferences({ app_name: value });
       input.value = value || DEFAULT_APP_NAME;
       refreshBranding(value);
-      window.yuvomi?.showToast(t('settings.appNameSavedToast'), 'success');
+      showToast(t('settings.appNameSavedToast'), 'success');
     } catch (error) {
       errorElement.textContent = errorSentence(error, 'settings.preferenceSaveFailed');
       errorElement.hidden = false;
@@ -182,8 +179,7 @@ async function loadSystemInfo(container: HTMLElement) {
     if (input) input.value = info.app_name;
   }
 
-  renderInfo(host, info);
-  window.lucide?.createIcons({ el: container });
+  draw(host, html`${createInfoList(buildInfoRows(info))}`);
 }
 
 /* --------------------------------------------------------
@@ -383,7 +379,7 @@ function diagnosticsReport(d: Diagnostics) {
  * geklappt hat. Ueber http im Heimnetz gibt es `navigator.clipboard` nicht;
  * dann bleibt der Auswahl-Weg, und dafuer muss das Feld sichtbar sein. Klappt
  * auch der nicht, steht es markiert da. Dasselbe Muster wie `copyFieldValue`
- * (sync-calendar.ts) und `copyInviteLink` (admin-family.ts).
+ * (sync-calendar.ts) und `copyLink` (admin-family/invites.ts).
  * @param {HTMLTextAreaElement} field
  * @param {(visible: boolean) => void} showField
  */
@@ -405,70 +401,35 @@ async function copyReport(field: HTMLTextAreaElement, showField: (visible: boole
 }
 
 /**
- * Knopf und Ausweichfeld. Das Feld erscheint nur, wenn der Browser nicht
- * kopieren kann; dann sagt der Satz darunter, was zu tun ist, und kein Toast
- * daneben - die Flaeche zeigt es schon.
- * @param {string} report
- * @returns {HTMLElement[]}
+ * Die Gruppen, dann Knopf und Ausweichfeld. Das Feld erscheint nur, wenn der
+ * Browser nicht kopieren kann; dann sagt der Satz darunter, was zu tun ist, und
+ * kein Toast daneben - die Flaeche zeigt es schon.
  */
-function createCopyControls(report: string): HTMLElement[] {
-  const actions = document.createElement('div');
-  actions.className = 'settings-form-actions settings-diagnostics__actions';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'btn btn--secondary';
-  const icon = document.createElement('i');
-  icon.dataset.lucide = 'copy';
-  icon.setAttribute('aria-hidden', 'true');
-  button.append(icon, document.createTextNode(` ${t('settings.diagnosticsCopy')}`));
-  actions.append(button);
-
-  const field = document.createElement('textarea');
-  field.className = 'form-input settings-diagnostics__text';
-  field.readOnly = true;
-  field.rows = report.split('\n').length;
-  field.spellcheck = false;
-  field.value = report;
-  field.setAttribute('aria-label', t('settings.diagnosticsTextLabel'));
-  field.setAttribute('aria-describedby', 'system-diagnostics-copy-hint');
-  const hint = document.createElement('p');
-  hint.className = 'form-hint';
-  hint.id = 'system-diagnostics-copy-hint';
-  hint.textContent = t('settings.diagnosticsCopyFailed');
-
-  const showField = (visible: boolean) => {
-    field.hidden = !visible;
-    hint.hidden = !visible;
-  };
-  showField(false);
-
-  button.addEventListener('click', async () => {
+function renderDiagnostics(host: HTMLElement, data: Diagnostics) {
+  const report = diagnosticsReport(data);
+  const copy = async (event: Event) => {
+    // `currentTarget` ist nach dem ersten await weg.
+    const button = event.currentTarget as HTMLButtonElement;
+    const field = host.querySelector<HTMLTextAreaElement>('textarea')!;
+    const hint = host.querySelector<HTMLElement>('#system-diagnostics-copy-hint')!;
+    const showField = (visible: boolean) => {
+      field.hidden = !visible;
+      hint.hidden = !visible;
+    };
     if (!await copyReport(field, showField)) return;
     // Der Auswahl-Weg hat den Fokus ins Feld gelegt; mit dem Feld ginge er verloren.
     if (!field.hidden) button.focus();
     showField(false);
-    window.yuvomi?.showToast(t('settings.diagnosticsCopied'), 'success');
-  });
-
-  return [actions, field, hint];
-}
-
-/**
- * @param {HTMLElement} host
- * @param {Diagnostics} data
- */
-function renderDiagnostics(host: HTMLElement, data: Diagnostics) {
-  const groups = diagnosticsGroups(data, Date.now()).map(({ title, rows }) => {
-    const group = document.createElement('div');
-    group.className = 'settings-diagnostics__group';
-    const heading = document.createElement('h3');
-    heading.className = 'settings-card__title';
-    heading.textContent = title;
-    group.append(heading, createInfoList(rows));
-    return group;
-  });
-  host.replaceChildren(...groups, ...createCopyControls(diagnosticsReport(data)));
-  window.lucide?.createIcons({ el: host });
+    showToast(t('settings.diagnosticsCopied'), 'success');
+  };
+  draw(host, html`${diagnosticsGroups(data, Date.now()).map(({ title, rows }) => html`<div class="settings-diagnostics__group"
+      ><h3 class="settings-card__title">${title}</h3>${createInfoList(rows)}</div>`)
+  }<div class="settings-form-actions settings-diagnostics__actions"
+    ><button type="button" class="btn btn--secondary" @click=${copy}><i data-lucide="copy" aria-hidden="true"></i> ${t('settings.diagnosticsCopy')}</button
+  ></div
+  ><textarea class="form-input settings-diagnostics__text" readonly rows="${report.split('\n').length}" spellcheck="false" hidden .value=${report}
+    aria-label="${t('settings.diagnosticsTextLabel')}" aria-describedby="system-diagnostics-copy-hint"></textarea
+  ><p class="form-hint" id="system-diagnostics-copy-hint" hidden>${t('settings.diagnosticsCopyFailed')}</p>`);
 }
 
 /**
@@ -504,5 +465,4 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   renderPage(container);
   bindAppNameEvents(container);
   await Promise.all([loadSystemInfo(container), loadDiagnostics(container)]);
-  window.lucide?.createIcons({ el: container });
 }

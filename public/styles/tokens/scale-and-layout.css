@@ -1,5 +1,5 @@
 /* Part of tokens.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer tokens {
 :root {
   /* --------------------------------------------------------
    * 7. Overlay / Backdrop
@@ -29,10 +29,9 @@
    * Kontrastring auf dem FAB) blieben wirkungslos. Komponenten schreiben die
    * zwei Zeilen aus; eine begründete Ausnahme setzt NUR --focus-ring-color.
    *
-   * FARBE: die STIMME der App (Eine-Stimme-Regel, DESIGN.md). Hier stand
-   * --active-module-accent - der Ring wechselte damit pro Modul die Farbe und
-   * war die groesste einzelne Fundstelle des Modultons im Chrome: jedes
-   * fokussierbare Element der App haengt an diesem Token.
+   * FARBE: die STIMME der App (Eine-Stimme-Regel, DESIGN.md), nicht der
+   * Modulton: jedes fokussierbare Element der App haengt an diesem Token.
+   *
    * OFFSET: --focus-ring-offset-inset ist für Elemente an einer geclippten
    * Kante — der einzige legitime Grund abzuweichen.
    * -------------------------------------------------------- */
@@ -142,11 +141,18 @@
   --type-caption:              0.8125rem;  /* 13px — Footnote */
   --type-micro:                0.6875rem;  /* 11px — Caption 2 */
 
-  /* --type-login-hero-size ist mit Runde 3 entfallen. Es wuchs auf 48px und
-   * riss damit die Obergrenze der Ueberschriften-Skala (34px, DESIGN.md: die
-   * Display-Stufen sind exklusiv fuer Anzeigewerte auf dem Wandtablet). Die
-   * Anmeldeseite ist keine Ausnahme von der Skala, sondern die erste Seite der
-   * App - sie traegt jetzt --type-page-title wie jede andere. */
+  /* Kein eigener Grad fuer die Anmeldeseite: sie ist die erste Seite der App
+   * und traegt --type-page-title wie jede andere. Die Ueberschriften-Skala
+   * endet bei 34px; die Display-Stufen sind exklusiv fuer Anzeigewerte auf dem
+   * Wandtablet (DESIGN.md). */
+
+  /* The root size under larger text (#2886, reset.css): every rem step grows by it.
+   * The tokens below hold the roles that stay at their default px size (at the 20px root). */
+  --root-size-large: 125%;
+  --type-page-title-large: 1.7rem;     /* 34px at 20px root */
+  --type-toolbar-title-large: 1.1rem;  /* 22px at 20px root */
+  --type-micro-large: 0.55rem;         /* 11px at 20px root */
+  --text-xs-large: 0.6rem;             /* 12px at 20px root */
 
   /* Line-Heights */
   --line-height-tight:   1.21;   /* Large Title 34/41 */
@@ -206,14 +212,10 @@
    *          Icon — nie über die Kante allein.
    *
    *    (b) ist der Kern: EIN LABEL ZU VERLIEREN DARF EIN ZIEL NIE
-   *    VERKLEINERN. Genau das war der Bestand — .cal-toolbar__mine-btn
-   *    schrumpfte unter 640px von einem beschrifteten Chip auf 28x28,
-   *    .perm-seg__opt stand als Icon-Segment auf 34x30. Beides sind
-   *    Reste eines Elements, das sein Label mitgerechnet hatte.
+   *    VERKLEINERN.
    *
-   *    (c) schließt die Lücke, dass es für Icon-Knöpfe gar keine
-   *    Zustandssprache gab: eine Kante liest niemand als „eingeschaltet".
-   *    Das gefüllte Icon ist dieselbe Filled-Variant-Regel, die jeder
+   *    (c), weil eine Kante niemand als „eingeschaltet" liest. Das
+   *    gefüllte Icon ist dieselbe Filled-Variant-Regel, die jeder
    *    ausgewählte Zustand trägt (layout.css) — ein zweiter Kanal, kein
    *    Ersatz für die Fläche.
    *
@@ -238,7 +240,7 @@
    *      erfüllt in der anderen WCAG 2.5.8.
    *
    *      IN EINER REIHE — ein anderes Ziel, das mindestens eine Klasse mit
-   *      ihm teilt, steht weniger als 16px entfernt. Für es gilt allein
+   *      ihm teilt, steht näher als 16px. Für es gilt allein
    *      WCAG 2.5.8: 24x24 CSS-Pixel, oder kein anderes Zielzentrum näher
    *      als 24px (die Spacing-Ausnahme des Standards).
    *
@@ -441,16 +443,18 @@
    * einer schmaleren Bahn als das Lesemass, weil rechts das Detail liest. Die
    * Bahn waechst zwischen den beiden Grenzen mit der Flaeche mit. Die Schwelle,
    * ab der die Detailspalte erscheint, steht als Wert hier, damit sie einen
-   * Namen hat - `@container` kann keine Variable lesen, die Regel in
-   * layout.css schreibt sie deshalb aus, und test:frontend-audit (PAGE-019)
-   * haelt beide gleich.
+   * Namen hat - `@container` kann keine Variable lesen, die Regel in layout.css
+   * schreibt sie deshalb aus, und test:page-frame (PAGE-019) haelt beide
+   * gleich.
+   *
    * 65rem = 1040px Modulflaeche: ein 1280er-Laptop (1060px neben der
-   * Seitenleiste) bekommt Liste + Detail (420 + 24 + ~560), auch mit einer
-   * klassischen 15-17px-Bildlaufleiste an #main-content. Bis R10 stand hier
-   * 75rem, und 1280 fiel auf den Einspalter mit Modal zurueck (A3 P2-2).
+   * Seitenleiste) bekommt Liste + Detail, auch mit einer klassischen
+   * 15-17px-Bildlaufleiste an #main-content; mit 75rem fiele er auf den
+   * Einspalter mit Modal zurueck (A3 P2-2).
+   *
    * MINDESTENS 480px LISTE (R23, D13): mit 420px blieben dem Aufgabentitel bei
-   * 1280 194px, und 11 von 11 Titeln brachen um (Critique G2). Das Detail
-   * behaelt bei 1280 rund 500px; ab 1220px Flaeche traegt die 40-%-Formel. */
+   * 1280 194px, und die Titel braechen um (Critique G2). Das Detail behaelt bei
+   * 1280 rund 500px; ab 1220px Flaeche traegt die 40-%-Formel. */
   --layout-list-min: 30rem;
   --layout-list-max: 32.5rem;
   /* Listenbahn, sobald der Baustein auf der Content-Spalte steht (Modulflaeche
@@ -497,7 +501,7 @@
    *    -Margin oder eine Breitenbegrenzung beisteuern.
    * 2. GENAU EINMAL PRO AHNENKETTE: wer darunter noch einmal horizontal
    *    polstert, addiert die Ränder (16px-Versatz im Budget, #577).
-   * Guard: `page-inline-pad contract` in test/test-frontend-audit.js. */
+   * Guard: die #577-Faelle in test/test-control-cascade-pages.js. */
   --page-inline-pad: max(
     var(--page-gutter),
     calc((100% - var(--content-max-width)) / 2)
@@ -543,7 +547,7 @@
    * und schnitt das Dashboard-Raster mitten in einer Widget-Reihe ab. Nötig ist
    * nicht „nie verdeckt", sondern „nie unerreichbar"; die Begründung samt
    * Messung steht an der Regel in layout.css. ENTFALLEN bleibt --fab-lane
-   * (Guard in test-frontend-audit.js).
+   * (keine Gasse in der Zeile: test-control-cascade-pages.js).
    *
    * AUF DEM TELEFON GIBT ES DIESE ZONE NICHT MEHR (2026-08-10).
    * Der FAB sass dort ueber der Bottom-Nav und hielt sich einen Streifen ueber
@@ -632,6 +636,8 @@
   --sidebar-shadow-dark:   var(--_sidebar-shadow-dark);
   --safe-area-inset-top:    env(safe-area-inset-top, 0px);
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-inset-left:   env(safe-area-inset-left, 0px);
+  --safe-area-inset-right:  env(safe-area-inset-right, 0px);
 
   /* --------------------------------------------------------
    * 14. Übergänge

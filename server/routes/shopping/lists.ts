@@ -102,7 +102,8 @@ export function registerListRoutes(router: any) {
   //        sind alle standardmaessig an)
   // Response: { data: ShoppingList }
   //
-  // KATEGORIE UND HANDSORTIERUNG WERDEN IMMER UEBERNOMMEN - das ist der Punkt
+  // KATEGORIE, HANDSORTIERUNG UND GEPLANTER LADEN (#2825, ein Vorhaben, keine
+  // Kauf-Tatsache) WERDEN IMMER UEBERNOMMEN - das ist der Punkt
   // des Duplizierens, kein Schalter. Was NIE mitkopiert wird, unabhaengig von
   // den Flags:
   //
@@ -155,8 +156,8 @@ export function registerListRoutes(router: any) {
 
       const insertItem = db.get().prepare(`
       INSERT INTO shopping_items
-        (list_id, name, quantity, category, is_checked, notes, url, sort_order)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        (list_id, name, quantity, category, is_checked, notes, url, sort_order, planned_store_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
       for (const item of items) {
         insertItem.run(
@@ -171,6 +172,7 @@ export function registerListRoutes(router: any) {
           // (der neue Zeilen mit sort_order=0 ans Ende ihrer Kategorie stellt) -
           // die Handsortierung IST das, was diese Route verspricht zu erhalten.
           item.sort_order,
+          item.planned_store_id,
         );
       }
       return db.get().prepare('SELECT * FROM shopping_lists WHERE id = ?').get(newListId);

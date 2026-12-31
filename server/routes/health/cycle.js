@@ -189,16 +189,24 @@ function replaceFeelings(database, dayLogId, keys) {
 // ---- Perioden-Episoden ----
 
 // GET /cycle/periods?user_id=&from=&to=
-router.get('/cycle/periods', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+/**
+ * The rows of GET /cycle/periods; also read by GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function listCyclePeriods(viewer, query) {
+  const personId = query.user_id ? parseInt(query.user_id, 10) : null;
   const clause   = visibilityClause('p', viewer, personId);
   const params   = [...clause.params];
   let sql = `SELECT p.* FROM cycle_periods p WHERE ${clause.sql}`;
-  if (req.query.from) { sql += ' AND p.start_date >= ?'; params.push(String(req.query.from)); }
-  if (req.query.to)   { sql += ' AND p.start_date <= ?'; params.push(String(req.query.to)); }
+  if (query.from) { sql += ' AND p.start_date >= ?'; params.push(String(query.from)); }
+  if (query.to)   { sql += ' AND p.start_date <= ?'; params.push(String(query.to)); }
   sql += ' ORDER BY p.start_date DESC, p.id DESC';
-  res.json({ data: db.get().prepare(sql).all(...params) });
+  return db.get().prepare(sql).all(...params);
+}
+
+router.get('/cycle/periods', validateRequest(), (req, res) => {
+  res.json({ data: listCyclePeriods(viewerId(req), req.query) });
 });
 
 // POST /cycle/periods
@@ -277,14 +285,18 @@ router.delete('/cycle/periods/:id', validateRequest(), (req, res) => {
 // ---- Tages-Logs (Upsert je Person/Tag) ----
 
 // GET /cycle/logs?user_id=&from=&to=
-router.get('/cycle/logs', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+/**
+ * The rows of GET /cycle/logs; also read by GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function listCycleLogs(viewer, query) {
+  const personId = query.user_id ? parseInt(query.user_id, 10) : null;
   const clause   = visibilityClause('l', viewer, personId);
   const params   = [...clause.params];
   let sql = `SELECT l.* FROM cycle_day_logs l WHERE ${clause.sql}`;
-  if (req.query.from) { sql += ' AND l.log_date >= ?'; params.push(String(req.query.from)); }
-  if (req.query.to)   { sql += ' AND l.log_date <= ?'; params.push(String(req.query.to)); }
+  if (query.from) { sql += ' AND l.log_date >= ?'; params.push(String(query.from)); }
+  if (query.to)   { sql += ' AND l.log_date <= ?'; params.push(String(query.to)); }
   sql += ' ORDER BY l.log_date DESC, l.id DESC';
   const database = db.get();
   const rows = database.prepare(sql).all(...params);
@@ -297,7 +309,7 @@ router.get('/cycle/logs', validateRequest(), (req, res) => {
   // `IN (...)`).
   const symptomsByLog = symptomsForLogs(database, rows.map((row) => row.id));
   const feelingsByLog = feelingsForLogs(database, rows.map((row) => row.id));
-  res.json({ data: rows.map((row) => {
+  return rows.map((row) => {
     // Vier Felder sind hart privat: unabhängig von `visibility` nur für den
     // Eigentümer selbst sichtbar, auch wenn diese Zeile familienweit geteilt
     // ist - siehe Migration 210's Kommentar und docs/SPEC.md. Sex-Leben
@@ -312,7 +324,11 @@ router.get('/cycle/logs', validateRequest(), (req, res) => {
       feelings: feelingsByLog.get(row.id),
       ...(row.user_id === viewer ? { intimacy, cervix_mucus, lh_test, pregnancy_test } : {}),
     };
-  }) });
+  });
+}
+
+router.get('/cycle/logs', validateRequest(), (req, res) => {
+  res.json({ data: listCycleLogs(viewerId(req), req.query) });
 });
 
 // POST /cycle/logs  (Upsert: ein Eintrag je user_id + log_date)
@@ -442,11 +458,18 @@ function defaultCycleSettings(userId) {
 // Sync (isEligibleCyclePartner()/eligibleCyclePartners() in cycle-reminders.js,
 // EINE Regel statt einer zweiten Abschrift). Ohne dieses Feld muesste das
 // Frontend raten, wer eine Meldung tatsaechlich bekaeme.
-router.get('/cycle/settings', validateRequest(), (req, res) => {
-  const viewer = viewerId(req);
+/**
+ * The answer of GET /cycle/settings; also read by GET /summary (summary.ts).
+ * @param {number} viewer
+ */
+export function readCycleSettings(viewer) {
   const database = db.get();
   const row = database.prepare('SELECT * FROM cycle_settings WHERE user_id = ?').get(viewer);
-  res.json({ data: { ...(row || defaultCycleSettings(viewer)), eligible_partners: eligibleCyclePartners(database, viewer) } });
+  return { ...(row || defaultCycleSettings(viewer)), eligible_partners: eligibleCyclePartners(database, viewer) };
+}
+
+router.get('/cycle/settings', validateRequest(), (req, res) => {
+  res.json({ data: readCycleSettings(viewerId(req)) });
 });
 
 // PUT /cycle/settings

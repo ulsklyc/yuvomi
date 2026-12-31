@@ -1,0 +1,102 @@
+/* The consent page for an AI app (#4196): the page frame, cards and form rows are shared
+   (layout.css); here only what stands between them. */
+@layer pages {
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.connect-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* A host has no place to break; a long one would push the page sideways. No hyphens:
+   the person compares the address, and a hyphen of the browser would be part of it. */
+.connect-who,
+.connect-fact__value {
+  overflow-wrap: anywhere;
+}
+
+.connect-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.connect-fact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-1) var(--space-4);
+}
+
+.connect-fact__label {
+  color: var(--color-text-secondary);
+}
+
+.connect-fact__value {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.connect-fact__value > .form-hint {
+  margin: var(--space-1) 0 0;
+  font-weight: var(--font-weight-regular);
+}
+
+.connect-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  list-style: disc;
+}
+
+/* Refusing is as easy to reach as agreeing: same row, same width. */
+.connect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.connect-actions > .btn {
+  flex: 1 1 8rem;
+  white-space: normal;
+}
+
+/* Stays in the tree while empty, so that its text is announced when it comes. */
+.connect-actions__hint {
+  flex: 1 0 100%;
+}
+
+.connect-actions__hint:empty {
+  margin-block-end: calc(-1 * var(--space-3));
+}
+
+/* A module is one word and its level is short: on a phone, too, they share a line. */
+.connect-card > .form-rows > .form-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.connect-card > .form-rows > .form-row > .form-row__copy > .form-row__label {
+  grid-area: 1 / 1;
+}
+
+.connect-card > .form-rows > .form-row > .form-row__control {
+  grid-area: 1 / 2;
+  justify-content: flex-end;
+  max-inline-size: 62cqi;
+}
+
+/* Beside a phone's margin the label takes a line of its own. */
+@media (max-width: 639px) {
+  .connect-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+}

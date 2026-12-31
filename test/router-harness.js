@@ -69,11 +69,13 @@ export async function openRouterApp(harness, { device = 'desktop', locale = 'de'
   return {
     page,
     stub: app.stub,
+    stubStyle: app.stubStyle,
     hold: app.hold,
     until,
     arrived,
     takeErrors: app.takeErrors,
     takeRequests: () => requests.splice(0),
+    stubScript: app.stubScript,
 
     /** A hard load, as a link from outside or a reload. @param {string} path @param {string} [lands] */
     async load(path, lands = path) {

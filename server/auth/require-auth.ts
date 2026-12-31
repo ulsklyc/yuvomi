@@ -13,6 +13,7 @@
  *                 server/services/display-accounts.js, server/middleware/require-admin.js
  */
 
+import crypto from 'node:crypto';
 import * as db from '../db.js';
 import { generateToken } from '../middleware/csrf.js';
 import { SESSION_MAX_AGE_MS, sessionCookieRefreshDue } from '../utils/session-lifetime.js';
@@ -27,8 +28,11 @@ import { parseScopes } from '../scopes.js';
 import { clientPermissions, resolveRequestModuleAccess } from '../authorize/index.ts';
 import { sendNotAuthenticated } from '../middleware/require-admin.js';
 import { isSplitGuestAccount, splitGuestMayReach } from '../split-guest-scope.js';
+import { accessOfToken, actAsConnection } from '../oauth/access.ts';
+import { carriesInternalPass, scopesForPass, takeInternalPass } from '../oauth/internal-pass.ts';
 import { SESSION_COOKIE, sessionCookieOptions } from './session.ts';
 import type { BetterSQLiteStore } from './session.ts';
+import { TWO_FACTOR_WINDOW_MS } from './limits.ts';
 import {
   authenticateApiToken, deviceMayUseAuthRoute, requestCandidateUserIds, requestHasDeviceCredential, requestTokenScopes,
 } from './tokens.ts';
@@ -71,6 +75,12 @@ type LoginUser = {
 // (Legacy-)Tokens und Session-Auth bleiben unberuehrt. Muss VOR allen Routen
 // dieses Routers registriert sein.
 export function deviceRouteGate(req: any, res: any, next: Next) {
+  // The pass of an internal call (#4197) opens no account route, not even a
+  // public one, and is used up by the attempt.
+  if (carriesInternalPass(req)) {
+    takeInternalPass(req);
+    return sendNotAuthenticated(res);
+  }
   const scopes = requestTokenScopes(req);
   if (scopes != null) {
     return res.status(403).json({ error: 'Token scope does not permit this operation.', code: 403 });
@@ -150,6 +160,18 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
    * Schützt alle API-Routen außer /auth/login.
    */
   function requireAuth(req: any, res: any, next: Next) {
+    // THE PASS OF AN INTERNAL CALL COMES FIRST AND ALONE (#4197): a tool of a
+    // connected AI app calling /api/v1. Not good for exactly this request means
+    // 401, never a look at a token or cookie next to it. Who it is and what they
+    // may do is read now, not taken from the moment the pass was issued.
+    if (carriesInternalPass(req)) {
+      const pass = takeInternalPass(req);
+      const access = pass && accessOfToken(db.get(), pass.tokenHash);
+      if (!access || access.connectionId !== pass.connectionId) return sendNotAuthenticated(res);
+      actAsConnection(db.get(), req, access, scopesForPass(pass, access.scopes));
+      return next();
+    }
+
     const apiToken = authenticateApiToken(req);
     if (apiToken) {
       req.authMethod = 'api_token';
@@ -160,6 +182,9 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
       // Ein verlorenes Telefon erreicht so keine Haushaltsverwaltung. Spaetere
       // Admin-Funktionen in der App oeffnen das mit erneuter Anmeldung, nicht hier.
       req.authDeviceId = apiToken.kind === 'device' ? apiToken.id : null;
+      // The marker every later role question of this request reads (#4174); the
+      // role alone is not enough, requestAsOfNow() re-reads it from `users`.
+      req.authActsAsMember = apiToken.kind === 'device';
       req.authRole = apiToken.kind === 'device' ? 'member' : apiToken.role;
       // null = kein Scoping (voller rollenbasierter Zugriff, Legacy-Token).
       req.authScopes = parseScopes(apiToken.scopes);
@@ -232,10 +257,8 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
 
     // EINE SITZUNG EINES EHEMALIGEN GILT NICHT, AUCH WENN SIE NOCH DASTEHT (#1381).
     // Das Deaktivieren loescht die Sitzungen des Kontos in seiner Transaktion.
-    // Ein Request, der in diesem Moment noch lief und seine Sitzung veraendert
-    // hat, schreibt sie am Ende aber per `INSERT OR REPLACE` zurueck (siehe
-    // `refreshSessionCookieIfDue`). Bei einem geloeschten Konto zeigt so eine
-    // Zeile ins Leere; bei einem deaktivierten zeigte sie auf ein Konto, das es
+    // Eine Zeile kann trotzdem dastehen: aus einer Sicherung, oder weil eine
+    // Anmeldung in diesem Moment noch lief. Sie zeigte auf ein Konto, das es
     // noch gibt - und waere bis zu ihrem Ablauf ein Zugang. Deshalb die eine
     // Abfrage je Request, auf dem Primaerschluessel.
     //
@@ -248,8 +271,7 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
     // (`updateUserRoleSessions`), but a row can still carry `role: 'admin'`
     // afterwards: a login whose `await verifyPassword` spans the demotion writes
     // the role of the user row it loaded before, and `POST /auth/oidc/link/start`
-    // saves the whole session back via `INSERT OR REPLACE` after its own
-    // `await`. So the one lookup per request, on the primary key, returns the
+    // saves the whole session back after its own `await`. So the one lookup per request, on the primary key, returns the
     // role as well - the same query as the active-account check, not a second
     // one. `req.authRole` stays the one address every role check reads;
     // `req.session.role` is still written, but no permission decision reads it.
@@ -289,11 +311,9 @@ export function createRequireAuth({ sessionStore }: { sessionStore: BetterSQLite
    *
    * `req.session` WIRD DABEI NICHT VERAENDERT, und das ist der Kern (Review zu
    * #1407). Eine veraenderte Sitzung nimmt am Ende des Requests `store.set()`,
-   * und das ist ein `INSERT OR REPLACE`: wurde die Sitzung widerrufen, waehrend
-   * dieser Request noch lief (Passwort-Reset, 2FA, `invalidateUserSessions`,
-   * Kontoloeschung), legte es die geloeschte Zeile fuer 90 Tage neu an. Hier
-   * laufen nur `UPDATE ... WHERE sid = ?` - auf eine geloeschte Zeile wirken sie
-   * nicht. `req.session.cookie` darf sich aendern: express-session nimmt das
+   * und das schreibt den Stand vom Anfang des Requests zurueck: eine Rolle, die
+   * inzwischen gewechselt hat, kaeme wieder. Hier laufen nur
+   * `UPDATE ... WHERE sid = ?` auf den Ablauf - eine geloeschte Zeile bleibt weg. `req.session.cookie` darf sich aendern: express-session nimmt das
    * Cookie aus seiner Aenderungspruefung heraus, der Request bleibt auf `touch()`.
    *
    * DER WERT IST DERSELBE SIGNIERTE, DEN DER BROWSER GESCHICKT HAT - wie bei der
@@ -384,6 +404,40 @@ export function setupAuthSession(req: any, res: any, user: { id: number, role: s
   });
 }
 
+/** Which password a waiting sign-in was made with, without keeping its hash in the session. */
+export function passwordProof(passwordHash: string) {
+  return crypto.createHash('sha256').update(String(passwordHash)).digest('hex');
+}
+
+/**
+ * The first step of a sign-in is done, the second factor is still missing. Every
+ * way in (password, passkey, SSO) goes through here: a session of its own, so
+ * nothing of an earlier sign-in in this browser stays next to it, and the
+ * password hash of that moment, so a new password ends the waiting too
+ * (`consumePendingTwoFactor`).
+ */
+export async function beginPendingTwoFactor(req: any, user: { id: number, password_hash: string }) {
+  await new Promise<void>((resolve, reject) => req.session.regenerate(
+    (error: unknown) => (error ? reject(error) : resolve()),
+  ));
+  req.session.pendingTwoFactor = {
+    userId: user.id, expiresAt: Date.now() + TWO_FACTOR_WINDOW_MS, proof: passwordProof(user.password_hash),
+  };
+}
+
+/**
+ * A sign-in the browser was sent to by another page is refused. The app sends
+ * JSON, which another page cannot send without asking first; a form it can.
+ * Browsers name the origin with every form post, so a client without these
+ * headers (a script, a packaged installer) keeps sending what it sends.
+ */
+export function refuseFormFromPage(req: any, res: any, next: () => void) {
+  if (!req.is('json') && (req.get('Origin') || req.get('Sec-Fetch-Site'))) {
+    return res.status(403).json({ error: 'A browser signs in with JSON only.', code: 403, reason: 'json_required' });
+  }
+  next();
+}
+
 /**
  * Die Antwort auf eine geglueckte Anmeldung. Steht einmal, weil sie an zwei
  * Stellen faellig wird: beim Login ohne zweiten Faktor und nach dessen
@@ -452,7 +506,10 @@ const BROWSER_SESSION_REFUSALS = {
   signInChanges: { error: 'Only a signed-in browser session can read sign-in changes.', code: 403, reason: 'browser_session_required' },
   logoutOthers: { error: 'Only a signed-in browser session can sign out other sessions.', code: 403, reason: 'browser_session_required' },
   createApiToken: { error: 'Only a signed-in browser session can create API tokens.', code: 403, reason: 'browser_session_required' },
+  linkSso: { error: 'Only a signed-in browser session can link an SSO account.', code: 403, reason: 'browser_session_required' },
+  twoFactorSetup: { error: 'Only a signed-in browser session can set up two-factor authentication.', code: 403, reason: 'browser_session_required' },
   signOutMember: { error: 'Only a signed-in browser session can sign out a member.', code: 403, reason: 'browser_session_required' },
+  aiConnections: { error: 'Only a signed-in browser session can manage AI app connections.', code: 403, reason: 'browser_session_required' },
 };
 
 /**

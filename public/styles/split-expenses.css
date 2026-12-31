@@ -76,13 +76,11 @@
   overflow-wrap: anywhere;
 }
 
-/* Die Kennzahl-Zeile ist .metric-grid (budget.css). Die frühere eigene
- * .split-summary-card war die dritte von fünf Kartenbauarten im selben Modul
- * (Critique 2026-07-30, P0) - ersatzlos entfallen, das Markup trägt jetzt
- * .metric-card. */
+/* Die Kennzahl-Zeile ist .metric-grid mit .metric-card (panel.css), keine eigene
+ * Kartenbauart (Critique 2026-07-30, P0). */
 
 /* Arbeitsflächen sind opak: Glass bleibt Overlays und Modals vorbehalten
- * (Begründung an .metric-card in budget.css). Diese Datei setzte auf
+ * (Begründung an .metric-card in panel.css). Diese Datei setzte auf
  * denselben Rollen --glass-bg-card und widersprach damit der Regel innerhalb
  * des eigenen Moduls. */
 .split-groups-panel {
@@ -278,8 +276,7 @@
  * Modultoenung: wer mit der Maus ueber die zweite Gruppe fuhr, sah zwei
  * gewaehlte Gruppen. Gewaehlt bleibt die Toenung (wie die Auswahl in jeder
  * Liste + Detail, layout.css); Hover ist die neutrale Flaeche einer Zeile,
- * und nur wo es Hover gibt (Regel am Dateiende - vor einem Raster duerfen
- * hier keine Media-Queries stehen, test:frontend-audit). */
+ * und nur wo es Hover gibt (Regel am Dateiende). */
 .split-group--active {
   background: color-mix(in srgb, var(--module-accent) var(--tint-state), var(--color-surface));
 }
@@ -415,6 +412,13 @@
   align-items: start;
 }
 
+/* The downloads of the group (#2591), under all its sections. */
+.split-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* EIN ABSCHNITT = TITEL AUF DER BUEHNE + ZEILENTRAEGER (R16 Schritt 2b). Der
  * Abschnitt selbst traegt keine Flaeche mehr (vorher `.split-card`: Flaeche,
  * 16px Polster, Titel darin); die Zeilen liegen in einem `.row-carrier` und
@@ -467,6 +471,10 @@
 .split-section-head > * {
   min-width: 0;
   overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
 }
 
 .split-section-head > span {
@@ -601,8 +609,26 @@ button.split-expense:hover {
   flex: 1 1 auto;
 }
 
-.split-reverse-payment {
+.split-reverse-payment,
+.split-add-income {
   flex: 0 0 auto;
+}
+
+.split-activity-item > .split-activity-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.split-activity-item span.split-activity-income {
+  align-self: flex-start;
+  padding: var(--space-0h) var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface-2));
+  font-weight: var(--font-weight-medium);
 }
 
 .split-activity-item--reversed .split-activity-payment {
@@ -908,10 +934,9 @@ button.split-expense:hover {
 }
 
 @container split-page (max-width: 639px) {
-  /* Die Kennzahl-Zeile bricht über .metric-grid (budget.css) um. Die Karte
-     „Aktive Gruppen" ist seit R19 ganz entfallen (split-expenses.js,
-     renderSummary): die Zahl steht am Kopf der Gruppenliste, die sie zaehlt
-     (`.split-panel-count`), mobil wie am Desktop. */
+  /* Die Kennzahl-Zeile bricht über .metric-grid (panel.css) um. Die Zahl der
+     aktiven Gruppen steht am Kopf der Liste, die sie zaehlt
+     (`.split-panel-count`), nicht in einer eigenen Karte (R19). */
   .split-group-header,
   .split-topbar {
     align-items: stretch;

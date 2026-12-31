@@ -136,7 +136,7 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow, ownW
   await page.setViewport(DEVICES[device]);
   await page.emulateTimezone('Europe/Berlin');
   await page.setRequestInterception(true);
-  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module; `held`: waits in the list. @type {Map<string, { status: number, body: unknown, script?: boolean, held?: import('puppeteer').HTTPRequest[] }>} */
+  /** Answers instead of the server, keyed `METHOD pathname`; `script`: the body is a module; `type`: the body is text of this content type; `held`: waits in the list. @type {Map<string, { status: number, body: unknown, script?: boolean, type?: string, held?: import('puppeteer').HTTPRequest[] }>} */
   const stubs = new Map();
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname;
@@ -148,7 +148,8 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow, ownW
       return;
     }
     if (stubbed) {
-      if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
+      if (stubbed.type) req.respond({ status: stubbed.status, contentType: stubbed.type, body: String(stubbed.body) });
+      else if (stubbed.script) req.respond({ status: stubbed.status, contentType: 'text/javascript', body: String(stubbed.body) });
       else req.respond({ status: stubbed.status, contentType: 'application/json', body: JSON.stringify(stubbed.body) });
       return;
     }
@@ -165,6 +166,36 @@ async function openBarePage(harness, { locale, device, signedIn, frozenNow, ownW
     try { localStorage.setItem('yuvomi-locale', l); } catch { /* opaque origin */ }
   }, locale);
   return { page, stubs, errors };
+}
+
+/**
+ * The `hold()` of a page: holds the requests of `method pathname` back. `answer(body, status)`
+ * answers the ones that wait and says how many of them the page still took; `asked()` says how
+ * many wait. A second hold of the same address takes the requests from then on.
+ * @param {Map<string, { status: number, body: unknown, script?: boolean, held?: import('puppeteer').HTTPRequest[] }>} stubs
+ */
+function holder(stubs) {
+  return (/** @type {string} */ method, /** @type {string} */ pathname) => {
+    /** @type {import('puppeteer').HTTPRequest[]} */
+    const held = [];
+    stubs.set(`${method} ${pathname}`, { status: 0, body: null, held });
+    return {
+      asked: () => held.length,
+      /** @param {unknown} body @param {number} [status] */
+      async answer(body, status = 200) {
+        const taken = await Promise.all(held.splice(0).map(async (req) => {
+          if (req.failure()) return false;
+          return req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) }).then(() => true, () => false);
+        }));
+        return taken.filter(Boolean).length;
+      },
+      /** Lets the waiting ones through to the server. */
+      async pass() {
+        stubs.delete(`${method} ${pathname}`);
+        await Promise.all(held.splice(0).map((req) => req.continue().catch(() => {})));
+      },
+    };
+  };
 }
 
 /**
@@ -193,6 +224,9 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], s
 
   return {
     page,
+    /** Holds a request back and answers it later, in the order a case wants. */
+    hold: holder(stubs),
+
     /**
      * Answers `method pathname` with `body` (JSON, status 200 unless named) until `clear()`.
      * @param {string} method @param {string} pathname e.g. '/api/v1/quick-links' @param {unknown} body @param {number} [status]
@@ -259,7 +293,7 @@ export async function openComponentPage(harness, { locale = 'en', styles = [], s
         // Without the app's stylesheets no exit animation ends, and a closed
         // dialog would stay in the document for the next case to find.
         document.querySelectorAll('dialog.modal-overlay').forEach((el) => el.remove());
-      }, ROOT_ID, '/components/modal.js');
+      }, ROOT_ID, '/components/modal/index.js');
     },
 
     async close() {
@@ -304,32 +338,19 @@ export async function openAppPage(harness, { locale = 'en', device = 'desktop', 
     stub(method, pathname, body, status = 200) {
       stubs.set(`${method} ${pathname}`, { status, body });
     },
-    /**
-     * Holds the requests of `method pathname` back. `answer(body, status)` answers the ones that wait
-     * and says how many of them the page still took; `asked()` says how many wait.
-     * @param {string} method @param {string} pathname
-     */
-    hold(method, pathname) {
-      /** @type {import('puppeteer').HTTPRequest[]} */
-      const held = [];
-      stubs.set(`${method} ${pathname}`, { status: 0, body: null, held });
-      return {
-        asked: () => held.length,
-        /** @param {unknown} body @param {number} [status] */
-        async answer(body, status = 200) {
-          const taken = await Promise.all(held.splice(0).map(async (req) => {
-            if (req.failure()) return false;
-            return req.respond({ status, contentType: 'application/json', body: JSON.stringify(body) }).then(() => true, () => false);
-          }));
-          return taken.filter(Boolean).length;
-        },
-        /** Lets the waiting ones through to the server. */
-        async pass() {
-          stubs.delete(`${method} ${pathname}`);
-          await Promise.all(held.splice(0).map((req) => req.continue().catch(() => {})));
-        },
-      };
+    /** Serves `source` as the script at `pathname`, as stubScript() of openComponentPage(). @param {string} pathname @param {string} source */
+    stubScript(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, script: true });
     },
+    /**
+     * Serves `source` as the stylesheet at `pathname`, as the server serves the sheet of an
+     * extension module.
+     * @param {string} pathname @param {string} source
+     */
+    stubStyle(pathname, source) {
+      stubs.set(`GET ${pathname}`, { status: 200, body: source, type: 'text/css' });
+    },
+    hold: holder(stubs),
     /** Errors the page reported since the last `takeErrors()`. */
     takeErrors() {
       return errors.splice(0);

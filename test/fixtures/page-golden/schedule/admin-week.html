@@ -36,23 +36,25 @@
             Heute
           </button>
         </div>
-        <div aria-label="Woche/Tag" class="has-seg-indicator schedule-overview__mode segmented" role="group">
-          <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
-          </span>
-          <button aria-pressed="true" class="is-active segmented__item" data-action="overview-view-mode" data-mode="week" data-seg-active type="button">
-            Woche
-          </button>
-          <button aria-pressed="false" class="segmented__item" data-action="overview-view-mode" data-mode="day" type="button">
-            Tag
+        <div class="schedule-overview__tools">
+          <div aria-label="Woche/Tag" class="has-seg-indicator schedule-overview__mode segmented" role="group">
+            <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+            </span>
+            <button aria-pressed="true" class="is-active segmented__item" data-action="overview-view-mode" data-mode="week" data-seg-active type="button">
+              Woche
+            </button>
+            <button aria-pressed="false" class="segmented__item" data-action="overview-view-mode" data-mode="day" type="button">
+              Tag
+            </button>
+          </div>
+          <button aria-haspopup="dialog" aria-label="Personen vergleichen (1)" class="btn btn--secondary schedule-overview__people" data-action="overview-people" title="Personen vergleichen" type="button">
+            <span class="avatar-stack">
+              <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                A
+              </span>
+            </span>
           </button>
         </div>
-        <button aria-haspopup="dialog" aria-label="Personen vergleichen (1)" class="btn btn--secondary schedule-overview__people" data-action="overview-people" title="Personen vergleichen" type="button">
-          <span class="avatar-stack">
-            <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
-              A
-            </span>
-          </span>
-        </button>
       </div>
       <div class="page-toolbar__actions">
       </div>

@@ -7,7 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { html, nothing } from 'lit-html';
-import { openModal, closeModal, beginModalOpen } from '/components/modal.js';
+import { openModal, closeModal, beginModalOpen } from '/components/modal/index.ts';
 import { state } from '../state.ts';
 import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, nextRewardHint, goalPicker, wireGoalPickers, redeemVerb, dialogBody } from '../common.ts';
 import { LEDGER_ICON, ledgerReason, decayBaseHtml, decayNoteHtml, requestNoteHtml } from '../views/ledger.ts';

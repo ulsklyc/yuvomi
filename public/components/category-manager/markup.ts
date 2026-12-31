@@ -12,6 +12,7 @@ import type { Markup } from '/utils/lit-draw.ts';
 import { colorPickerHtml } from '/utils/color-picker.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import type { CategoryManagerElement } from './index.ts';
+import { addIcon, iconGlyph, shownIcon } from './icons.ts';
 import type { CategoryGroup, CategoryItem } from './types.ts';
 
 /**
@@ -35,11 +36,13 @@ const COLOR_LABEL_KEYS = [
 export function groupSection(m: CategoryManagerElement, g: CategoryGroup): TemplateResult {
   const items = m._inGroup(g.key);
   return html`<section class="cat-group" data-group="${g.key}">
-      ${g.labelKey ? html`<h4 class="cat-group__title">${t(g.labelKey)}</h4>` : nothing}
+      ${g.labelKey ? html`<h3 class="cat-group__title">${t(g.labelKey)}</h3>` : nothing}
       <ul class="cat-list">
         ${items.map((c, i) => categoryRow(m, c, g, i + 1, items.length))}
       </ul>
       ${m._unifiedAdd ? nothing : html`<form class="cat-add-form" data-group="${g.key}" novalidate autocomplete="off">
+        ${m._iconFallback ? html`<button type="button" class="btn btn--ghost btn--icon cat-row__icon-button" data-action="add-icon"
+                aria-label="${t('category.iconNew')}" title="${t('category.iconNew')}"><span data-icon-slot>${iconGlyph(addIcon(m, g.key))}</span></button>` : nothing}
         <input class="form-input" type="text" maxlength="${m._addMaxLength}"
                placeholder="${t(m._addPlaceholderKey)}"
                aria-label="${t(m._addPlaceholderKey)}" />
@@ -155,10 +158,12 @@ function rowHandle(name: string | undefined, cls: string, position: number, tota
  * Fehlen.
  */
 export function rowMark(m: CategoryManagerElement, cat: CategoryItem): Markup {
-  const icon = m._rowIconResolver?.(cat) || cat.icon;
-  // Ohne Palette bleibt es beim nackten Zeichen - fuenf der sechs Aufrufer
-  // zeigen ihre Kategorien nirgends als farbige Marke.
+  const pick = !!m._iconFallback;
+  const icon = pick ? shownIcon(m, cat) : m._rowIconResolver?.(cat) || cat.icon;
+  // Ohne Palette bleibt es beim nackten Zeichen - wer seine Kategorien nirgends
+  // als farbige Marke zeigt. Mit Symbolwahl ist das Zeichen ihr Knopf (#1991).
   if (!m._colors.length) {
+    if (pick) return iconButton(m, cat, 'row-action cat-row__icon-button', nothing);
     return icon
       ? html`<i data-lucide="${icon}" class="cat-row__icon icon-md" aria-hidden="true"></i>`
       : nothing;
@@ -168,10 +173,19 @@ export function rowMark(m: CategoryManagerElement, cat: CategoryItem): Markup {
     : nothing;
   const vivid = cat.color ? ' vivid-mark' : '';
   const style = cat.color ? `--seal-accent:${cat.color}` : nothing;
+  // With the icon choice the strip under the mark holds both, and the mark says so.
+  const label = pick ? t('category.iconAndColorNamed', { name: m._labelResolver(cat) }) : t('category.colorPick');
   return html`
-    <button type="button" class="cat-row__mark${vivid}" data-action="color"
-            aria-expanded="false" aria-label="${t('category.colorPick')}"
-            title="${t('category.colorPick')}" style=${style}>${glyph}</button>`;
+    <button type="button" class="cat-row__mark${pick ? ' cat-row__mark--wide' : ''}${vivid}" data-action="color"
+            aria-expanded="false" aria-label="${label}"
+            title="${label}" style=${style}><span data-icon-slot>${glyph}</span></button>`;
+}
+
+function iconButton(m: CategoryManagerElement, cat: CategoryItem, cls: string, text: string | typeof nothing): TemplateResult {
+  const label = t('category.iconNamed', { name: m._labelResolver(cat) });
+  const busy = m._iconBusy.has(m._keyOf(cat)) ? 'true' : nothing;
+  return html`<button type="button" class="${cls}" data-action="icon" aria-label="${label}" title="${label}"
+            aria-busy=${busy} aria-disabled=${busy}><span data-icon-slot>${iconGlyph(shownIcon(m, cat))}</span>${text}</button>`;
 }
 
 /**
@@ -195,6 +209,7 @@ function colorStrip(m: CategoryManagerElement, cat: CategoryItem): Markup {
   return html`
     <div class="cat-row__colors" hidden>
       ${foreign(colorPickerHtml({ value: cat.color ?? '', label: t('category.colorPick'), options, custom: false, inputClass: 'cat-row__color-value' }))}
+      ${m._iconFallback ? iconButton(m, cat, 'btn btn--secondary cat-row__icon-choose', t('schedule.chooseIcon')) : nothing}
     </div>`;
 }
 

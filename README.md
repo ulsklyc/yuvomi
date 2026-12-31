@@ -26,7 +26,7 @@
     <a href="README.de.md" hreflang="de">Auf&nbsp;Deutsch</a>
   </p>
 
-  <p><b>20</b>&nbsp;modules&nbsp;&nbsp;·&nbsp; <b>27</b>&nbsp;languages&nbsp;&nbsp;·&nbsp; <b>0</b>&nbsp;trackers&nbsp;&nbsp;·&nbsp; <b>1</b>&nbsp;SQLite&nbsp;file&nbsp;&nbsp;·&nbsp; <b>256&nbsp;MB</b>&nbsp;RAM&nbsp;minimum</p>
+  <p><b>20</b>&nbsp;modules&nbsp;&nbsp;·&nbsp; <b>28</b>&nbsp;languages&nbsp;&nbsp;·&nbsp; <b>0</b>&nbsp;trackers&nbsp;&nbsp;·&nbsp; <b>1</b>&nbsp;SQLite&nbsp;file&nbsp;&nbsp;·&nbsp; <b>256&nbsp;MB</b>&nbsp;RAM&nbsp;minimum</p>
 
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark-mobile.webp" width="200">
@@ -113,7 +113,7 @@ All 20 modules, one line each<br>
 | **Notes &amp; Contacts** | Markdown sticky notes with tappable checklists, plus contacts with CardDAV sync and vCard import/export. |
 | **Schedule** | Rotating shifts and fixed weekly timetables, shown as an overlay in the calendar. Off by default. |
 | **Meals** | Weekly drag-and-drop planner with a recipe sidebar and direct export to the shopping list. |
-| **Recipes** | Create and scale recipes, fill meal slots, or mirror a Mealie or Tandoor instance read-only. |
+| **Recipes** | Create and scale recipes, import one from a web page, fill meal slots, or mirror a Mealie or Tandoor instance read-only. |
 | **Shopping** | Shared lists sorted by aisle, with swipe gestures and an import from the meal plan. |
 | **Pantry** | Amounts, storage locations and best-before dates, with a reminder before something expires. |
 | **Housekeeping** | Household staff: schedules, check-in/out, billing, chores and supply requests. |
@@ -121,10 +121,10 @@ All 20 modules, one line each<br>
 | **Documents** | Searchable family files in folders, stored locally, on WebDAV or in Google Drive. |
 | **Inventory** | What you own, with purchase price, warranty, linked receipts, a service log and recurring deadline reminders. Off by default. |
 | **Health** | Per-member vitals, medications, preventive care, labs, activity, cycle tracking, a fasting journal and a nutrition log, with trend charts. |
-| **Birthdays** | Birthdays and optional name days, with calendar entries, ages and reminders. |
-| **Budget** | Income, expenses, accounts, loans, subscriptions and shared expenses with debt simplification. |
+| **Birthdays** | Birthdays, anniversaries and other yearly days, plus optional name days, with calendar entries, ages and reminders. |
+| **Budget** | Income, expenses, accounts, loans, subscriptions, bank export files (CSV) and shared expenses with debt simplification. |
 | **Family** | Member profiles with roles, and invite links where new members pick their own password. |
-| **Reminders** | For tasks, events, medications, warranties, best-before dates, expiring documents and pickups - in-app, push, Gotify, ntfy, webhook or email. |
+| **Reminders** | For tasks, events, planned meals, shifts, medications, warranties, best-before dates, expiring documents, subscription renewals and pickups - in-app, push, Gotify, ntfy, webhook or email. |
 | **API Tokens** | Bearer tokens with an OpenAPI 3.1 spec and a built-in MCP endpoint for AI agents. |
 | **Backup** | Manual and scheduled backups with optional WebDAV upload and pre-restore rollback; a backup from another installation restores right in the browser. |
 
@@ -240,9 +240,9 @@ and the [installation guide](docs/installation.md).
 - **Browsers** - Chrome and Edge 105, Firefox 115, Safari 15.4 and iOS 15.4 or newer. Older Safari and iOS, Chrome before 99 and Firefox before 97 get a page that names these versions; Chrome 99 to 104 and Firefox 97 to 114 start with gaps ([details](docs/installation.md#browser-support)).
 - **Writes** - four volumes you own: data, backups, modules, documents.
 - **Outbound** - on its own, one update check against the GitHub releases API. Block it and nothing breaks, only the hint about a newer version stays away. Everything else reaches out only when you use or switch on a feature that needs it:
-  - **When you use it** - opening the calendar settings loads the list of holiday countries from openholidaysapi.org; finding a logo for a subscription looks up the service's website.
+  - **When you use it** - opening the calendar settings loads the list of holiday countries from openholidaysapi.org; finding a logo for a subscription looks up the service's website, or guesses likely domains from its name.
   - **If the operator turns it on** - fetching your profile picture from Gravatar sends a hash of your email address to gravatar.com or the mirror the operator chose; with web install allowed, an admin can install extension modules from GitHub.
-  - **Once you switch them on** - weather, public holidays, exchange rates, calendar and contact sync, recipe mirrors, Immich, Paperless or Papra, push and notification channels, cloud storage and backup.
+  - **Once you switch them on** - weather, public holidays, exchange rates, calendar and contact sync, calendar and waste feeds, recipe mirrors, Immich, Paperless or Papra, push and notification channels, email, sign-in through an identity provider or Home Assistant, cloud storage and backup.
 - **Your LAN** - calendar subscriptions, notification channels (webhook, Gotify, ntfy), WebDAV document storage, recipe mirrors and waste-collection feeds on private or internal addresses stay blocked until you opt in ([how](docs/installation.md#environment-variables)). Paperless and Papra are the exception, and so are Immich and the WebDAV backup target: they may reach the LAN out of the box.
 - **Your data** - one SQLite file at `/data/yuvomi.db`, plus the folder, WebDAV or Drive if you moved documents there.
 
@@ -253,7 +253,7 @@ and the [installation guide](docs/installation.md).
 
 <br>
 
-> **Health is not a medical device.** No diagnostic claims are made. Health data is sensitive, so enable database encryption (`DB_ENCRYPTION_KEY`, SQLCipher).
+> **Health is not a medical device.** No diagnostic claims are made. Health data is sensitive, so keep database encryption on (`DB_ENCRYPTION_KEY`, SQLCipher).
 
 > **External document storage needs its own backup.** Database backups hold document metadata and links, not binaries stored in a local folder, on WebDAV, or in Google Drive; back up the selected target separately. Yuvomi visibility settings only control access through Yuvomi. Anyone with access to the connected `Yuvomi/Documents` Google Drive folder can view all files stored there.
 

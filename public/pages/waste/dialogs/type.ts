@@ -9,7 +9,9 @@ import { html } from 'lit-html';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, dialogInitialFocus } from '/components/modal/index.ts';
+import { btnLoading, reportFieldErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -185,8 +187,9 @@ export function openTypeModal(type: WasteType | null = null) {
       });
 
       panel.querySelector('#wtm-save')!.addEventListener('click', async () => {
-        const name = panel.querySelector<HTMLInputElement>('#wtm-name')!.value.trim();
-        if (!name) { panel.querySelector<HTMLElement>('#wtm-name')!.focus(); return; }
+        const nameField = panel.querySelector<HTMLInputElement>('#wtm-name')!;
+        const name = nameField.value.trim();
+        if (reportFieldErrors([!name && [nameField, t('common.nameRequired')]])) return;
         const body = {
           name,
           icon: panel.querySelector<HTMLInputElement>('input[name="icon"]')!.value || 'trash-2',
@@ -194,6 +197,7 @@ export function openTypeModal(type: WasteType | null = null) {
           // Stand, mit dem der Dialog geoeffnet wurde, nicht etwa eine leere Farbe.
           color: panel.querySelector<HTMLInputElement>('#wtm-color')?.value || selColor,
         };
+        const stopLoading = btnLoading(panel.querySelector<HTMLButtonElement>('#wtm-save')!);
         const modalContext = captureModalContext();
         try {
           if (isEdit) await api.put(`/waste/types/${type.id}`, body);
@@ -203,6 +207,7 @@ export function openTypeModal(type: WasteType | null = null) {
           refocusAfterRender();
           showToast(t(isEdit ? 'common.savedNamed' : 'common.createdNamed', { name: body.name }), 'success');
         } catch (err) {
+          stopLoading();
           reportError(err);
         }
       });

@@ -414,6 +414,17 @@ test('#1457 Familienkarte: wer auf Reise ist, ist nicht „heute frei"', inBrows
   assert.equal(status, 'Reise', `die laufende Reise ist der Termin von heute, bekam ${status}`);
 }));
 
+test('#4030 family card: an imported occurrence of a birthday stands with the person the birthday names', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+  const page = /** @type {any} */ (dash);
+  const events = [ev(1, 'Feier', '2026-09-24T19:00', '2026-09-24T20:00', { assigned_users: [], birthday_person_ids: [KID.id] })];
+  const html = markupOf(page.renderFamilyWidget([KID], { upcomingEvents: [], familyEvents: events }));
+  assert.match((/family-member__status[^"]*">([^<]*)</.exec(html) || [])[1], /Feier/);
+  const { lanes } = page.buildTodayTimeline({ users: [KID], upcomingEvents: [], familyEvents: events }, { now: new Date() });
+  const [row] = page.buildTodayProgram({ upcomingEvents: events }, { includeTasks: false, includeMeals: false, now: new Date() }).rows;
+  assert.deepEqual(row.people.map((/** @type {any} */ person) => person.id), [KID.id], 'and the wall counts it for them');
+  assert.deepEqual(lanes.filter((/** @type {any} */ lane) => lane.items.length).map((/** @type {any} */ lane) => lane.member?.id), [KID.id], 'and in the lane of that person');
+}));
+
 test('#1457: im Browser entscheidet die Haushaltszone, nicht die Geraetezone', inBrowser('2026-09-24T20:00:00Z', 'Pacific/Honolulu', () => {
   // 10:00 in Honolulu. Beide als Instant, wie synchronisiert.
   const events = [
@@ -2131,7 +2142,7 @@ test('D5: „noch N Termine" steht mit allen Pluralformen in jeder Sprache, der 
   const dir = new URL('../public/locales/', import.meta.url);
   const extra = { cs: ['few', 'many'], pl: ['few', 'many'], ru: ['few', 'many'], uk: ['few', 'many'], ar: ['two', 'few', 'many'] };
   const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
-  assert.equal(files.length, 27);
+  assert.equal(files.length, 28);
   for (const name of files) {
     const lang = name.replace(/\.json$/, '');
     const dashboard = JSON.parse(readFileSync(new URL(name, dir), 'utf8')).dashboard ?? {};
@@ -2507,4 +2518,102 @@ test('D7: das Knie springt nur zur vollen Stunde - dann baut der Minutentakt neu
   assert.notDeepEqual(after, before, 'um 17:00 rueckt das Knie auf 16:00');
   assert.deepEqual(after.slice(0, -1), before.slice(0, -1), 'Vorbedingung: sonst aendert sich um 17:00 nichts');
   assert.deepEqual([before.at(-1), after.at(-1)], [900, 960]);
+}));
+
+// ---------------------------------------------------------------------------
+// #2676: eine Mahlzeit mit eigener Zeit und Dauer. Ohne beide bleibt alles,
+// wie es die Faelle darueber festhalten.
+// ---------------------------------------------------------------------------
+
+const mealTimeline = /** @type {any} */ (dash).buildTodayTimeline;
+const timedLunch = { id: 72, title: 'Linsensuppe', meal_type: 'lunch', start_time: '14:00', duration_minutes: 45 };
+const dayWithTimedLunch = () => ({ todayMeals: [...plannedMeals(['dinner']), timedLunch], upcomingEvents: [], familyEvents: [], urgentTasks: [], users: [] });
+
+test('#2676: die Leiste zeigt die Mahlzeit als Spanne, ohne eigene Zeit bleibt sie ein Punkt', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
+  const items = (mealTimeline(dayWithTimedLunch(), { includeMeals: true })).lanes.flatMap((/** @type {any} */ lane) => lane.items);
+  const [lunch, dinner] = [72, 74].map((id) => items.find((/** @type {any} */ item) => item.id === id));
+  assert.deepEqual([lunch.start, lunch.end, lunch.point, lunch.state], [840, 885, false, 'now']);
+  assert.deepEqual([dinner.start, dinner.point, dinner.rangeLabel], [1110, true, '']);
+  assert.equal(lunch.rangeLabel, `${lunch.timeLabel} - ${lunch.endLabel}`);
+  assert.match(lunch.endLabel, /45/, 'das Ende steht am Block');
+}));
+
+test('#2676: eine Spanne ueber Mitternacht endet auf der Leiste am Tagesende und nennt ihr Ende', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
+  const data = { todayMeals: [{ ...timedLunch, meal_type: 'dinner', start_time: '23:30', duration_minutes: 60 }] };
+  const [late] = (mealTimeline(/** @type {any} */ (data), { includeMeals: true })).lanes.flatMap((/** @type {any} */ lane) => lane.items);
+  assert.deepEqual([late.start, late.end, late.endLabel], [1410, 1440, '']);
+  assert.match(late.rangeLabel, /30/);
+}));
+
+test('#2676: die Zeile im Heute-Blatt sortiert und nennt die eigene Zeit, ohne eine bleibt sie stumm', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
+  const only = { includeTasks: false, includeCalendar: false, now: new Date() };
+  const [own] = /** @type {any} */ (dash.buildTodayProgram(dayWithTimedLunch(), only)).rows;
+  assert.deepEqual([own.title, own.sortKey], ['Linsensuppe', '14:00']);
+  assert.match(own.timeLabel, /14|2:00/);
+  assert.match(own.wallTimeEnd, /45/);
+  const [plain] = /** @type {any} */ (dash.buildTodayProgram(/** @type {any} */ ({ todayMeals: plannedMeals(['lunch']) }), only)).rows;
+  assert.deepEqual([plain.sortKey, plain.timeLabel, plain.wallTimeEnd], ['12:30', '', undefined]);
+}));
+
+for (const [clock, title] of [
+  ['11:00', 'Fruehes Abendessen'], // 17:00: ab Mitternacht zaehlt jede Mahlzeit
+  ['13:00', 'Brunch'],             // Fruehstueck 12:45 laeuft noch
+  ['14:00', 'Fruehes Abendessen'],
+]) {
+  test(`#2676: die naechste Mahlzeit folgt der echten Zeit (${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', () => {
+    const todayMeals = [
+      { id: 2, meal_type: 'dinner', title: 'Fruehes Abendessen', start_time: '17:00' },
+      { id: 1, meal_type: 'breakfast', title: 'Brunch', start_time: '12:45', duration_minutes: 60 },
+    ];
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal.title, clock === '11:00' ? 'Brunch' : title);
+  }));
+}
+
+/* Eigene Zeit neben Vorgabezeiten: die laufende geht vor, und eine, die schon
+ * vorbei ist, bleibt die letzte Auskunft, solange ihr Slot dauert. */
+for (const [day, clock, expected] of /** @type {[string, string, string | null][]} */ ([
+  ['early dinner', '16:50', 'Lunch'],
+  ['early dinner', '17:10', 'Dinner'],
+  ['early dinner', '17:40', 'Dinner'],
+  ['early dinner', '19:00', 'Dinner'],
+  ['early lunch', '11:20', 'Breakfast'],
+  ['early lunch', '11:45', 'Lunch'],
+  ['early lunch', '12:10', 'Dinner'],
+  ['late lunch', '20:00', null],
+])) {
+  test(`#2676: eigene Zeit neben Vorgabezeiten (${day}, ${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', () => {
+    const todayMeals = {
+      'early dinner': [{ id: 1, meal_type: 'lunch', title: 'Lunch' }, { id: 2, meal_type: 'dinner', title: 'Dinner', start_time: '17:00' }],
+      'early lunch': [{ id: 1, meal_type: 'breakfast', title: 'Breakfast' }, { id: 2, meal_type: 'lunch', title: 'Lunch', start_time: '11:30' }, { id: 3, meal_type: 'dinner', title: 'Dinner' }],
+      'late lunch': [{ id: 1, meal_type: 'lunch', title: 'Lunch', start_time: '14:00' }],
+    }[day];
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal?.title ?? null, expected);
+  }));
+}
+
+/* Zwei eigene Zeiten, die sich ueberschneiden (#4067): ab ihrem Beginn steht die
+ * spaetere da; endet sie zuerst, laeuft die fruehere noch und kommt zurueck. */
+for (const [dinnerMinutes, clock, expected] of /** @type {[number, string, string][]} */ ([
+  [60, '17:15', 'Snack'], [60, '17:30', 'Dinner'], [60, '18:15', 'Dinner'], [60, '18:35', 'Dinner'],
+  [30, '17:45', 'Dinner'], [30, '18:15', 'Snack'],
+])) {
+  test(`#4067: zwei eigene Zeiten ueberschneiden sich (Abendessen ${dinnerMinutes} Minuten, ${clock})`, inBrowser(berlinClock(clock).toISOString(), 'Europe/Berlin', () => {
+    const todayMeals = [
+      { id: 1, meal_type: 'snack', title: 'Snack', start_time: '16:00', duration_minutes: 150 },
+      { id: 2, meal_type: 'dinner', title: 'Dinner', start_time: '17:30', duration_minutes: dinnerMinutes },
+    ];
+    assert.equal(/** @type {any} */ (dash.buildTodayHighlights(/** @type {any} */ ({ todayMeals }))).meal?.title, expected);
+  }));
+}
+
+test('#2676: die Zeile an der Wand bleibt bis zum Ende der Mahlzeit und bis zur naechsten in echter Zeit', inBrowser(THU_1430_BERLIN, 'Europe/Berlin', () => {
+  // Mittagessen 14:00-15:45, Snack 15:00: die Suppe bleibt bis 15:45.
+  const meals = [
+    { ...timedLunch, duration_minutes: 105 },
+    { id: 73, title: APFEL, meal_type: 'snack', start_time: '15:00' },
+    ...plannedMeals(['breakfast']),
+  ];
+  assert.deepEqual(wallMealsAt(berlinClock('13:59'), meals), [SUPPE, APFEL, MUESLI], 'Fruehstueck bis 14:00');
+  assert.deepEqual(wallMealsAt(berlinClock('15:44'), meals), [SUPPE, APFEL]);
+  assert.deepEqual(wallMealsAt(berlinClock('15:45'), meals), [APFEL]);
 }));

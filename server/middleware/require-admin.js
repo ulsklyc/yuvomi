@@ -19,7 +19,7 @@
  * requireAdmin unchanged - existing imports stay valid.
  */
 
-import { actorFromRequest, authorize } from '../authorize/index.ts';
+import { actorFromRequest, authorize, requestActsAsMember } from '../authorize/index.ts';
 
 /**
  * The admin verdict of a request. Call it only after requireAuth: the actor is
@@ -130,4 +130,64 @@ export function requireAdmin(req, res, next) {
   const verdict = administerVerdict(req);
   if (verdict.allowed) return next();
   return verdict.reason === 'scope' ? sendScopeRefused(res) : refuseAdmin(req, res);
+}
+
+/**
+ * May the request appoint an administrator, or reach what leads to one: the
+ * admin role and a browser sign-in ('appoint' in server/authorize/modules.ts)?
+ * @param {object} req
+ */
+function appointVerdict(req) {
+  return authorize(actorFromRequest(req), 'appoint', { household: true });
+}
+
+/**
+ * @param {object} req
+ * @returns {boolean}
+ */
+export function mayAppoint(req) {
+  return appointVerdict(req).allowed;
+}
+
+/**
+ * The refusal where `appoint` said no: an administrator without a browser
+ * sign-in hears that, everyone else what requireAdmin answers.
+ * @param {object} req
+ * @param {{ status(code: number): { json(body: unknown): unknown } }} res
+ */
+export function refuseAppoint(req, res) {
+  const { reason } = appointVerdict(req);
+  if (reason === 'browser_session_required') {
+    return res.status(403).json({ error: 'Only a signed-in browser session can do this.', code: 403, reason: 'browser_session_required' });
+  }
+  return reason === 'scope' ? sendScopeRefused(res) : refuseAdmin(req, res);
+}
+
+/**
+ * For a route that is one such act as a whole (restore, database key). Behind
+ * requireAdmin. Where it depends on the input - an account, the mail server -
+ * the handler asks at the write (appointRefusalNow in ./gate-now.js).
+ * @param {object} req
+ * @param {any} res
+ * @param {() => void} next
+ */
+export function requireAppoint(req, res, next) {
+  return mayAppoint(req) ? next() : refuseAppoint(req, res);
+}
+
+/**
+ * For a route that changes how the CALLING account signs in (own password, own
+ * SSO link): an administrator needs a browser sign-in, and a request that acts as
+ * a member (#4174, requestActsAsMember()) never passes, whatever role its account
+ * has - it counts as a member here, so the admin question alone would let an
+ * administrator's through. Everyone else passes. The account and its role come
+ * from the credential, not from the body, so this stands before
+ * validateRequest() - and before the current password is checked.
+ * @param {object} req
+ * @param {any} res
+ * @param {() => void} next
+ */
+export function requireAppointForAdmin(req, res, next) {
+  if (requestActsAsMember(req)) return refuseAppoint(req, res);
+  return !isAdminRequest(req) || mayAppoint(req) ? next() : refuseAppoint(req, res);
 }

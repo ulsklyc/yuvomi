@@ -33,7 +33,7 @@ import { buildDeviceRoutes } from './auth/routes/devices.ts';
 import { buildApiTokenRoutes } from './auth/routes/api-tokens.ts';
 import { buildMeRoutes, buildPasswordRoute, buildProfileRoute, createGravatarRoute } from './auth/routes/profile.ts';
 import {
-  buildUserCreateRoute, buildUserListRoute, buildUserRemovalRoute, buildUserUpdateRoute,
+  buildUserCreateRoute, buildUserListRoute, buildUserReactivationRoute, buildUserRemovalRoute, buildUserUpdateRoute,
 } from './auth/routes/users.ts';
 
 const router = express.Router();
@@ -130,6 +130,8 @@ buildGravatarRoute(router);
 buildPasswordRoute(router, { requireAuth, accountLimits });
 
 buildUserRemovalRoute(router, { requireAuth });
+
+buildUserReactivationRoute(router, { requireAuth });
 
 setInterval(() => {
   try { defaultResetService.cleanupExpired(db.get()); } catch { /* best effort */ }

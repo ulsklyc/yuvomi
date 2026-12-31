@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * EIN ZEILENGERUEST FUER ALLE LISTEN-KACHELN (Critique DW 2026-10-26, DW-P1-4)
  *
@@ -614,14 +614,12 @@
   margin-bottom: var(--space-2);
 }
 
-/* DIE BALKEN DER UEBERSICHT STEHEN, SIE WACHSEN NICHT (DW-P3-10). Einkauf,
- * Budget-Anteil und -Ziel, Belohnung, Dosen und der Zyklusring trugen eine
- * `transition` (bis zu 400ms, `--transition-slow`), die nie lief: der Endwert
+/* DIE BALKEN DER UEBERSICHT STEHEN, SIE WACHSEN NICHT (DW-P3-10): Einkauf,
+ * Budget-Anteil und -Ziel, Belohnung, Dosen und der Zyklusring. Der Endwert
  * steht inline im Markup, und die Flaeche wird neu gezeichnet, nie
- * fortgeschrieben - die gebaute Bewegung, die nie zu sehen ist (chart-motion.ts,
- * `growBars`). `growBars` haette sie belebt, aber mit einem erzwungenen Layout
- * im Aufbau, also genau im Rueckkehr-Fenster, das p3 gekuerzt hat; die
- * Uebersicht ORIENTIERT, sie inszeniert keine Zahlen. Darum gestrichen. */
+ * fortgeschrieben - eine `transition` liefe hier nie. `growBars`
+ * (chart-motion.ts) braeuchte ein erzwungenes Layout im Aufbau, also genau im
+ * Rueckkehr-Fenster; die Uebersicht ORIENTIERT, sie inszeniert keine Zahlen. */
 .shopping-widget-list__bar {
   height: 100%;
   background-color: var(--color-success);
@@ -820,7 +818,8 @@
 .note-item__content .note-md-ul,
 .note-item__content .note-md-ol,
 .note-item__content .note-md-checklist,
-.note-item__content .note-md-quote {
+.note-item__content .note-md-quote,
+.note-item__content .note-md-pre {
   margin: 0;
   padding: 0;
   font-size: inherit;

@@ -20,6 +20,7 @@ import {
   queueTodoDeletions,
   moveShoppingMirror,
 } from '../../services/caldav-todo-outbound.js';
+import { shoppingNameKey } from '../../services/kitchen-handover.js';
 import { mayWriteModule } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
@@ -49,6 +50,14 @@ function listVersion(listId: number) {
     .get(listId)?.version ?? null;
 }
 
+/** The estimate of every unpriced item of a list, by item id. */
+function unpricedEstimates(listId: number): Map<number, number | null> {
+  const rows = db.get()
+    .prepare(`SELECT id, ${ESTIMATED_PRICE_SQL} FROM shopping_items WHERE list_id = ? AND price_cents IS NULL`)
+    .all(listId) as { id: number; estimated_price_cents: number | null }[];
+  return new Map(rows.map((row) => [row.id, row.estimated_price_cents]));
+}
+
 /**
  * Einen Schreibvorgang mit der Laufnummer VOR und NACH ihm einrahmen.
  *
@@ -62,11 +71,21 @@ function listVersion(listId: number) {
  *
  * Kein Transaktionsrahmen noetig: die Aufrufe hier sind synchron, und ein
  * anderer Request kommt zwischen den beiden Lesungen nicht zum Zug.
+ *
+ * `estimates_moved` (#3280): the write changed what another unpriced row of this
+ * list is estimated at. The writer's page only knows its own row, so it has to
+ * reload instead of treating everything up to `after` as already shown.
  */
 function withListChange(listId: number, write: () => any) {
   const before = listVersion(listId);
+  const estimates = unpricedEstimates(listId);
   const result = write();
-  return { result, list_change: { list_id: Number(listId), before, after: listVersion(listId) } };
+  const moved = [...unpricedEstimates(listId)]
+    .some(([id, cents]) => estimates.has(id) && estimates.get(id) !== cents);
+  return {
+    result,
+    list_change: { list_id: Number(listId), before, after: listVersion(listId), ...(moved && { estimates_moved: true }) },
+  };
 }
 
 // --------------------------------------------------------
@@ -111,6 +130,25 @@ function removeShoppingPurchase(database: ReturnType<typeof db.get>, itemId: num
   if (!itemId) return;
   const conn = database || db.get();
   conn.prepare('DELETE FROM shopping_purchases WHERE shopping_item_id = ?').run(itemId);
+}
+
+/**
+ * Validiert eine optionale Shop-ID aus dem Request-Body (`store_id` oder
+ * `planned_store_id`): `null` / `''` leert das Feld, jede andere Eingabe muss
+ * eine positive Ganzzahl sein, die in `shopping_stores` existiert.
+ */
+function parseStoreIdField(raw: unknown, fieldName: 'store_id' | 'planned_store_id'):
+  | { value: number | null; error?: undefined }
+  | { value?: undefined; error: { error: string; code: number; reason?: string } } {
+  if (raw === null || raw === '') return { value: null };
+  const n = bodyId(raw);
+  if (n === null) {
+    return { error: { error: `${fieldName} must be a store id.`, code: 400 } };
+  }
+  if (!db.get().prepare('SELECT 1 FROM shopping_stores WHERE id = ?').get(n)) {
+    return { error: { error: 'Unknown store.', code: 400, reason: 'shopping_store_not_found' } };
+  }
+  return { value: n };
 }
 
 export function registerItemRoutes(router: any) {
@@ -189,21 +227,19 @@ export function registerItemRoutes(router: any) {
     const storeGiven = req.body.store_id !== undefined;
     let storeId = item.store_id;
     if (storeGiven) {
-      const roh = req.body.store_id;
-      if (roh === null || roh === '') storeId = null;
-      else {
-        const n = bodyId(roh);
-        if (n === null) {
-          return res.status(400).json({ error: 'store_id must be a store id.', code: 400 });
-        }
-        // Ein unbekannter Laden wird abgelehnt statt still verworfen: anders als
-        // bei einer Personenauswahl ist das hier ein Aufruffehler - die Liste
-        // der Laeden ist verwaltet und kurz.
-        if (!db.get().prepare('SELECT 1 FROM shopping_stores WHERE id = ?').get(n)) {
-          return res.status(400).json({ error: 'Unknown store.', code: 400, reason: 'shopping_store_not_found' });
-        }
-        storeId = n;
-      }
+      const parsed = parseStoreIdField(req.body.store_id, 'store_id');
+      if (parsed.error) return res.status(parsed.error.code).json(parsed.error);
+      storeId = parsed.value;
+    }
+
+    // Geplanter Laden (#2825): reine Einkaufsabsicht, fliesst nie in store_id
+    // oder shopping_purchases (Kaufhistorie bleibt unveraendert).
+    const plannedStoreGiven = req.body.planned_store_id !== undefined;
+    let plannedStoreId = item.planned_store_id ?? null;
+    if (plannedStoreGiven) {
+      const parsed = parseStoreIdField(req.body.planned_store_id, 'planned_store_id');
+      if (parsed.error) return res.status(parsed.error.code).json(parsed.error);
+      plannedStoreId = parsed.value;
     }
 
     if (!name?.trim()) return res.status(400).json({ error: 'name must not be empty.', code: 400 });
@@ -258,10 +294,10 @@ export function registerItemRoutes(router: any) {
         db.get().prepare(`
         UPDATE shopping_items
         SET is_checked = ?, name = ?, quantity = ?, category = ?, notes = ?, url = ?,
-            price_cents = ?, store_id = ?, list_id = ?
+            price_cents = ?, store_id = ?, planned_store_id = ?, list_id = ?
         WHERE id = ?
       `).run(is_checked ? 1 : 0, name.trim(), quantity ?? null, category, vNotes.value, vUrl.value,
-          priceCents ?? null, storeId ?? null, targetListId, itemId);
+          priceCents ?? null, storeId ?? null, plannedStoreId ?? null, targetListId, itemId);
 
         // Kategoriewechsel heißt Positionswechsel: die Handsortierung zählt je
         // Kategorie (#678), der alte Rang gilt in der neuen Nachbarschaft nicht.
@@ -314,9 +350,9 @@ export function registerItemRoutes(router: any) {
   // --------------------------------------------------------
   // POST /api/v1/shopping/items/undo-transfer
   // Nimmt einen Übertrag aus einem Nachbar-Tab der Küche zurück.
-  // Body: { ids: number[], ingredient_ids?: number[] } - `added_ids` und
-  // `ingredient_ids` aus der Transfer-Antwort.
-  // Response: { data: { removed: number } }
+  // Body: { ids: number[], ingredient_ids?: number[], updated_items?: {id, before, after}[] }
+  // - `added_ids`, `ingredient_ids` und `updated_items` aus der Transfer-Antwort.
+  // Response: { data: { removed: number, restored: number } }
   //
   // Die drei erzeugenden Pfade der Küche (Vorrat, Rezept, Mahlzeit → Einkauf)
   // nehmen über DIESE Route zurück, nicht über N einzelne DELETEs. Zwei Gründe:
@@ -349,7 +385,10 @@ export function registerItemRoutes(router: any) {
     const ingredientIds = Array.isArray(req.body?.ingredient_ids)
       ? req.body.ingredient_ids.map(Number).filter(Number.isInteger)
       : null;
-    if (!ids.length && !ingredientIds?.length) return res.json({ data: { removed: 0 } });
+    // Raised amounts (#2877) go back only where the item still shows the amount
+    // the transfer wrote: what someone changed since stays theirs.
+    const updatedItems: { id: number; before?: string | null; after: string }[] = Array.isArray(req.body?.updated_items) ? req.body.updated_items : [];
+    if (!ids.length && !ingredientIds?.length && !updatedItems.length) return res.json({ data: { removed: 0, restored: 0 } });
 
     // DIESELBE GEGENRICHTUNG (#1290), aber nur fuer den Mahlzeit-Pfad. Die
     // Ruecknahme loescht Einkaufsartikel UND setzt aus Grund 2. oben
@@ -367,7 +406,7 @@ export function registerItemRoutes(router: any) {
       return res.status(403).json({ error: 'Write access to the meal plan is required.', code: 403, reason: 'cross_module_access' });
     }
 
-    const removed = withTx(db.get(), () => {
+    const result = withTx(db.get(), () => {
       const findItem = db.get()
         .prepare('SELECT id, name, added_from_meal FROM shopping_items WHERE id = ?');
       const deleteItem = db.get().prepare('DELETE FROM shopping_items WHERE id = ?');
@@ -388,11 +427,24 @@ export function registerItemRoutes(router: any) {
         if (!ingredientIds && item.added_from_meal) unmarkIngredient.run(item.added_from_meal, item.name);
         count += 1;
       }
-      for (const id of ingredientIds ?? []) unmarkById.run(id);
-      return count;
+      const restore = db.get().prepare('UPDATE shopping_items SET quantity = ? WHERE id = ? AND quantity = ?');
+      let restored = 0;
+      // An amount changed since keeps this transfer's share, so its ingredient is
+      // still on the list: unmarked, the next transfer would add it twice (#3814).
+      const kept = new Set<string>();
+      for (const item of updatedItems) {
+        if (restore.run(item.before ?? null, item.id, item.after).changes) { restored += 1; continue; }
+        const name = findItem.get(item.id)?.name;
+        if (name) kept.add(shoppingNameKey(name));
+      }
+      const findIngredient = db.get().prepare('SELECT name FROM meal_ingredients WHERE id = ?');
+      for (const id of ingredientIds ?? []) {
+        if (!kept.size || !kept.has(shoppingNameKey(findIngredient.get(id)?.name))) unmarkById.run(id);
+      }
+      return { removed: count, restored };
     });
 
-    res.json({ data: { removed } });
+    res.json({ data: result });
   });
 
   // --------------------------------------------------------
@@ -547,10 +599,17 @@ export function registerListItemRoutes(router: any) {
     const errors = collectErrors([vName, vQty, vCat, vNotes, vUrl]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
+    let plannedStoreId: number | null = null;
+    if (req.body.planned_store_id !== undefined) {
+      const parsed = parseStoreIdField(req.body.planned_store_id, 'planned_store_id');
+      if (parsed.error) return res.status(parsed.error.code).json(parsed.error);
+      plannedStoreId = parsed.value;
+    }
+
     const { result, list_change } = withListChange(listId, () => db.get().prepare(`
-    INSERT INTO shopping_items (list_id, name, quantity, category, notes, url)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value));
+    INSERT INTO shopping_items (list_id, name, quantity, category, notes, url, planned_store_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(listId, vName.value, vQty.value, vCat.value || defaultCat, vNotes.value, vUrl.value, plannedStoreId));
 
     const item = db.get()
       .prepare(`SELECT *, ${ESTIMATED_PRICE_SQL} FROM shopping_items WHERE id = ?`)

@@ -35,6 +35,7 @@
       "balance": 0,
       "entryCount": 0,
       "topExpenseCategory": null,
+      "topExpenseCategoryName": null,
       "topExpenseAmount": 0,
       "topExpenses": [],
       "savingsGoal": null
@@ -68,7 +69,8 @@
       "dosesTaken": 0,
       "dosesSkipped": 0,
       "nextDose": null,
-      "lowStockCount": 0
+      "lowStockCount": 0,
+      "caredFor": []
     },
     "fasting": {
       "settings": {

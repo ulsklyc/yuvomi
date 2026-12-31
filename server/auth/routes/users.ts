@@ -15,15 +15,17 @@ import { withTx } from '../../db/tx.ts';
 import { csrfMiddleware } from '../../middleware/csrf.js';
 import { createLogger } from '../../logger.js';
 import { activeAccountSql, isActiveAccount, memberOrderSql } from '../../services/household-members.js';
-import { RemovalRefused, removeUser } from '../../services/user-removal.js';
+import { memberDetailsFor } from '../../services/member-details.js';
+import { reactivateUser, RemovalRefused, removeUser, renewFeedAddresses } from '../../services/user-removal.js';
 import { isDisplayAccount } from '../../services/display-accounts.js';
 import { syncFastingRemindersForUser } from '../../services/fasting-reminders.js';
 import { revokePaymentTasksForUsers } from '../../services/payment-task-audience.js';
 import { isSsoOnlyAccount, OIDC_PASSWORD_SENTINEL, ssoProvider } from '../../services/oidc.js';
 import { hashPassword, normalizePassword } from '../../utils/password.js';
-import { applyChildStartPermissions } from '../../authorize/index.ts';
+import { applyChildStartPermissions, taskReader, taskVisibleWhere } from '../../authorize/index.ts';
 import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
-import { gateRefusalNow } from '../../middleware/gate-now.js';
+import { appointRefusalNow, gateRefusalNow } from '../../middleware/gate-now.js';
+import { emailMatchKey } from '../../utils/email-match.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { actorFor, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import * as passkeys from '../../services/passkeys.js';
@@ -152,7 +154,7 @@ export function buildUserListRoute(targetRouter: TargetRouter, { requireAuth }: 
         WHERE NOT EXISTS (SELECT 1 FROM display_accounts da WHERE da.user_id = users.id)
         ORDER BY ${activeAccountSql('users')} DESC, ${memberOrderSql('users')}
       `).all();
-    res.json({ data: users.map(publicUser) });
+    res.json({ data: users.map(publicUser).map(memberDetailsFor(req)) });
   });
 }
 
@@ -241,7 +243,8 @@ export function buildUserCreateRoute(targetRouter: TargetRouter, { requireAuth }
       // Das Recht gilt am Schreiben, nicht am Eingang (#2947): wer waehrend des
       // Hashens die Administratorrolle verlor, legt kein Konto mehr an.
       const outcome = withTx(db.get(), () => {
-        const refusedNow = gateRefusalNow(db.get(), req, { admin: true });
+        const refusedNow = gateRefusalNow(db.get(), req, { admin: true })
+          ?? appointRefusalNow(db.get(), req, { becomesAdmin: role === 'admin' });
         if (refusedNow) return { refusedNow, created: null };
         const created = db.get()
           .prepare(`
@@ -453,7 +456,15 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
         // Das Recht gilt am Schreiben, nicht am Eingang (#2626, wie POST /users
         // #2947): wer waehrend des Hashens die Administratorrolle verlor oder
         // deaktiviert wurde, schreibt nichts und bekommt die Antwort des Gates.
-        const refusedNow = gateRefusalNow(database, req, { admin: true });
+        // Ein Konto zum Administrator machen und den Zugang eines Administrators
+        // aendern geht nur mit Browser-Anmeldung (`appoint`).
+        const refusedNow = gateRefusalNow(database, req, { admin: true })
+          ?? appointRefusalNow(database, req, {
+            userId,
+            becomesAdmin: nextRole === 'admin',
+            signInChanges: !!newPasswordHash || haLinkChange !== undefined
+              || emailMatchKey(effectiveEmail) !== emailMatchKey(existing.email),
+          });
         if (refusedNow) return { refusedNow };
 
         // Dieselben Gruende wie beim Entfernen (#1909): die Verwaltung sagt den
@@ -484,6 +495,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
           const hadPasskeys = passkeys.count(database, userId) > 0;
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
+          // Not for the own account: that is a password change like any other.
+          if (userId !== req.authUserId) renewFeedAddresses(database, userId);
           if (hadPasskeys) recordSignInChange(database, userId, 'passkeys_removed', userAgent, actor);
           // Ein Passwort fuer ein Konto, das keins hatte, ist ein neuer Anmeldeweg.
           const kind = !passwordChanged ? 'password_removed' : alreadySsoOnly ? 'password_set' : 'password_changed';
@@ -554,6 +567,20 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
   });
 }
 
+/**
+ * How many open tasks are still assigned to `userId`, as far as the caller sees
+ * them: nobody else hands them over after a deactivation (#3783).
+ */
+function openTasksOf(req: any, userId: number): number {
+  const reader = taskReader(req);
+  const row = db.get().prepare(`
+    SELECT COUNT(*) AS n FROM tasks t
+    JOIN task_assignments ta ON ta.task_id = t.id AND ta.user_id = @userId
+    WHERE t.status != 'done' AND t.archived_at IS NULL AND ${taskVisibleWhere(reader, 't')}
+  `).get({ userId, me: reader.userId }) as { n: number };
+  return row.n;
+}
+
 export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
   /**
    * DELETE /api/v1/auth/users/:id
@@ -565,7 +592,8 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
    *   - Sonst wird es geloescht wie bisher.
    *
    * Die Antwort bleibt 200 `{ ok: true }` und sagt zusaetzlich, was geschah.
-   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }] }
+   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }], open_tasks?: number }
+   * `open_tasks` only after deactivating (#3783).
    */
   targetRouter.delete('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
     try {
@@ -604,6 +632,7 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
         log.info('User deactivated instead of deleted', {
           userId, traces: result.traces.map((trace) => `${trace.table}.${trace.column}:${trace.rows}`),
         });
+        return res.json({ ok: true, outcome: result.outcome, traces: result.traces, open_tasks: openTasksOf(req, userId) });
       }
 
       res.json({ ok: true, outcome: result.outcome, traces: result.traces });
@@ -618,5 +647,31 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
       }
       throw err;
     }
+  });
+}
+
+export function buildUserReactivationRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
+  /**
+   * POST /api/v1/auth/users/:id/reactivate
+   * Admin only. Brings a deactivated account back as a member (#3782).
+   * Clears `deactivated_at` and keeps `role = 'member'`. Nothing that
+   * `deactivate()` ended is restored silently.
+   * Response: { user: User }
+   */
+  targetRouter.post('/users/:id/reactivate', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
+    const userId = Number(req.params.id);
+    if (isDisplayAccount(db.get(), userId)) {
+      return res.status(404).json({ error: 'User not found.', code: 404, reason: 'members_member_not_found' });
+    }
+    const outcome = reactivateUser(db.get(), userId);
+    if (outcome === 'not_found') {
+      return res.status(404).json({ error: 'User not found.', code: 404, reason: 'members_member_not_found' });
+    }
+    if (outcome === 'already_active') {
+      return res.status(409).json({ error: 'This account is already active.', code: 409, reason: 'account_already_active' });
+    }
+    log.info('User reactivated', { userId });
+    const updated = adminUserRow(userId);
+    res.json({ user: publicUser(updated) });
   });
 }

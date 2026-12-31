@@ -82,19 +82,10 @@
   max-width: var(--page-measure, none);
 }
 
-/* ER TRÄGT `.filter-chip` (Critique 2026-08-13). Hier stand ein Nachbau, der
- * zehn seiner vierzehn Deklarationen zeichengleich mit der geteilten Regel
- * teilte - und in den übrigen vier war er nicht anders, sondern schlechter:
- * `transition: all` hatte die geteilte Regel ausdrücklich abgeschafft (sie
- * zieht implizit Layout-Eigenschaften mit), und `min-height: 30px` war ein
- * hartkodierter Wert weit unter `--target-lg` - gemessen fiel der Chip am
- * Desktop auf 31px, während jeder andere Filterchip der App 48px hoch ist.
- * Der Aktivzustand war ohnehin Zeichen für Zeichen dieselbe Regel, nur mit
- * `--c-accent` statt `--module-accent` - und `--c-accent` löst laut Kopf
- * dieser Datei genau darauf auf.
- *
- * Was BLEIBT, ist der Seitenraum: der Aktivzustand ließ kurze Labels wie
- * „Alle" bei `--space-3` fast kreisrund wirken (#569). */
+/* ER TRÄGT `.filter-chip` (Critique 2026-08-13): Fläche, Aktivzustand und
+ * Zielgröße kommen aus der geteilten Regel. Hier steht nur der Seitenraum: im
+ * Aktivzustand wirken kurze Labels wie „Alle" bei `--space-3` fast kreisrund
+ * (#569). */
 .contact-filter-chip {
   padding-inline: var(--space-4);
 }
@@ -173,8 +164,8 @@
  * die auch die naechste Bildliste haben wird, keine Eigenheit der Kontakte. */
 
 /* Den Hover-Ton der Zeile setzt glass.css (`.contacts-page .contact-item:hover`).
- * Eine eigene `.contact-item:hover`-Regel stand hier und verlor in `@layer
- * legacy` immer gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
+ * Hier steht keine eigene `.contact-item:hover`: aus `@layer pages` gewaenne
+ * sie gegen die dort in `@layer components`, trotz geringerer Spezifitaet. */
 
 /* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). 500 Kontakte sind 22.000
@@ -257,15 +248,11 @@
   border-radius: var(--radius-md);
 }
 
-/* Der Chevron ist entfallen (Redesign Runde 6, Phase 1). Er stand als letztes
- * Kind des Öffnen-Knopfes, während die Zeilenaktionen als Geschwister daneben
- * liegen - optisch landete er damit in der Zeilenmitte und versprach
- * Navigation, wo die Knöpfe daneben etwas anderes liefern.
- *
- * REGEL, nicht Einzelfall: ein Chevron entfällt, WO eine Zeile eigene Aktionen
- * trägt. Eine Zeile ohne Aktionen darf ihn behalten - dort ist Öffnen das
- * Einzige, was sie tut. Gehalten von `eine Zeile mit eigenen Aktionen
- * verspricht keine Navigation` (test:frontend-audit). */
+/* KEIN CHEVRON AN EINER ZEILE MIT EIGENEN AKTIONEN: neben den Knöpfen läge er in
+ * der Zeilenmitte und verspräche Navigation, wo sie etwas anderes liefern. Eine
+ * Zeile ohne Aktionen darf ihn behalten - dort ist Öffnen das Einzige, was sie
+ * tut. Gehalten von `eine Zeile mit eigenen Aktionen verspricht keine
+ * Navigation` (test:frontend-audit). */
 
 .contact-item__icon {
   width: var(--target-md);
@@ -283,14 +270,11 @@
 }
 
 /* Verknüpfte Haushaltsmitglieder: das Bild oder die Initialen des Menschen, in
- * SEINER Farbe. Fläche und Tinte kommen inline aus den Daten (die Begründung
- * steht an `contactAvatar` in contacts.js), deshalb trägt diese Variante
- * bewusst KEIN `.vivid-mark`: dessen Tinte ist die gemessene für kuratierte
- * Töne, und eine frei gewählte Avatarfarbe braucht die gerechnete.
- *
- * Hier stand bis 2026-08-18 `--cat: var(--c-accent)`, also der Modul-Ton -
- * dieselbe Scheibe für jedes Mitglied, während dieselben Menschen zwei Klicks
- * weiter ihre eigene trugen. */
+ * SEINER Farbe - dieselbe, die er überall in der App trägt. Fläche und Tinte
+ * kommen inline aus den Daten (die Begründung steht an `contactAvatar`,
+ * contacts/common.ts), deshalb trägt diese Variante bewusst KEIN `.vivid-mark`:
+ * dessen Tinte ist die gemessene für kuratierte Töne, und eine frei gewählte
+ * Avatarfarbe braucht die gerechnete. */
 /* Kontakte ohne Konto: Initialen auf neutraler Flaeche (R19) - statt des
  * Kategoriezeichens. Die Personenfarbe gehoert den Haushaltsmitgliedern
  * (oben); ein ausgedachter Ton je Kontakt waere eine zweite Farbsprache. */
@@ -496,8 +480,7 @@
 
 /* Liegt die Fusszeile direkt im Panel (modal.js hebt sie dorthin), gilt die
  * Panel-Fusszeile aus layout.css (`.modal-panel > .modal-panel__footer`): sie
- * steht in `@layer legacy` und schlug die Regel oben dort ueber die
- * Spezifitaet. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
+ * steht in `@layer components`. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
  * dieser Lage Rand, Innenabstand und Abstand der aelteren Schicht zurueck. */
 .modal-panel > .contact-modal__footer {
   border: revert-layer;
@@ -717,12 +700,11 @@
   margin-inline-start: calc(-1 * var(--space-2));
 }
 
-/* SCHMAL STEHT DAS LABEL UNTER DEM WERT (R21 S7, Critique a3). In der
- * 1:1,6-Teilung blieben dem Labelfeld mobil 122px, und sein Platzhalter
- * "Label (z. B. Arbeit)" brauchte 162 - er endete als "Label (z. B. A"; es
- * "Etiqueta (p. ej. trabajo)" noch frueher. Unter 28rem Listenbreite steht
- * das Label deshalb in einer eigenen Zeile unter dem Wert, so breit wie er;
- * Entfernen bleibt neben dem Wert. */
+/* SCHMAL STEHT DAS LABEL UNTER DEM WERT (R21 S7, Critique a3): unter 28rem
+ * Listenbreite in einer eigenen Zeile, so breit wie er; Entfernen bleibt neben
+ * dem Wert. In der 1:1,6-Teilung blieben dem Labelfeld mobil 122px, und sein
+ * Platzhalter "Label (z. B. Arbeit)" braucht 162; "Etiqueta (p. ej. trabajo)"
+ * noch mehr. */
 @container contact-mv (max-width: 27.99rem) {
   .contact-mv-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -765,6 +747,17 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Mit Kopierknopf bricht die Adresse in sich um, nicht der Knopf in eine
+   eigene Zeile (#2535). */
+.contact-detail__value:has(> .row-action) {
+  flex-wrap: nowrap;
+}
+
+.contact-detail__value:has(> .row-action) > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Volle Zeilenhöhe als Trefferfläche: Auf dem Smartphone steht hier die
@@ -910,13 +903,11 @@
   background-color: transparent;
 }
 
-/* DIE SUCHE BLEIBT SCHMALER ALS DIE LISTE, DIE SIE FILTERT - seit der
-   Re-Critique 2026-09-27 (D4) ohne eigene Regel: page-search.css gibt jeder
-   Kopfsuche `--page-search-width` (320px), und die Listenbahn ist nie
-   schmaler als `--layout-list-min` minus ihr Polster (356px). Hier stand eine
-   @container-Kappung auf die Bahnbreite (424px bei 1440), die gegen die
-   Shell-Regel (0,2,1) ohnehin nicht mehr ankam. test-contacts-list-detail.js
-   haelt die Ungleichung. */
+/* DIE SUCHE BLEIBT SCHMALER ALS DIE LISTE, DIE SIE FILTERT - ohne eigene Regel
+   (Re-Critique 2026-09-27, D4): page-search.css gibt jeder Kopfsuche
+   `--page-search-width` (320px), und die Listenbahn ist nie schmaler als
+   `--layout-list-min` minus ihr Polster (480 - 64 = 416px).
+   test:contacts-page haelt die Ungleichung. */
 
 /* IM AUSWAHLMODUS TRITT DAS MENUE AB (R23, Critique G5 P2). Neben Suche,
  * „Abbrechen" und „..." blieben dem Titel bei 390px 108px - „Kont...". Sein

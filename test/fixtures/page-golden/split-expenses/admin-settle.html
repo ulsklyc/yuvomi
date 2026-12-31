@@ -168,40 +168,40 @@
                 <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
                 </i>
               </button>
-              <div aria-label="Weitere Aktionen" class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu">
-                <button class="popover-menu__item" id="split-invite" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="user-plus">
-                  </i>
-                  <span>
-                    Mitglied hinzufügen
-                  </span>
-                </button>
-                <button class="popover-menu__item" id="split-edit-group" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="pencil">
-                  </i>
-                  <span>
-                    Gruppe bearbeiten
-                  </span>
-                </button>
-                <button class="popover-menu__item" id="split-archive-group" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="archive">
-                  </i>
-                  <span>
-                    Gruppe archivieren
-                  </span>
-                </button>
-                <div class="popover-menu__separator" role="separator">
-                </div>
-                <button class="popover-menu__item popover-menu__item--danger" id="split-delete-group" role="menuitem" type="button">
-                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
-                  </i>
-                  <span>
-                    Gruppe löschen
-                  </span>
-                </button>
-              </div>
             </div>
           </section>
+          <div aria-label="Weitere Aktionen" class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu">
+            <button class="popover-menu__item" id="split-invite" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="user-plus">
+              </i>
+              <span>
+                Mitglied hinzufügen
+              </span>
+            </button>
+            <button class="popover-menu__item" id="split-edit-group" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+              </i>
+              <span>
+                Gruppe bearbeiten
+              </span>
+            </button>
+            <button class="popover-menu__item" id="split-archive-group" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="archive">
+              </i>
+              <span>
+                Gruppe archivieren
+              </span>
+            </button>
+            <div class="popover-menu__separator" role="separator">
+            </div>
+            <button class="popover-menu__item popover-menu__item--danger" id="split-delete-group" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Gruppe löschen
+              </span>
+            </button>
+          </div>
           <div class="split-content-grid">
             <section class="split-section split-section--balances">
               <div class="split-section-head">
@@ -452,6 +452,18 @@
               </div>
             </section>
           </div>
+          <div class="split-export">
+            <a class="btn btn--secondary btn--sm" download href="/api/v1/split-expenses/groups/2/export?format=csv">
+              <i aria-hidden="true" class="icon-md" data-lucide="download">
+              </i>
+              CSV exportieren
+            </a>
+            <a class="btn btn--secondary btn--sm" download href="/api/v1/split-expenses/groups/2/export?format=json">
+              <i aria-hidden="true" class="icon-md" data-lucide="download">
+              </i>
+              JSON exportieren
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -632,6 +644,9 @@
               <option value="KRW">
                 KRW
               </option>
+              <option value="KYD">
+                KYD
+              </option>
               <option value="KZT">
                 KZT
               </option>
@@ -755,7 +770,7 @@
               </span>
             </button>
           </div>
-          <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input tabindex="-1" type="file">
+          <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,.odt,.ods,.odp" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input tabindex="-1" type="file">
           <p class="form-hint">
             Ein Nachweis, etwa der Screenshot der Überweisung.
           </p>

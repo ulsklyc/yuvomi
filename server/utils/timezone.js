@@ -62,10 +62,41 @@ function cachedFormatter(cache, tzid, parts) {
  */
 export function isValidTimeZone(zone) {
   if (typeof zone !== 'string' || !zone.trim()) return false;
+  if (VALID_ZONES.has(zone)) return true;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });
-    return true;
   } catch { return false; }
+  if (VALID_ZONES.size >= MAX_VALID_ZONES) VALID_ZONES.clear();
+  VALID_ZONES.add(zone);
+  return true;
+}
+
+// Gemerkt wird nur ein Ja, unter genau der gefragten Schreibweise: ob ICU eine
+// Zone kennt, aendert sich im Prozess nicht. Gedeckelt, weil die Schreibweisen
+// (Gross/klein) von Feeds und Clients kommen.
+const VALID_ZONES = new Set();
+const MAX_VALID_ZONES = 1000;
+
+// Die Systemzone, gemerkt zu genau dem TZ, unter dem sie gelesen wurde. Node
+// setzt die ICU-Vorgabe nur um, wenn jemand `process.env.TZ` schreibt oder
+// loescht - `''` und geloescht sind dabei zwei Zustaende. Der Konstruktor steht
+// im Schluessel, damit ein Test, der ihn ersetzt, seine Antwort bekommt.
+/** @type {{ tz: string|undefined, Format: Intl.DateTimeFormatConstructor, zone: string }|null} */
+let systemZone = null;
+
+function systemTimeZone() {
+  const tz = process.env.TZ;
+  if (systemZone?.tz === tz && systemZone?.Format === Intl.DateTimeFormat) return systemZone.zone;
+  // Auch die System-Zone wird geprüft: ICU meldet für ein TZ, das es nicht
+  // kennt, je nach Plattform `Etc/Unknown` (Windows), und diesen Namen lehnt
+  // Intl.DateTimeFormat selbst als Zone ab.
+  let zone = 'UTC';
+  try {
+    const reported = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (isValidTimeZone(reported)) zone = reported;
+  } catch { /* bleibt UTC */ }
+  systemZone = { tz, Format: Intl.DateTimeFormat, zone };
+  return zone;
 }
 
 /**
@@ -82,13 +113,7 @@ export function isValidTimeZone(zone) {
 export function serverTimeZone() {
   const envTz = (process.env.TZ || '').trim();
   if (envTz && isValidTimeZone(envTz)) return envTz;
-  // Auch die System-Zone wird geprüft: ICU meldet für ein TZ, das es nicht
-  // kennt, je nach Plattform `Etc/Unknown` (Windows), und diesen Namen lehnt
-  // Intl.DateTimeFormat selbst als Zone ab.
-  try {
-    const systemTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return isValidTimeZone(systemTz) ? systemTz : 'UTC';
-  } catch { return 'UTC'; }
+  return systemTimeZone();
 }
 
 /**
@@ -450,13 +475,12 @@ function offsetMinutesAt(utcMs, tzid) {
  * also nicht eindeutig.
  *
  * ZWEI FASSUNGEN, NICHT EINE GEAENDERTE: `localToUTC()` bleibt, wie es ist -
- * ICS-Parser und Outbound verlassen sich auf sein exaktes
- * Ein-Durchgang-Verhalten, und eine Umstellung dort waere eine andere Frage mit
- * anderen Tests. Die Serien-Expansion rechnet die Zeitpunkte ihrer Vorkommen
- * seit #2034 ueber `localToUTCOccurrence()` (unten); nur ihr Tagesschluessel
- * bleibt bis zur Umstellung des Schluesselformats auf `localToUTC()`. Wer die tatsaechliche Minute braucht (eine Erinnerung, die eine
- * Stunde zu frueh oder spaet feuert, ist keine Erinnerung mehr), nimmt diese
- * hier: der Schichtplan-Sync (#786) und der Erinnerungspfad des Kalenders
+ * die gespeicherten Schluessel des ICS-Parsers haengen an seinem exakten
+ * Ein-Durchgang-Verhalten. Die Zeitpunkte selbst rechnen die Serien-Expansion
+ * (#2034), der ICS-Parser und die Faelligkeit einer Aufgabe (#4086) ueber
+ * `localToUTCOccurrence()` (unten). Wer die tatsaechliche Minute braucht (eine
+ * Erinnerung, die eine Stunde zu frueh oder spaet feuert, ist keine
+ * Erinnerung mehr), nimmt diese hier: der Schichtplan-Sync (#786) und der Erinnerungspfad des Kalenders
  * (#1300).
  *
  * Verfahren (der uebliche Zwei-Pass-Fixpunkt): Startschaetzung wie localToUTC,

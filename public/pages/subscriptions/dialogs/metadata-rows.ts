@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, refocusAfterRender, captureModalContext, isOwnModalOpen, beginModalOpen } from '/components/modal.js';
+import { closeModal, captureModalContext, beginModalOpen } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
@@ -97,7 +98,7 @@ export async function saveMetadata(write: () => Promise<unknown>, goneId: number
   // Nur DIESEN Dialog schliessen, und nur ihn neu aufbauen: hat der Nutzer
   // inzwischen einen anderen geoeffnet, schloesse openMetadataModal() ihn
   // ebenso wie ein closeModal() ohne Kontext (#1997).
-  const own = isOwnModalOpen(dialog);
+  const own = dialog.isOpen();
   await closeModal({ force: true, context: dialog });
   // Auch das Laden danach braucht Zeit: was der Nutzer IN DIESER Zeit oeffnet,
   // gehoert ebenso ihm. Der Wunsch, neu aufzubauen, faellt, sobald inzwischen

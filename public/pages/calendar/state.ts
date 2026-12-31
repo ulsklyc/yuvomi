@@ -12,7 +12,7 @@ import { createCalendarLoadCoordinator } from '/utils/calendar-delete.ts';
 // --------------------------------------------------------
 
 /** The view the calendar page shows. */
-export type CalendarView = 'month' | 'week' | 'day' | 'agenda';
+export type CalendarView = 'month' | 'week' | 'blocks' | 'people' | 'day' | 'agenda';
 
 /** The priorities a task can carry (server: TASK_PRIORITIES). */
 export type CalendarTaskPriority = 'urgent' | 'high' | 'medium' | 'low' | 'none';
@@ -30,6 +30,7 @@ export interface CalendarUser {
   id: number;
   display_name: string;
   color?: string | null;
+  avatar_color?: string | null;
   avatar_data?: string | null;
 }
 
@@ -48,6 +49,7 @@ export interface CalendarEvent {
   start_datetime: string;
   end_datetime: string | null;
   all_day: 0 | 1;
+  is_marker?: boolean | 0 | 1;
   icon?: string;
   color?: string | null;
   cal_color?: string | null;
@@ -63,7 +65,14 @@ export interface CalendarEvent {
   created_by?: number;
   provider_status?: string | null;
   external_source?: 'local' | 'google' | 'apple' | 'ics' | 'caldav';
+  /** UID at the provider; a changed occurrence of a mirrored series carries `<uid>::<key>`. */
+  external_calendar_id?: string | null;
+  /** Someone wants it out of iCloud: that waits, or iCloud refused it. Its changes stay here either way. */
+  icloud_removal_pending?: boolean;
+  icloud_removal_refused?: boolean;
   subscription_id?: number | null;
+  /** 0: only the owner of the subscription sees the event, whatever `visibility` says. */
+  subscription_shared?: 0 | 1 | null;
   calendar_ref_id?: number | null;
   source_calendar_ref_id?: number | null;
   source_calendar_name?: string | null;
@@ -73,6 +82,11 @@ export interface CalendarEvent {
   local_calendar_color?: string | null;
   housekeeping_visit_id?: number | null;
   birthday_name?: string;
+  /** The title without the years of this one day (localizeBirthdayEvent); what a form starts from. */
+  plain_title?: string;
+  named_in_birthday?: boolean;
+  /** On an imported occurrence of a birthday (#4030): whom it names. For the person filter, no assignment. */
+  birthday_person_ids?: number[];
   target_google_calendar_id?: string | null;
   target_caldav_account_id?: number | null;
   attachment_document_id: number | null;
@@ -92,6 +106,7 @@ export interface CalendarTask {
   due_date: string | null;
   due_time: string | null;
   archived_at?: string | null;
+  is_routine?: number | boolean;
   assigned_users?: CalendarPerson[];
 }
 
@@ -106,6 +121,9 @@ export interface CalendarLocalCalendar {
   feed_url: string | null;
   event_count: number;
   uploads_to_icloud: boolean;
+  /** What a new event in this calendar starts with (#3793). */
+  default_assignee_user_ids?: number[];
+  default_visibility?: 'all' | 'assignees' | 'private';
 }
 
 /** A public or school holiday from the holiday cache (`GET /calendar/holidays`). */
@@ -116,6 +134,8 @@ export interface CalendarHoliday {
   end_date: string;
   name: string;
   color: string;
+  /** Short codes of the regions with this holiday, sent only when more than one region is configured. */
+  regions?: string[];
 }
 
 /** A custom field of a shift type; shown in the overlay when `show_in_overlay` is set. */
@@ -271,8 +291,9 @@ export interface CalendarPageVars {
   calendarsBtnWidth: number;
   statusTextWidth: number;
   labelFitObserver: { target: HTMLElement; observer: ResizeObserver } | null;
-  periodTitleMeasure: { key: string; px: number };
+  periodTitleMeasure: { key: string; px: Partial<Record<CalendarView, number>> };
   _monthGridResizeObserver: ResizeObserver | null;
+  _blocksResizeObserver: ResizeObserver | null;
   _monthFitRaf: number;
   _neighborTimer: number;
   _monthFocusDate: string | null;
@@ -290,8 +311,10 @@ export interface CalendarPageVars {
 
 /** Functions of a higher part that a lower part calls (`calHooks` below). */
 export interface CalendarHooks {
-  renderView: (() => void) | null;
+  renderView: ((options?: { endSearch?: boolean }) => void) | null;
   renderToolbar: (() => void) | null;
+  renderSidebar: (() => void) | null;
+  syncFilterCount: (() => void) | null;
 }
 
 // --------------------------------------------------------
@@ -416,8 +439,9 @@ export const calState: CalendarPageVars = {
    * (zwoelf Monate, sieben Wochentage) - gemessen einmal je Ansicht, Sprache und
    * Jahr, nicht bei jedem Schritt.
    */
-  periodTitleMeasure: { key: '', px: 0 },
+  periodTitleMeasure: { key: '', px: {} },
   _monthGridResizeObserver: null,
+  _blocksResizeObserver: null,
   _monthFitRaf: 0,
   _neighborTimer: 0,
   // Der Tag, der im Raster den EINEN Tab-Stopp traegt. Er ueberlebt einen
@@ -467,8 +491,15 @@ export const calState: CalendarPageVars = {
  * can run.
  */
 export const calHooks: CalendarHooks = {
-  /** Draws the body of the current view (views/dispatch.ts); called after loads, filters, search and writes. */
+  /**
+   * Draws the body of the current view (views/dispatch.ts); called after loads, filters, search and writes.
+   * A running search keeps the body unless `endSearch` is set (#4038).
+   */
   renderView: null,
   /** Builds the toolbar again (toolbar.ts); called by the sidebar and the filter sheet. */
   renderToolbar: null,
+  /** Draws the sidebar again (sidebar.ts); called when a search starts. */
+  renderSidebar: null,
+  /** The count on the filter button alone (toolbar.ts); called by the sidebar when it comes, goes or is resized during a search. */
+  syncFilterCount: null,
 };

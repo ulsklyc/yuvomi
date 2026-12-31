@@ -2,24 +2,23 @@
  * Module: the Google card of the calendar synchronisation sheet (phase 4, R2)
  * Purpose: connecting, choosing calendars, write protection, syncing and disconnecting; and the way
  *          back once Google refuses the stored login (#2019).
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
-import { navigate } from '/shell/navigation.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { settingSwitchRowTemplate } from '/settings/components.ts';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { googleSetupGuide } from './google-setup.ts';
 import {
   askDeleteMirrored, buildCalendarAssigneeMenu, calendarNameId, calendarSwitched, colorDot, hintLine, isAdmin, mirroredCleanup, providerCard,
-  providerConnectionStatus, savesAtOnce, statusLine, syncButton, SYNC_CALENDAR_HREF, type ApiError, type User,
+  providerConnectionStatus, redrawSheet, savesAtOnce, statusLine, syncButton, type ApiError, type User,
 } from './common.ts';
 
-type GoogleStatus = {
+export type GoogleStatus = {
   configured?: boolean;
   connected?: boolean;
   needsReauth?: boolean;
@@ -57,7 +56,8 @@ function googleFailed(err: unknown) {
   showToast((err as ApiError)?.data?.reason === GOOGLE_REAUTH_REASON ? t('settings.outlookReauthRequired') : errorSentence(err), 'danger');
 }
 
-export function googleProvider(status: GoogleStatus | null | undefined, user: User): HTMLElement {
+/** @param onRefused told once the card stands in its refused state, for the notice at the top of the sheet (#4115). */
+export function googleProvider(status: GoogleStatus | null | undefined, user: User, onRefused: (status: GoogleStatus) => void): HTMLElement {
   const admin = isAdmin(user);
   // Google hat das Token abgelehnt (#2019): derselbe Text wie bei Outlook statt
   // "Verbunden", denn ohne neues OAuth synchronisiert hier nichts mehr.
@@ -75,7 +75,11 @@ export function googleProvider(status: GoogleStatus | null | undefined, user: Us
     // Nur wenn die Karte wirklich neu steht: sonst zeigt der Aufrufer den
     // ursprünglichen Fehler, statt still auf einer veralteten Karte zu bleiben.
     if (!fresh?.needsReauth) return false;
-    card.replaceWith(googleProvider(fresh, user));
+    // Two requests can be refused at once; the second finds the card already replaced.
+    if (card.parentNode) {
+      card.replaceWith(googleProvider(fresh, user, onRefused));
+      onRefused(fresh);
+    }
     return true;
   };
   const googleCall: GoogleCall = async (request) => {
@@ -147,7 +151,7 @@ function disconnectButton(status: GoogleStatus): Markup {
           : t('settings.disconnectedToast', { provider: 'Google Calendar' }),
         'default',
       );
-      navigate(SYNC_CALENDAR_HREF);
+      void redrawSheet();
     } catch (err) {
       showToast(errorSentence(err), 'danger');
     }

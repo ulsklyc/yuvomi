@@ -12,7 +12,7 @@ import { DATE_RE } from '../../api/formats.ts';
 import {
   expandAndResolveEventRows, getUpcomingEvents, hydrateEventAttachmentBodies,
 } from '../../services/calendar-event-reader.js';
-import { SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../services/calendar-events.js';
+import { eventWindowSql, SOURCE_CALENDAR_COLUMNS, SOURCE_CALENDAR_JOIN } from '../../services/calendar-events.js';
 import {
   PAST_SINGLE_EVENT_SQL, buildMatchQuery, eventSearchWindow, resolveEventSearchRows,
 } from '../../services/search.js';
@@ -23,6 +23,8 @@ import {
   VALID_SOURCES, ASSIGNED_USERS_SQL, getUserId, serializeEvents,
 } from './helpers.js';
 import { todayKey } from '../../utils/timezone.js';
+import { peopleOfImportedBirthdays } from '../../services/birthday-people.ts';
+import { sqlInList } from '../../utils/sql-in-list.ts';
 import { birthdaysSwitchedOff, notBirthdayEventSql } from '../../services/household-modules.js';
 
 const router = express.Router();
@@ -47,6 +49,7 @@ router.get('/', validateRequest(), (req, res) => {
   if (!DATE_RE.test(from) || !DATE_RE.test(to))
     return res.status(400).json({ error: 'from and to must be in YYYY-MM-DD format.', code: 400 });
 
+  const reachable = eventWindowSql(from, to, { endless: true });
   let sql = `
     SELECT e.*,
            u_assigned.display_name AS assigned_name,
@@ -63,6 +66,7 @@ router.get('/', validateRequest(), (req, res) => {
            -- sichtbar die Farbe seiner Quelle und konnte sie nirgends nennen.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
            ${localCalendarColorSql()} AS local_calendar_color,
@@ -71,7 +75,7 @@ router.get('/', validateRequest(), (req, res) => {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL}
     FROM calendar_events e
     LEFT JOIN users u_assigned ON u_assigned.id = e.assigned_to
@@ -82,7 +86,8 @@ router.get('/', validateRequest(), (req, res) => {
     LEFT JOIN ics_subscriptions isub ON isub.id = e.subscription_id
     LEFT JOIN birthdays bd ON bd.calendar_event_id = e.id
     LEFT JOIN birthdays nd ON nd.name_day_calendar_event_id = e.id
-    WHERE (
+    WHERE ${reachable.sql}
+    AND (
       (e.recurrence_rule IS NULL AND
         DATE(e.start_datetime) <= ? AND
         (e.end_datetime IS NULL OR DATE(e.end_datetime) >= ?))
@@ -91,7 +96,7 @@ router.get('/', validateRequest(), (req, res) => {
     )
     AND ${readerVisibleWhere(reader, 'ics_subscriptions', 'e', '?')}
   `;
-  const params = [to, from, to, ...readerBinds(reader, 'ics_subscriptions')];
+  const params = [...reachable.params, to, from, to, ...readerBinds(reader, 'ics_subscriptions')];
 
   // Sichtbarkeit (#474): eigene + für alle sichtbare + zugewiesene-sichtbare.
   // A paired display reads under the wall rule (rowReader).
@@ -107,8 +112,11 @@ router.get('/', validateRequest(), (req, res) => {
   if (birthdaysSwitchedOff(db.get())) sql += ` AND ${notBirthdayEventSql('e')}`;
 
   if (req.query.assigned_to) {
-    sql += ' AND EXISTS (SELECT 1 FROM event_assignments ea WHERE ea.event_id = e.id AND ea.user_id = ?)';
-    params.push(parseInt(req.query.assigned_to, 10));
+    const person = parseInt(req.query.assigned_to, 10);
+    // An imported occurrence of a birthday counts for the people it names (#4030).
+    const named = sqlInList([...peopleOfImportedBirthdays(db.get())].filter(([, people]) => people.includes(person)).map(([id]) => id));
+    sql += ` AND (EXISTS (SELECT 1 FROM event_assignments ea WHERE ea.event_id = e.id AND ea.user_id = ?) OR e.id IN (${named.sql}))`;
+    params.push(person, named.param);
   }
 
   if (req.query.source && VALID_SOURCES.includes(req.query.source)) {
@@ -116,7 +124,7 @@ router.get('/', validateRequest(), (req, res) => {
     params.push(req.query.source);
   }
 
-  sql += ' ORDER BY e.start_datetime ASC, e.all_day DESC';
+  sql += ' ORDER BY +e.start_datetime ASC, e.all_day DESC, e.id';
 
   const database = db.get();
   const rawEvents = database.prepare(sql).all(...params);
@@ -215,6 +223,7 @@ router.get('/search', validateRequest(), (req, res) => {
            -- sichtbar die Farbe seiner Quelle und konnte sie nirgends nennen.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
            ${localCalendarColorSql()} AS local_calendar_color,
@@ -223,7 +232,7 @@ router.get('/search', validateRequest(), (req, res) => {
            CASE WHEN bd.year_unknown = 1 THEN NULL ELSE bd.birth_date END AS birthday_date,
            nd.name_day   AS name_day,
            CASE WHEN nd.id IS NOT NULL THEN 'name_day'
-                WHEN bd.id IS NOT NULL THEN 'birthday' END AS birthday_event_kind,
+                WHEN bd.id IS NOT NULL THEN bd.kind END AS birthday_event_kind,
            ${ASSIGNED_USERS_SQL}
     FROM search_index s
     JOIN calendar_events e ON e.id = s.entity_id

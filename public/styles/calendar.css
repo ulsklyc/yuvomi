@@ -4,15 +4,18 @@
  * Abhängigkeiten: tokens.css, layout.css, time-grid.css (geteiltes Zeitraster)
  */
 @import url('/styles/time-grid.css');
+@import url('/styles/comments.css');
 
 /* THE LIST OF THE PARTS of this sheet (styles/calendar/), in cascade order. The build joins them into one
    file (scripts/build/css-parts.ts). No rule goes here: put it into the part it belongs to. */
 @import url('/styles/calendar/page.css');
 @import url('/styles/calendar/toolbar.css');
 @import url('/styles/calendar/views.css');
+@import url('/styles/calendar/people.css');
 @import url('/styles/calendar/agenda-and-search.css');
 @import url('/styles/calendar/event-dialog.css');
 @import url('/styles/calendar/all-day.css');
 @import url('/styles/calendar/layers.css');
 @import url('/styles/calendar/month-mobile.css');
 @import url('/styles/calendar/filter.css');
+@import url('/styles/calendar/blocks.css');

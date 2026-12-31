@@ -2,7 +2,7 @@
  * Modul: Login-Seite
  * Zweck: Anmeldeformular mit Username/Passwort, Fehlerbehandlung, Session-Start
  * Abhängigkeiten: /api.js, /utils/passkeys.ts, /i18n.js, /utils/lit-draw.ts, /utils/auth-ui.ts,
- *                 /shell/navigation.ts
+ *                 /shell/navigation.ts, /utils/account-storage.ts, /utils/connect-return.ts
  *
  * Gezeichnet mit lit-html (docs/frontend-templates.md). Kopf und Fehlerfeld
  * kommen als Templates aus utils/auth-ui.ts; das Pfeil-Symbol des
@@ -16,6 +16,9 @@ import { t } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
 import { authHero, authError, wirePasswordToggle, showAuthError } from '/utils/auth-ui.ts';
 import { navigate } from '/shell/navigation.ts';
+import { dropDeviceChoices } from '/utils/account-storage.ts';
+import { connectIdOfSignIn, pathAfterSignIn, signInPath, ssoStartPath } from '/utils/connect-return.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 
 /** Was `/auth/oidc/config` über die Anmeldewege sagt. */
 interface OidcConfig {
@@ -52,7 +55,11 @@ function setAppBranding(appName: unknown) {
 
 /** Rendert die Login-Seite in den gegebenen Container. */
 export async function render(container: HTMLElement): Promise<void> {
+  dropDeviceChoices();
   const storedAppName = getStoredAppName();
+  // Die Verbindungsanfrage, fuer die sich jemand anmeldet (#4166). Sie bleibt in
+  // der Adresse stehen, damit Neuladen und Neuzeichnen sie nicht verlieren.
+  const connectId = connectIdOfSignIn(location.search);
 
   // SSO-Kapabilität VOR dem ersten Paint ermitteln, damit der SSO-Block nicht
   // nachträglich einspringt und das zentrierte Formular verschiebt (Layout-Shift).
@@ -81,7 +88,7 @@ export async function render(container: HTMLElement): Promise<void> {
         ${!passwordLoginEnabled ? html`
         <div class="auth-form" id="sso-only-block">
           <p class="auth-form__sso-only">${t('login.ssoOnlyHint')}</p>
-          <a href="/api/v1/auth/oidc/start" class="btn btn--primary auth-form__submit">${ssoLabel}</a>
+          <a href=${safeUrl(ssoStartPath(connectId))} class="btn btn--primary auth-form__submit">${ssoLabel}</a>
           ${guestPasswordLoginEnabled ? html`
           <p class="auth-form__forgot">
             <button type="button" class="auth-linkish" id="show-password-form">${t('login.guestPasswordLogin')}</button>
@@ -127,7 +134,7 @@ export async function render(container: HTMLElement): Promise<void> {
           </button>
           ${ssoEnabled && passwordLoginEnabled ? html`
           <div class="auth-divider">${t('login.orDivider')}</div>
-          <a href="/api/v1/auth/oidc/start" class="btn btn--secondary auth-form__submit">${ssoLabel}</a>
+          <a href=${safeUrl(ssoStartPath(connectId))} class="btn btn--secondary auth-form__submit">${ssoLabel}</a>
           ` : nothing}
           <p class="auth-form__forgot" hidden>
             <a href="/forgot-password" data-link>${t('login.forgotPassword')}</a>
@@ -151,8 +158,8 @@ export async function render(container: HTMLElement): Promise<void> {
   // Anmeldeformular und wuesste nicht, dass ihm nur noch der Code fehlt.
   if (new URLSearchParams(location.search).has('two_factor')) {
     // Die Marke aus der Adresszeile nehmen, damit ein Neuladen sie nicht wiederholt.
-    history.replaceState(null, '', location.pathname);
-    renderSecondFactor(container, { recoveryAvailable: true });
+    history.replaceState(null, '', connectId ? signInPath(connectId) : location.pathname);
+    renderSecondFactor(container, { recoveryAvailable: true, connectId });
     return;
   }
 
@@ -265,10 +272,10 @@ export async function render(container: HTMLElement): Promise<void> {
       // schickt statt des Nutzers nur diese Marke. Das Formular tritt zurueck
       // und macht der Code-Eingabe Platz.
       if (result?.twoFactorRequired) {
-        renderSecondFactor(container, { recoveryAvailable: result.recoveryAvailable === true });
+        renderSecondFactor(container, { recoveryAvailable: result.recoveryAvailable === true, connectId });
         return;
       }
-      navigate('/', result.user);
+      navigate(pathAfterSignIn(connectId), result.user);
     } catch (caught) {
       const err = caught as LoginFailure;
       // Die Seite hat sich fuer das Formular entschieden, der Server lehnt es
@@ -342,12 +349,12 @@ export async function render(container: HTMLElement): Promise<void> {
     });
   }
 
-  void enablePasskeySignIn(container, form);
+  void enablePasskeySignIn(container, form, connectId);
 
 }
 
 /** Enables the separate username-less sign-in after password submission is wired. */
-async function enablePasskeySignIn(container: HTMLElement, form: Element | null) {
+async function enablePasskeySignIn(container: HTMLElement, form: Element | null, connectId: string | null) {
   if (!passkeysSupported()) return;
   try {
     const { data: state } = await api.get('/auth/passkeys/config');
@@ -364,8 +371,8 @@ async function enablePasskeySignIn(container: HTMLElement, form: Element | null)
           const { data: options } = await api.post('/auth/passkeys/login/options', {});
           const credential = await usePasskey(options);
           const result = await auth.loginWithPasskey(credential);
-          if (result.twoFactorRequired) renderSecondFactor(container, { recoveryAvailable: result.recoveryAvailable === true });
-          else navigate('/', result.user);
+          if (result.twoFactorRequired) renderSecondFactor(container, { recoveryAvailable: result.recoveryAvailable === true, connectId });
+          else navigate(pathAfterSignIn(connectId), result.user);
         } catch (failure) { showAuthError(error, passkeyErrorText(failure)); }
         finally { button.disabled = false; }
       });
@@ -384,7 +391,7 @@ async function enablePasskeySignIn(container: HTMLElement, form: Element | null)
  * Absenden sich bezieht - und der Passwortmanager wuerde ein zweites Mal
  * anbieten, dieselben Zugangsdaten zu speichern.
  */
-function renderSecondFactor(container: HTMLElement, { recoveryAvailable }: { recoveryAvailable: boolean }) {
+function renderSecondFactor(container: HTMLElement, { recoveryAvailable, connectId }: { recoveryAvailable: boolean; connectId: string | null }) {
   const card = container.querySelector('.auth-card');
   if (!card) return;
 
@@ -413,7 +420,7 @@ function renderSecondFactor(container: HTMLElement, { recoveryAvailable }: { rec
         <span class="auth-btn__label">${t('login.twoFactorSubmit')}</span>
       </button>
       <p class="auth-form__forgot">
-        <a href="/login" data-link>${t('login.twoFactorCancel')}</a>
+        <a href=${safeUrl(signInPath(connectId))} data-link>${t('login.twoFactorCancel')}</a>
       </p>
     </form>
   `);
@@ -452,7 +459,7 @@ function renderSecondFactor(container: HTMLElement, { recoveryAvailable }: { rec
 
     try {
       const result = await auth.verifyTwoFactor(code);
-      navigate('/', result.user);
+      navigate(pathAfterSignIn(connectId), result.user);
     } catch (caught) {
       const err = caught as LoginFailure;
       // 401 heisst hier zweierlei: falscher Code oder abgelaufener Wartezustand.

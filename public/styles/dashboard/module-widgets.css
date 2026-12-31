@@ -1,5 +1,5 @@
 /* Part of dashboard.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer pages {
 /* --------------------------------------------------------
  * Belohnungen-Widget: der eigene Weg zur Praemie
  *
@@ -487,6 +487,83 @@
   height: 16px;
 }
 
+.health-widget__care,
+.metric-card__care {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.health-widget__care-row,
+.metric-card__care-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--target-base);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  font-size: var(--type-secondary);
+}
+
+@media (hover: hover) {
+  .health-widget__care-row:hover,
+  .metric-card__care-row:hover {
+    background: var(--color-surface-3);
+  }
+}
+
+.health-widget__care-name,
+.metric-card__care-name {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* A long name is cut, the number of open doses never is. */
+.health-widget__care-count,
+.metric-card__care-count {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.health-widget__care-next,
+.metric-card__care-next {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  margin-inline-start: auto;
+}
+
+.health-widget__care-chevron {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+}
+
+.metric-card--health-care {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.metric-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: inherit;
+  text-decoration: none;
+}
+
 /* Zyklus-Widget (owner-only, opt-in): Mini-Fortschrittsring + Phase + nächste Periode.
    Kompakte Vorhersage-Kachel — bewusst horizontal (2×1), analog zum Health-Widget. */
 .cycle-widget {
@@ -576,7 +653,7 @@
   padding: var(--space-1h) var(--space-2h);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-warning) var(--tint-surface), transparent);
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
   font-size: var(--type-secondary);
   font-weight: var(--font-weight-medium);
   align-self: flex-start;
@@ -798,6 +875,32 @@
   .today-cockpit-card__value {
     -webkit-line-clamp: 1;
     line-clamp: 1;
+  }
+}
+
+/* One word such as "Tomatensuppe" is wider than the column between seal and time
+ * here: two lines, parted at a syllable, instead of a cut word (#4013). */
+@container today-cockpit (max-width: 327px) {
+  .today-cockpit-card__value {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+  }
+}
+
+@container today-cockpit (max-width: 387px) {
+  html[data-large-text] .today-cockpit-card__value {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
   }
 }
 

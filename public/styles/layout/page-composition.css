@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * PAGE COMPOSITION SYSTEM (PAGE-COMPOSITION.md)
  *
@@ -312,7 +312,7 @@
  * keine Entscheidung, sondern ein Zwischenstand: es liess bei 1440px 228px
  * leer, ohne dass die Flaeche etwas trug. Keine Kernseite fuehrt es mehr;
  * `.app-page--data` bleibt nur fuer Erweiterungs-Manifeste, die es erklaeren
- * (PAGE-COMPOSITION.md). Guard: PAGE-017 bis PAGE-019 in test-frontend-audit.
+ * (PAGE-COMPOSITION.md). Guard: PAGE-017 bis PAGE-019 in test-page-frame.js.
  * -------------------------------------------------------- */
 
 /* LISTE + DETAIL (Regime 2) - der geteilte Baustein, utils/master-detail.ts.
@@ -762,9 +762,9 @@
  * Listenleiste steht im __center-Slot des Einkaufskopfs, die Kontakt-Chips im
  * Port, und Kontakte kappt seine Reihe in contacts.css. Wer hier ein Element
  * eintraegt, das anderswo horizontal polstert, kappt es stattdessen in seiner
- * eigenen Datei und rechnet das Polster ein. Guard: `die Lesemass-Liste kappt
- * kein selbstpolsterndes Element` in test/test-frontend-audit.js - er liest
- * beide Seiten aus dem Stylesheet und findet die Ueberschneidung von allein. */
+ * eigenen Datei und rechnet das Polster ein. Guard: "#758" in
+ * test/test-page-frame.js - er fragt jedes gezeichnete Element am Lesemass
+ * nach seinem Polster. */
 .page-measure--narrow :is(
   .rewards-tabs,
   /* Die Karten der Hauswirtschaft, deren Zeilen per Bleed an ihrer Kante

@@ -48,6 +48,7 @@ afterEach(async () => {
     localStorage.clear();
     for (const [key, value] of Object.entries(start)) localStorage.setItem(key, value);
     document.documentElement.removeAttribute('data-theme');
+    document.documentElement.removeAttribute('data-large-text');
     document.documentElement.removeAttribute('data-screensaver-idle');
     window.dispatchEvent(new Event('appinstalled')); // drops a deferred install prompt
     await (await import(`${dir}i18n.js`)).setLocale('de');
@@ -110,6 +111,105 @@ test('the theme is one choice of three with its icon, kept on this device', asyn
   assert.deepEqual(sheet.takeWrites(), []);
 });
 
+test('larger text keeps its pending choice across leaving and returning, and reverts on rejection (#4013)', async () => {
+  /** Holds only PUT /preferences so switching sheets keeps reading the cached GET. */
+  const holdPut = () => sheet.page.evaluate(() => {
+    const real = window.fetch;
+    /** @type {any} */ (window).__releasePut = () => {};
+    /** @type {any} */ (window).__restoreFetch = () => { window.fetch = real; };
+    const gate = new Promise((resolve) => { /** @type {any} */ (window).__releasePut = resolve; });
+    window.fetch = (input, init) => (String(input).includes('/preferences') && init?.method === 'PUT'
+      ? gate.then(() => real(input, init))
+      : real(input, init));
+  });
+  const releaseAndRestorePut = () => sheet.page.evaluate(() => {
+    /** @type {any} */ (window).__releasePut?.();
+    /** @type {any} */ (window).__restoreFetch?.();
+  });
+  const switchState = () => sheet.page.evaluate(() => {
+    const el = /** @type {HTMLInputElement} */ (document.querySelector('#large-text-toggle'));
+    return [el.checked, el.disabled];
+  });
+
+  await openAppearance({ large_text: false });
+  savesAs({ large_text: true });
+  await holdPut();
+  try {
+    await sheet.click('#large-text-toggle');
+    assert.deepEqual(await switchState(), [true, true]);
+
+    // Leave and return inside the same settings visit: preferences cache still holds false.
+    await sheet.update(DEVICE);
+    await sheet.until('device sheet stands', () => document.querySelector('#wall-mode-toggle'));
+    await sheet.update(APPEARANCE);
+    await sheet.until('appearance sheet stands again', () => document.querySelector('#large-text-toggle'));
+    assert.deepEqual(await switchState(), [true, true], 'returning during save shows the pending choice, not the stale cached answer');
+
+    await releaseAndRestorePut();
+    await sheet.until('toggle unlocks after save', () => {
+      const el = /** @type {HTMLInputElement | null} */ (document.querySelector('#large-text-toggle'));
+      return el !== null && !el.disabled;
+    });
+    assert.equal((await sheet.see('#large-text-toggle')).checked, true);
+    assert.equal(await sheet.page.evaluate(() => document.documentElement.hasAttribute('data-large-text')), true);
+    assert.deepEqual(await sheet.takeToasts(), [], 'larger text shows no success toast');
+  } finally {
+    await releaseAndRestorePut();
+  }
+
+  // Same leave-and-return flow when the save fails: the returned switch reverts to off.
+  await sheet.page.evaluate(() => document.documentElement.removeAttribute('data-large-text'));
+  await openAppearance({ large_text: false });
+  sheet.answer('PUT /preferences', refusal('not_authorized', 403), 403);
+  await holdPut();
+  try {
+    await sheet.click('#large-text-toggle');
+    await sheet.update(DEVICE);
+    await sheet.until('device sheet stands', () => document.querySelector('#wall-mode-toggle'));
+    await sheet.update(APPEARANCE);
+    await sheet.until('appearance sheet stands again', () => document.querySelector('#large-text-toggle'));
+    assert.deepEqual(await switchState(), [true, true]);
+
+    await releaseAndRestorePut();
+    await sheet.until('toggle reverts and unlocks after refusal', () => {
+      const el = /** @type {HTMLInputElement | null} */ (document.querySelector('#large-text-toggle'));
+      return el !== null && !el.checked && !el.disabled;
+    });
+    assert.equal(await sheet.page.evaluate(() => document.documentElement.hasAttribute('data-large-text')), false);
+    assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('common.errorNoPermission')]);
+  } finally {
+    await releaseAndRestorePut();
+  }
+});
+
+test('larger text shows the full error sentence for refused and offline saves (#4013)', async () => {
+  await openAppearance({ large_text: false });
+  sheet.answer('PUT /preferences', refusal('not_authorized', 403), 403);
+  await sheet.click('#large-text-toggle');
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('common.errorNoPermission')]);
+  assert.equal((await sheet.see('#large-text-toggle')).checked, false);
+
+  sheet.answer('PUT /preferences', refusal(undefined, 500), 500);
+  await sheet.click('#large-text-toggle');
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('settings.preferenceSaveFailed')]);
+  assert.equal((await sheet.see('#large-text-toggle')).checked, false);
+
+  await sheet.page.evaluate(() => {
+    const real = window.fetch;
+    /** @type {any} */ (window).__restoreFetch = () => { window.fetch = real; };
+    window.fetch = (input, init) => (String(input).includes('/preferences') && init?.method === 'PUT'
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : real(input, init));
+  });
+  try {
+    await sheet.click('#large-text-toggle');
+    assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('common.errorOfflineMutation')]);
+    assert.equal((await sheet.see('#large-text-toggle')).checked, false);
+  } finally {
+    await sheet.page.evaluate(() => /** @type {any} */ (window).__restoreFetch());
+  }
+});
+
 test('another display language redraws the sheet in it; one that does not load puts the choice back and says why', async () => {
   await openAppearance();
   assert.deepEqual((await sheet.see('#locale-select')).attrs['aria-describedby'], 'locale-error');
@@ -126,11 +226,15 @@ test('another display language redraws the sheet in it; one that does not load p
   assert.deepEqual([back.value, back.disabled], [before, false]);
   await sheet.page.evaluate(() => /** @type {any} */ (window).__restoreFetch());
 
+  // The daily summary is written on the server and follows the language (#3798).
+  sheet.answer('PUT /push/daily-summary', { data: { enabled: true, time: '07:00', locale: 'fr' } });
+  sheet.takeWrites();
   await sheet.choose('#locale-select', 'fr');
   await sheet.until('the sheet speaks French', () => document.documentElement.lang === 'fr'
     && /** @type {HTMLSelectElement} */ (document.querySelector('#locale-select'))?.value === 'fr');
   await sheet.says('label[for="locale-select"]', await sheet.t('settings.localeLabel'));
   assert.equal(await kept('yuvomi-locale'), 'fr');
+  assert.deepEqual(sheet.takeWrites().filter(({ path }) => path === '/push/daily-summary').map(({ body }) => body), [{ locale: 'fr' }]);
 });
 
 test('storage that refuses does not keep the sheet from standing', async () => {
@@ -212,6 +316,8 @@ test('currencies and zones fit into the closed select in every language, and no 
   for (const locale of locales) {
     await sheet.page.evaluate(async (l, path) => { await (await import(path)).setLocale(l); }, locale, '/i18n.js');
     await openAppearance({ currency: 'AED', region: 'ar-AE' });
+    // The zones follow the first picture (#2359).
+    await sheet.until('every zone', () => document.querySelectorAll('#timezone-select optgroup > option').length > 300);
     const seen = await sheet.page.evaluate(() => {
       const texts = (/** @type {Element} */ el) => [...el.querySelectorAll(':scope > option')].map((o) => o.textContent ?? '');
       const zones = /** @type {Element} */ (document.querySelector('#timezone-select'));
@@ -468,7 +574,7 @@ async function openDevice(preferences = {}, role = 'admin') {
 
 test('what holds only for this device stands in its sheet, not under Darstellung (R19)', async () => {
   await openDevice();
-  const ids = ['#wall-mode-toggle', '#night-hours-from', '#night-hours-until', '#screensaver-idle-select', '#screensaver-clock-toggle', '#screensaver-cover-toggle'];
+  const ids = ['#wall-mode-toggle', '#night-hours-from', '#night-hours-until', '#screensaver-idle-select', '#screensaver-night-only-toggle', '#screensaver-clock-toggle', '#screensaver-cover-toggle'];
   for (const id of ids) assert.equal((await sheet.see(id))?.shown, true, id);
   assert.equal((await sheet.see('#wall-displays-link')).attrs.href, '/settings/admin/displays');
   await openAppearance();
@@ -480,7 +586,7 @@ test('what holds only for this device stands in its sheet, not under Darstellung
 test('without Immich one row says what the screensaver lacks; admins get the way there (R20)', async () => {
   for (const role of ['member', 'admin']) {
     await openDevice({ screensaver_enabled: false }, role);
-    for (const id of ['#screensaver-idle-select', '#screensaver-clock-toggle', '#screensaver-cover-toggle']) assert.equal(await sheet.see(id), null, id);
+    for (const id of ['#screensaver-idle-select', '#screensaver-night-only-toggle', '#screensaver-clock-toggle', '#screensaver-cover-toggle']) assert.equal(await sheet.see(id), null, id);
     assert.ok((await sheet.see('#screensaver-off-row')).text.includes(await sheet.t('settings.screensaverNeedsImmich')));
     assert.equal(Boolean(await sheet.see('#screensaver-connect')), role === 'admin');
     for (const id of ['#wall-mode-toggle', '#night-hours-from', '#night-hours-until']) assert.equal((await sheet.see(id))?.shown, true, `${id} holds for the wall too (#2234)`);
@@ -511,7 +617,9 @@ test('wall mode and the screensaver keep their choice on this device and confirm
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.screensaverDeviceSaved')]);
   await sheet.click('#screensaver-cover-toggle');
   assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.screensaverDeviceSaved')]);
-  assert.deepEqual([await kept('yuvomi-screensaver-idle'), await kept('yuvomi-screensaver-clock'), await kept('yuvomi-screensaver-cover')], ['60', '0', '1']);
+  await sheet.click('#screensaver-night-only-toggle');
+  assert.deepEqual(await sheet.toast(), ['success', await sheet.t('settings.screensaverDeviceSaved')]);
+  assert.deepEqual([await kept('yuvomi-screensaver-idle'), await kept('yuvomi-screensaver-clock'), await kept('yuvomi-screensaver-cover'), await kept('yuvomi-screensaver-night-only')], ['60', '0', '1', '1']);
 
   await openDevice();
   const checked = async () => Promise.all(['#wall-mode-toggle', '#screensaver-clock-toggle', '#screensaver-cover-toggle'].map(async (id) => (await sheet.see(id)).checked));

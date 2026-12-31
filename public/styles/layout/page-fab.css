@@ -1,5 +1,5 @@
 /* Part of layout.css, which lists the parts in cascade order. */
-@layer legacy {
+@layer components {
 /* --------------------------------------------------------
  * Page FAB - Schwebender Erstellen-Button (alle Breakpoints)
  *
@@ -83,18 +83,18 @@
 }
 
 /* DIE KAPSEL MINIMIERT SICH BEIM LESEN (R19, iOS-26-Muster; Entscheidung Ulas
- * 2026-10-16). Abwaerts gescrollt (utils/nav-minimize.ts watchNavMinimize) blenden die
- * Labels aus, die Kapsel wird flacher (--nav-height-minimized: 64 -> 56px
- * Touch), der FAB bleibt und rueckt konzentrisch nach. Aufwaerts, oben und am
- * Seitenende faehrt sie wieder aus; Fokus in der Kapsel holt sie sofort ganz
- * zurueck (Tastatur sieht immer Labels).
+ * 2026-10-16). Abwaerts gescrollt (utils/nav-minimize.ts watchNavMinimize)
+ * blenden die Labels aus, die Kapsel wird flacher (--nav-height-minimized: 64
+ * -> 56px Touch), der FAB bleibt und rueckt konzentrisch nach. Aufwaerts, oben
+ * und am Seitenende faehrt sie wieder aus; Fokus in der Kapsel holt sie sofort
+ * ganz zurueck (Tastatur sieht immer Labels).
  *
  * DIE ZIELE BLEIBEN: ein Tab ist auch minimiert ein volles Ziel hoch
  * (`.nav-item { min-height: --target-lg }`, die Kapsel hat 54px Innenhoehe),
- * und sein Name bleibt im Baum - die Labels werden unsichtbar, nicht entfernt.
+ * und sein Name bleibt im Baum - die Labels werden nur unsichtbar.
  *
- * KEIN LAYOUT-SHIFT: die Kapsel liegt ausser Fluss, die Unterkante steht
- * still, und --nav-bottom-height rechnet weiter mit der ausgefahrenen Hoehe
+ * KEIN LAYOUT-SHIFT: die Kapsel liegt ausser Fluss, die Unterkante steht still,
+ * und --nav-bottom-height rechnet weiter mit der ausgefahrenen Hoehe
  * (watchNavCapsuleHeight misst minimiert nicht). Nachlauf, Toasts und das
  * Mehr-Blatt bleiben stehen. Nur der FAB rueckt per `translate` um die halbe
  * Hoehendifferenz nach unten und zur Endkante - derselbe Abstand rundum wie
@@ -328,21 +328,11 @@ html.fab-steady .page-fab {
   animation: none;
 }
 
-/* HIER STAND `.page-fab--retracted` (#634).
- *
- * Der FAB fuhr beim Abwärtsscrollen weg, um die Zeilenaktion freizugeben, über
- * der er sonst lag (bis 53.2% Überdeckung, Critique 2026-07-30). Diese
- * Begründung war schon entfallen, bevor der Mechanismus fiel: `--fab-safe-zone`
- * verkürzt den Scrollport, sodass bei JEDEM Scrollstand nichts Bedienbares mehr
- * unter dem FAB liegt (0 Überdeckungen nachgemessen). Übrig blieb Sicht-Komfort
- * beim Scrollen - zu wenig für den Preis, den er hatte: der Zustand hing an
- * einer Klasse, die nur ein weiteres Scroll-Ereignis wieder abnahm, und ein
- * einziges Abwärts-Delta ohne Nutzergeste (iOS-Adressleiste, Scroll-Anchoring
- * beim Nachladen einer Liste) machte die Primäraktion des Moduls unerreichbar.
- *
- * Kein Ersatz nötig, und keiner erwünscht: --fab-safe-zone trägt den Freiraum
- * bereits, und der FAB darf nichts mehr haben, was ihn verschwinden lässt.
- * test-frontend-audit.js hält das fest. */
+/* DER FAB HAT KEINEN ZUSTAND, DER IHN BEIM SCROLLEN VERSCHWINDEN LAESST (#634):
+ * --fab-safe-zone trägt den Freiraum, und ein Zustand, den erst ein weiteres
+ * Scroll-Ereignis wieder abnimmt, machte die Primäraktion des Moduls
+ * unerreichbar (iOS-Adressleiste, Scroll-Anchoring beim Nachladen).
+ * test-control-cascade-pages.js und test-mobile-scroll-layout.js halten das fest. */
 
 /* Desktop: FAB Position anpassen (keine Bottom-Nav) und etwas kleiner */
 @media (min-width: 1024px) {

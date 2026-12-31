@@ -14,6 +14,7 @@ import { sqlIsOwnEventUidOfRow } from '../utils/own-uid.js';
 import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { readDefaultAssignees, readAllDefaultAssignees } from './default-assignees.js';
 import { withTx } from '../db/tx.ts';
+import { withoutNamed } from './birthday-people.ts';
 
 // --------------------------------------------------------
 // Standard-Zuweisung für synchronisierte Termine (#459, #1897).
@@ -82,6 +83,12 @@ export function assignDefaultToEvent(d, eventId, userIds) {
  * Standard-Person. Nur beim Anlegen: was danach an der Ausnahme selbst
  * zugewiesen oder entfernt wird, fasst der Sync nicht mehr an.
  *
+ * Wer an der Serie nur steht, weil ein Geburtstag ihn nennt (#2233), wird nicht
+ * uebernommen: die Nennung gibt kein Recht am Termin, und an der Ausnahme waere
+ * sie von einer Zuweisung nicht mehr zu unterscheiden. Dann springt auch die
+ * Standard-Person nicht von selbst ein, sonst kaeme sie auf diesem Weg zum Recht.
+ * Das Nachtragen (#1154) darf sie zuweisen: das ist eine eigene Entscheidung.
+ *
  * Eine Serie, die aus "Alle zukuenftigen Ereignisse" entsteht, bekommt in iOS
  * eine neue UID und ist hier nicht als verwandt erkennbar - sie laeuft ueber
  * die Standard-Person wie jeder neue Termin.
@@ -108,12 +115,13 @@ function copyMasterAssignment(d, eventId, masterId) {
     SELECT a.user_id FROM event_assignments a JOIN users u ON u.id = a.user_id
     WHERE a.event_id = ? ORDER BY a.user_id
   `).all(masterId).map((r) => r.user_id);
-  const primary = master.primary_exists != null ? master.assigned_to : (users[0] ?? null);
-  if (primary == null) return false;
+  const own = withoutNamed(d, masterId, users);
+  const primary = withoutNamed(d, masterId, master.primary_exists != null ? [master.assigned_to] : [])[0] ?? own[0] ?? null;
+  if (primary == null) return own.length < users.length;
 
   d.prepare('UPDATE calendar_events SET assigned_to = ? WHERE id = ?').run(primary, eventId);
   const insert = d.prepare('INSERT OR IGNORE INTO event_assignments (event_id, user_id) VALUES (?, ?)');
-  for (const userId of new Set([primary, ...users])) insert.run(eventId, userId);
+  for (const userId of new Set([primary, ...own])) insert.run(eventId, userId);
   return true;
 }
 

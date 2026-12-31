@@ -13,6 +13,7 @@ export const state: SubscriptionsPageState = {
   summary: null,
   meta: { categories: [], payment_methods: [], billing_cycles: [] },
   settings: { monthly_budget: 0, base_currency: 'EUR' },
+  budgetMonthStart: 1,
   rates: null,
   query: '',
   categoryId: '',

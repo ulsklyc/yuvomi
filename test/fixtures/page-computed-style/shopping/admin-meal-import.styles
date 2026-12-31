@@ -2728,6 +2728,45 @@ main#component-root.has-kitchen-tabs
                 display: block
                 box-sizing: border-box
                 user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
             div.popover-menu__separator
               box-sizing: border-box
               margin-top: 4px
@@ -3046,6 +3085,10 @@ main#component-root.has-kitchen-tabs
             text-align: center
             white-space: nowrap
             cursor: pointer
+      div#shopping-controls-slot
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
       div#items-list.items-list.list-scroller.page-scrollport
         display: grid
         position: relative
@@ -4126,6 +4169,234 @@ dialog#shared-modal-overlay.modal-overlay
           color: rgb(99, 97, 91)
           font-size: 13px
           line-height: 19.11px
+        div#shopping-import-items
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          user-select: text
+          p#shopping-import-items-hint.form-hint
+            box-sizing: border-box
+            margin-top: 0px
+            margin-bottom: 0px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            line-height: 19.11px
+          ul.shopping-import-items
+            box-sizing: border-box
+            margin-top: 0px
+            margin-bottom: 0px
+            padding-left: 0px
+            user-select: text
+            list-style-type: none
+            li
+              box-sizing: border-box
+              user-select: text
+              label.shopping-import-row
+                display: flex
+                box-sizing: border-box
+                min-height: 44px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: text
+                cursor: pointer
+                input
+                  display: block
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  overflow-x: visible
+                  overflow-y: visible
+                  flex-shrink: 0
+                  user-select: text
+                  accent-color: rgb(108, 58, 237)
+                span.shopping-import-items__name
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-grow: 1
+                  user-select: text
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.shopping-import-items__quantity
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-variant-numeric: tabular-nums
+                  line-height: 20.58px
+            li
+              box-sizing: border-box
+              user-select: text
+              label.shopping-import-row
+                display: flex
+                box-sizing: border-box
+                min-height: 44px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: text
+                cursor: pointer
+                input
+                  display: block
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  overflow-x: visible
+                  overflow-y: visible
+                  flex-shrink: 0
+                  user-select: text
+                  accent-color: rgb(108, 58, 237)
+                span.shopping-import-items__name
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-grow: 1
+                  user-select: text
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.shopping-import-items__quantity
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-variant-numeric: tabular-nums
+                  line-height: 20.58px
+            li
+              box-sizing: border-box
+              user-select: text
+              label.shopping-import-row
+                display: flex
+                box-sizing: border-box
+                min-height: 44px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: text
+                cursor: pointer
+                input
+                  display: block
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  overflow-x: visible
+                  overflow-y: visible
+                  flex-shrink: 0
+                  user-select: text
+                  accent-color: rgb(108, 58, 237)
+                span.shopping-import-items__name
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-grow: 1
+                  user-select: text
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.shopping-import-items__quantity
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-variant-numeric: tabular-nums
+                  line-height: 20.58px
+            li
+              box-sizing: border-box
+              user-select: text
+              label.shopping-import-row
+                display: flex
+                box-sizing: border-box
+                min-height: 44px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                user-select: text
+                cursor: pointer
+                input
+                  display: block
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  overflow-x: visible
+                  overflow-y: visible
+                  flex-shrink: 0
+                  user-select: text
+                  accent-color: rgb(108, 58, 237)
+                span.shopping-import-items__name
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  flex-grow: 1
+                  user-select: text
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.shopping-import-items__quantity
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  font-variant-numeric: tabular-nums
+                  line-height: 20.58px
     div.modal-panel__footer.modal-panel__footer--plain
       display: flex
       box-sizing: border-box

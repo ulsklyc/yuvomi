@@ -8,7 +8,8 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
 import { fieldDefault, foreign } from '/utils/lit-draw.ts';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { AREA_LIST_ID, areaDatalist, dialogBody } from '../common.ts';
@@ -74,7 +75,7 @@ export function openTaskEditModal(task: HousekeepingTask, content: HTMLElement) 
         // unterbleibt der Schreibvorgang, statt am 403 zu enden.
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
         const fields = (event.currentTarget as HTMLFormElement).elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
         const frequencyDays = Number(fields.frequency_days.value);

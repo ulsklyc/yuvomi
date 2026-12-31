@@ -16,7 +16,7 @@ import { MIN_HISTORY_GAPS, isTypicalCycleLength, daysBetween } from '/shared/hea
 import { predictSymptomLikelihood } from '/shared/health-cycle/symptoms.ts';
 import { peakPainDay } from '/shared/health-cycle/bleeding-pain.ts';
 import { fmtNum } from '../format.ts';
-import { CYCLE_PHASE_COLOR, CYCLE_PHASE_LABEL_KEYS, CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleOpenPeriod, cycleSettings, isOwnCycleView } from './cycle-model.ts';
+import { CYCLE_PHASE_COLOR, CYCLE_PHASE_LABEL_KEYS, CYCLE_WEEKDAY_LABEL_KEYS, cycle, cycleOpenPeriod, currentCycleReader, cycleSettings, isOwnCycleView } from './cycle-model.ts';
 import type { CyclePmsWindow, CyclePrediction, CyclePregnancyValues, CycleStatsValues } from './cycle-model.ts';
 
 /** Der Ring aus cycleRing() - cycleRing()s JSDoc lässt `ovulationConfirmed` weg (health-cycle/). */
@@ -80,7 +80,7 @@ function cycleBubbleShell(line1Text: string, line2: Markup, icon = 'sparkles') {
  * truege Trefferflaeche und Hover weiter und verspraeche eine Buchung, die
  * nicht stattfindet (dieselbe Begruendung wie am Statushaken, #1209).
  */
-export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWindow | null, canEdit = true, { withRing = false } = {}) {
+export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWindow | null, canEdit = true, { withRing = false, reader = currentCycleReader() } = {}) {
   const today = todayKey();
 
   // Schwangerschaft: Zeile 1 ist die SSW-Zeile (cyclePregnancyWeekText(), s.o.)
@@ -146,7 +146,7 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
   // ("du wirst") und keine Ratschlagszeile - dieselbe Zurueckhaltung wie die
   // uebrigen Bubble-Zeilen. Tippen oeffnet, wie Prioritaet 3, das heutige
   // Tages-Log (derselbe data-action, keine zweite Logging-Route).
-  const peakPain = peakPainDay(cycle.logs, cycle.periods, settings);
+  const peakPain = peakPainDay(cycle.logs, cycle.periods, settings, reader);
   if (peakPain && peakPain.cycleDay === prediction.cycleDay) {
     const symptomLabel = t(symptomType(peakPain.symptomKey)!.labelKey);
     const text = t('health.cycle.bubble.peakPainDay', { symptom: symptomLabel });
@@ -160,16 +160,11 @@ export function cycleBubbleMarkup(prediction: CyclePrediction, pms: CyclePmsWind
 
   // Die verbleibenden Prioritaeten brauchen dieselbe Symptom-Wahrscheinlichkeit
   // ueber ALLE SYMPTOM_TYPES (nicht nur das im Trends-Bereich gewaehlte) - EIN
-  // Durchlauf fuer diesen Render, nicht pro Fall neu. predictSymptomLikelihood()
-  // rekonstruiert die Zyklen aus Perioden/Logs bei JEDEM Aufruf (siehe
-  // symptomCyclePattern()/reconstructCycles() in health-cycle/); 20 Aufrufe
-  // pro Render sind bei den ueblichen Datenmengen (Dutzende Perioden, Hunderte
-  // Tages-Logs) unkritisch, aber unnoetig oefter als einmal wiederholt -
-  // dasselbe Muster wie pmsWindow() dort, das ebenfalls ueber alle Symptome
-  // iteriert.
+  // Durchlauf fuer diesen Render, nicht pro Fall neu. Die Muster dahinter
+  // kommen aus `reader`, der einen Rechnung dieses Zeichnens (#2361).
   const likelihoods = SYMPTOM_TYPES.map((s) => ({
     symptom: s,
-    result: predictSymptomLikelihood(cycle.logs, cycle.periods, settings, s.value, today),
+    result: predictSymptomLikelihood(cycle.logs, cycle.periods, settings, s.value, today, reader),
   }));
 
   // Prioritaet 3: heute wahrscheinliche Symptome (bis zu drei, in SYMPTOM_TYPES-

@@ -8,8 +8,10 @@ import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { readRowHtml } from '/utils/read-row.ts';
-import { openModal, closeModal, captureModalContext, reportFieldError } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { categoryLabel } from '/utils/shopping-categories.ts';
+import { iconOrFallback } from '/utils/lucide-icons.ts';
 import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';
 import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
@@ -20,8 +22,9 @@ import { shopState, state } from '../state.ts';
 import { priceReadText } from '../prices.ts';
 import { readOnly } from '../access.ts';
 import { renderShoppingSummary } from '../views/summary.ts';
-import { storeName } from '../views/item-row.ts';
+import { storeName, plannedStoreName } from '../views/item-row.ts';
 import { updateItemRow, refreshItemName, updateItemsList } from '../views/placement.ts';
+import { renderShopControlsSlot } from '../views/list.ts';
 import { itemMovedAway } from '../data.ts';
 import { acknowledgeOwnChange } from '../live.ts';
 import { reportError } from '../errors.ts';
@@ -69,7 +72,8 @@ export function itemReadMarkup(item: ShoppingItem): Markup {
     <div class="item-details-read detail-view" data-view="read" data-item-id="${item.id}">
       <div class="detail-view__rows">
         ${readRow({ icon: 'hash', label: t('shopping.itemQtyLabel'), value: item.quantity || '' })}
-        ${readRow({ icon: 'tag', label: t('shopping.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
+        ${readRow({ icon: iconOrFallback(state.categories.find((c) => c.name === item.category)?.icon, 'tag'), label: t('shopping.categoryLabel'), value: item.category ? categoryLabel(item.category) : '' })}
+        ${readRow({ icon: 'store', label: t('shopping.plannedStoreLabel'), value: plannedStoreName(item) })}
         ${readRow({ icon: 'receipt', label: t('shopping.priceLabel'), value: priceReadText(item.price_cents) })}
         ${readRow({ icon: 'store', label: t('shopping.storeLabel'), value: storeName(item) })}
         <div id="item-details-read-last-purchased" hidden></div>
@@ -117,6 +121,9 @@ function linkPreview(value: string): Markup {
       </a>`;
 }
 
+/** What a store field opens with; empty also for a store this device does not know. */
+const storeNameOf = (id: number | null | undefined) => state.stores.find((st) => st.id === id)?.name ?? '';
+
 /**
  * Die Nebenfelder des Artikel-Dialogs (Preis, Laden, Link, Notiz) - der Inhalt
  * von „Weitere Angaben" (R24, G3-Quer-P2-1).
@@ -159,7 +166,7 @@ function itemMoreDetailsMarkup(item: ShoppingItem): Markup {
             <label class="form-label" for="item-details-store">${t('shopping.storeLabel')}</label>
             <input class="form-input" type="text" id="item-details-store" list="item-details-store-options"
                    autocomplete="off" placeholder="${t('shopping.storePlaceholder')}"
-                   ${fieldDefault(state.stores.find((st) => st.id === item.store_id)?.name ?? '')}>
+                   ${fieldDefault(storeNameOf(item.store_id))}>
             <datalist id="item-details-store-options">
               ${state.stores.map((st) => html`<option value="${st.name}"></option>`)}
             </datalist>
@@ -245,6 +252,15 @@ function itemEditMarkup(item: ShoppingItem, targets: ShoppingList[], fromListId:
           </div>
         </div>
         ${listRowMarkup(targets, fromListId)}
+        <div class="form-group">
+          <label class="form-label" for="item-details-planned-store">${t('shopping.plannedStoreLabel')}</label>
+          <input class="form-input" type="text" id="item-details-planned-store" list="item-details-planned-store-options"
+                 autocomplete="off" placeholder="${t('shopping.plannedStorePlaceholder')}"
+                 ${fieldDefault(storeNameOf(item.planned_store_id))}>
+          <datalist id="item-details-planned-store-options">
+            ${state.stores.map((st) => html`<option value="${st.name}"></option>`)}
+          </datalist>
+        </div>
         ${advancedSectionMarkup(itemMoreDetailsMarkup(item), {
           open: item.price_cents != null || item.store_id != null || !!item.url || !!item.notes,
           hint: t('shopping.moreDetailsHint'),
@@ -318,7 +334,8 @@ function showLastPurchasedHint(panel: HTMLElement, item: ShoppingItem) {
 }
 
 /** The fields the save reads, looked up once when the dialog is wired. */
-type ItemFields = Record<'nameEl' | 'qtyEl' | 'catEl' | 'urlEl' | 'notesEl', any>;
+type ItemFields = Record<'nameEl' | 'qtyEl' | 'catEl' | 'urlEl' | 'notesEl', any>
+  & { openedWith: Record<'store_id' | 'planned_store_id', string> };
 
 function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTMLElement, fromListId: number | null) {
   const form    = panel.querySelector('#item-details-form');
@@ -328,6 +345,7 @@ function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTML
   const urlEl   = panel.querySelector<HTMLInputElement>('#item-details-url');
   const notesEl = panel.querySelector('#item-details-notes');
   const preview = panel.querySelector<HTMLElement>('#item-details-link')!;
+  const openedWith = { store_id: storeNameOf(item.store_id), planned_store_id: storeNameOf(item.planned_store_id) };
 
   panel.querySelector('#item-details-cancel')?.addEventListener('click', () => closeModal());
   panel.querySelector('#item-details-delete')?.addEventListener('click', () => {
@@ -347,12 +365,32 @@ function wireItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTML
     e.preventDefault();
     // Der Dialog kann vor einem Rechtewechsel aufgegangen sein.
     if (readOnly()) return;
-    await saveItemDetails(panel, item, container, fromListId, { nameEl, qtyEl, catEl, urlEl, notesEl });
+    await saveItemDetails(panel, item, container, fromListId, { nameEl, qtyEl, catEl, urlEl, notesEl, openedWith });
   });
 }
 
+/**
+ * The store of a field, for the PATCH: only a field somebody changed goes along.
+ * A store this device does not know (added elsewhere, or `/shopping/stores`
+ * failed) stands there empty, and saving another field would clear it (#2825).
+ */
+async function changedStore(key: 'store_id' | 'planned_store_id', el: HTMLInputElement | null, before: string): Promise<Record<string, unknown>> {
+  if (!el || el.value === before) return {};
+  return { [key]: await resolveOrCreateStoreId(el.value) };
+}
+
+async function resolveOrCreateStoreId(rawName: string): Promise<number | null> {
+  const name = rawName.trim();
+  if (!name) return null;
+  const known = state.stores.find((st) => st.name.toLowerCase() === name.toLowerCase());
+  if (known) return known.id;
+  const created = await api.post('/shopping/stores', { name });
+  if (!state.stores.some((st) => st.id === created.data.id)) state.stores.push(created.data);
+  return created.data.id;
+}
+
 async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container: HTMLElement, fromListId: number | null,
-  { nameEl, qtyEl, catEl, urlEl, notesEl }: ItemFields) {
+  { nameEl, qtyEl, catEl, urlEl, notesEl, openedWith }: ItemFields) {
   const name = nameEl.value.trim();
   if (!name) {
     reportFieldError(nameEl, t('common.nameRequired'));
@@ -360,6 +398,7 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
   }
   const priceEl = panel.querySelector<HTMLInputElement>('#item-details-price');
   const storeEl = panel.querySelector<HTMLInputElement>('#item-details-store');
+  const plannedStoreEl = panel.querySelector<HTMLInputElement>('#item-details-planned-store');
   // Der Preis kommt als Text herein und geht als ganze Cent hinaus: Geld
   // als Gleitkomma summiert sich sichtbar falsch, und die Historie, die
   // spaeter darauf aufbaut, addiert genau solche Zahlen. Ein leeres Feld
@@ -379,18 +418,11 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
     // Name, den es noch nicht gibt, entsteht hier - der Server gibt bei
     // einem schon vorhandenen Namen dieselbe Zeile zurueck (COLLATE
     // NOCASE), zwei Schreibweisen werden also nicht zu zwei Laeden.
-    const storeName = storeEl?.value.trim() ?? '';
-    let storeId = null;
-    if (storeName) {
-      const bekannt = state.stores.find((st) => st.name.toLowerCase() === storeName.toLowerCase());
-      if (bekannt) {
-        storeId = bekannt.id;
-      } else {
-        const angelegt = await api.post('/shopping/stores', { name: storeName });
-        state.stores.push(angelegt.data);
-        storeId = angelegt.data.id;
-      }
-    }
+    // Geplanter Laden (#2825) bleibt streng getrennt von store_id.
+    const stores = {
+      ...await changedStore('store_id', storeEl, openedWith.store_id),
+      ...await changedStore('planned_store_id', plannedStoreEl, openedWith.planned_store_id),
+    };
     const payload: Record<string, unknown> = {
       name,
       quantity: qtyEl.value.trim() || null,
@@ -398,7 +430,7 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
       notes: notesEl.value.trim() || null,
       url: urlEl.value.trim() || null,
       price_cents: priceCents,
-      store_id: storeId,
+      ...stores,
     };
     // Die Zielliste reist nur mit, wenn sie eine andere ist (#1700):
     // ein gewöhnliches Speichern bleibt ein gewöhnliches Speichern.
@@ -428,20 +460,23 @@ async function saveItemDetails(panel: HTMLElement, item: ShoppingItem, container
       return;
     }
     const categoryChanged = data.data.category !== aktuell.category;
+    const plannedStoreChanged = (data.data.planned_store_id ?? null) !== (aktuell.planned_store_id ?? null);
     Object.assign(aktuell, data.data);
     renderShoppingSummary(container);
     // force: der Dirty-Guard vergleicht gegen den Snapshot vom Öffnen und
     // sähe die gerade gespeicherten Felder als ungespeicherte Änderungen.
     // Ohne das fragte Speichern „Änderungen verwerfen?" (Issue #625).
     closeModal({ force: true, context: modalContext });
-    // Ein Kategoriewechsel verschiebt die Zeile in eine andere Gruppe - das
-    // kann keine Zeilen-Auffrischung leisten, dafür muss die Liste neu
-    // gruppiert werden. Sonst genügt der schonende Weg, der die
-    // Swipe-Closures und die Scroll-Position erhält (Issue #276).
-    if (categoryChanged) {
+    // Ein Kategoriewechsel (oder ein Wechsel des geplanten Ladens in der
+    // Laden-Ansicht bzw. bei aktivem Filter) verschiebt die Zeile in eine
+    // andere Gruppe - dafür muss die Liste neu gruppiert werden. Sonst genügt
+    // der schonende Weg, der Swipe-Closures und Scroll-Position erhält (#276).
+    if (categoryChanged || (plannedStoreChanged && (state.groupMode === 'shop' || state.shopFilter !== 'all'))) {
       updateItemsList(container);
     } else {
       updateItemRow(container, aktuell);
+      // Der erste (oder letzte) Plan eines Ladens bringt (nimmt) seinen Chip.
+      if (plannedStoreChanged) renderShopControlsSlot(container);
       refreshItemName(container, aktuell);
     }
   } catch (err) {

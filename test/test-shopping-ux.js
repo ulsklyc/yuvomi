@@ -1324,6 +1324,46 @@ test('liveRefreshPlan: ein neuer, fehlender, umbenannter oder umsortierter Artik
   assert.equal(__test.liveRefreshPlan([], []).rebuild, false, 'leer zu leer ist keine Bewegung');
 });
 
+test('liveRefreshPlan: a moved estimate of an unpriced row is redrawn, not rebuilt (#3280)', () => {
+  const row = (/** @type {object} */ extra = {}) => ({ ...milk(0), price_cents: null, estimated_price_cents: 199, ...extra });
+  const plan = __test.liveRefreshPlan([row(), bread(0)], [row({ estimated_price_cents: 299 }), bread(0)]);
+  assert.equal(plan.rebuild, false);
+  assert.deepEqual(plan.changed, []);
+  assert.deepEqual(plan.repriced.map((/** @type {{ id: number }} */ i) => i.id), [10]);
+  const gone = __test.liveRefreshPlan([row()], [row({ estimated_price_cents: null })]);
+  assert.deepEqual(gone.repriced.map((/** @type {{ id: number }} */ i) => i.id), [10], 'no purchase left');
+  const own = __test.liveRefreshPlan([row({ price_cents: 500 })], [row({ price_cents: 500, estimated_price_cents: 299 })]);
+  assert.deepEqual(own.repriced, [], 'a row with its own price shows that price');
+});
+
+test('refreshFromFeed: a moved estimate redraws the line of that row and the sum (#3280)', async () => {
+  resetShoppingState();
+  __test.state.lists = [listRow(0)];
+  __test.state.items = [{ ...milk(0), price_cents: null, estimated_price_cents: 199 }];
+  /** @type {any} */ (globalThis).__apiStub = {
+    get: async () => ({ data: [listRow(0)] }),
+    getWithSource: async () => ({ data: { data: [{ ...milk(0), price_cents: null, estimated_price_cents: 299 }] }, fromCache: false }),
+  };
+  /** @type {string[]} */
+  const asked = [];
+  const container = { querySelector: (/** @type {string} */ sel) => { asked.push(sel); return null; }, querySelectorAll: () => [] };
+  await __test.refreshFromFeed(container, 1, new AbortController().signal);
+  assert.ok(asked.includes('.shopping-item[data-item-id="10"]'), 'the row is looked up to be redrawn');
+  assert.ok(!asked.includes('#items-list'), 'no rebuild');
+  delete /** @type {any} */ (globalThis).__apiStub;
+});
+
+test('acknowledgeOwnChange: a write that moved other estimates is polled, not acknowledged (#3280)', async () => {
+  /** @type {string[]} */
+  const calls = [];
+  __test.setLiveFeedForTest({ acknowledge: () => calls.push('ack'), poll: async () => { calls.push('poll'); } });
+  __test.acknowledgeOwnChange({ list_change: { list_id: 1, before: 1, after: 3 } });
+  __test.acknowledgeOwnChange({ list_change: { list_id: 1, before: 3, after: 5, estimates_moved: true } });
+  await new Promise((r) => setTimeout(r, 0));
+  __test.setLiveFeedForTest(null);
+  assert.deepEqual(calls, ['ack', 'poll', 'poll']);
+});
+
 test('refreshFromFeed: die aktive Liste laedt Listen UND Artikel, eine andere nur die Listenzeile', async () => {
   resetShoppingState();
   __test.state.lists = [listRow(0), { id: 2, name: 'Baumarkt', item_total: 0, item_checked: 0 }];

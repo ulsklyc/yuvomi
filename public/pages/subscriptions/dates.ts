@@ -52,7 +52,7 @@ export function monthKey(date: Date) {
 
 export function monthLabel(key: string) {
   const [year, month] = key.split('-').map(Number);
-  return new Intl.DateTimeFormat(getLocale(), { month: 'short' }).format(new Date(year, month - 1, 1));
+  return new Intl.DateTimeFormat(getLocale(), { calendar: 'gregory', month: 'short' }).format(new Date(year, month - 1, 1));
 }
 
 // Die Zeile sagt denselben Satz wie der Dialog (R24 S4): "Alle 2 Monate" aus

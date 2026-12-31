@@ -28,6 +28,7 @@ import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'acorn';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TEST_DIR = fileURLToPath(new URL('../test', import.meta.url));
@@ -91,9 +92,11 @@ function startsTheServer(src) {
   return specs.some((spec) => spec.endsWith('server/index.js') || spec.endsWith('server-ready.js'));
 }
 
+/** Alle Suiten unter test/, sortiert; eine Liste fuer jeden Fall hier. */
+const suiteFiles = () => readdirSync(TEST_DIR).filter((f) => f.startsWith('test-') && f.endsWith('.js')).sort();
+
 test('keine Suite, die den Server startet, beendet den Prozess selbst', () => {
-  const offenders = readdirSync(TEST_DIR)
-    .filter((f) => f.startsWith('test-') && f.endsWith('.js'))
+  const offenders = suiteFiles()
     .filter((f) => {
       const src = readFileSync(`${TEST_DIR}/${f}`, 'utf8');
       // Der Kommentar in den drei Suiten NENNT `process.exit(0)` als das, was
@@ -104,6 +107,52 @@ test('keine Suite, die den Server startet, beendet den Prozess selbst', () => {
   assert.deepEqual(offenders, [],
     'Diese Suiten starten server/index.js und rufen process.exit() - das ueberschreibt den '
     + `Exit-Code von node:test: ${offenders.join(', ')}`);
+});
+
+/**
+ * Zeile des ersten `await` auf oberster Ebene NACH dem ersten test(), sonst 0.
+ *
+ * node:test beendet die Wurzel, sobald alle BIS DAHIN angemeldeten Faelle
+ * gelaufen sind, auch wenn das Modul noch in einem `await` steht. Dann laeuft
+ * after() und schliesst den Server, den der spaete Aufbau noch braucht (#3208).
+ * Gelesen wird der Syntaxbaum: ein await IN einem Fall oder einer Funktion zaehlt nicht.
+ * @param {string} source
+ */
+function lateTopLevelAwait(source) {
+  const program = parse(source, { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowHashBang: true });
+  /** @type {any[]} */
+  const queue = [...program.body].reverse();
+  let registered = false;
+  while (queue.length) {
+    const node = queue.pop();
+    if (/Function/.test(node.type) || node.type === 'ClassBody') continue;
+    if (registered && (node.type === 'AwaitExpression' || (node.type === 'ForOfStatement' && node.await))) return node.loc.start.line;
+    if (node.type === 'CallExpression' && ['test', 'it', 'describe', 'suite'].includes(node.callee.name)) registered = true;
+    // In Quelltextreihenfolge, deshalb rueckwaerts auf den Stapel.
+    const children = Object.values(node).flat().filter((child) => child && typeof child.type === 'string');
+    queue.push(...children.reverse());
+  }
+  return 0;
+}
+
+test('der Leser fuer spaetes await trifft den Aufbau nach dem ersten Fall und nichts anderes', () => {
+  assert.equal(lateTopLevelAwait("test('a', () => {});\nconst x = await setup();\ntest('b', () => {});"), 2);
+  assert.equal(lateTopLevelAwait("for (const n of [1]) test(`a${n}`, () => {});\nfor await (const y of z) use(y);"), 2);
+  assert.equal(lateTopLevelAwait("const x = await setup();\ntest('a', async () => { await x(); });\nasync function f() { await x(); }"), 0);
+  assert.equal(lateTopLevelAwait("after(async () => { await stop(); });\nawait setup();\ntest('a', () => {});"), 0);
+});
+
+test('keine Suite, die den Server startet, wartet auf oberster Ebene nach ihrem ersten Fall (#3217)', () => {
+  const servers = suiteFiles()
+    .map((name) => ({ name, source: readFileSync(join(TEST_DIR, name), 'utf8') }))
+    .filter(({ source }) => startsTheServer(source));
+  assert.ok(servers.length > 50, `nur ${servers.length} Suiten gefunden - der Leser sieht sie nicht mehr`);
+  assert.deepEqual(
+    servers.map(({ name, source }) => ({ name, line: lateTopLevelAwait(source) })).filter(({ line }) => line)
+      .map(({ name, line }) => `${name}:${line}`),
+    [],
+    'Der Aufbau gehoert vor den ersten test() oder in before()',
+  );
 });
 
 test('die Fixture haengt an dieser Suite und an keiner Kette', () => {

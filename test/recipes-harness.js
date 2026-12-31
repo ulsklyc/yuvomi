@@ -97,13 +97,14 @@ export const PANTRY = {
  *   summary?: { shopping?: { open?: number }, pantry?: { attention?: number } },
  *   preset?: Record<string, unknown>,
  *   answers?: Record<string, unknown | ((path: string, body?: any) => unknown)>,
+ *   confirm?: boolean,
  * } & StageOptions} RecipesRenderOptions
  */
 
 /** Der Modulzustand, wie das Laden der Seite ihn setzt. */
 const freshState = () => ({
   recipes: [], categories: [], lists: [], query: '', loadError: null, sourceFilter: 'all',
-  plannedRecipeIds: new Set(), servingsChoice: new Map(),
+  cookableOnly: false, plannedRecipeIds: new Set(), servingsChoice: new Map(),
 });
 
 /**
@@ -115,7 +116,7 @@ const freshState = () => ({
  */
 export async function renderRecipes({
   recipes = RECIPES, meals = [], pantry = PANTRY, lists = [], search = '', split = true,
-  access = {}, disabled = [], summary = {}, preset = {}, answers = {}, ...stageOptions
+  access = {}, disabled = [], summary = {}, preset = {}, answers = {}, confirm = true, ...stageOptions
 } = {}) {
   /** @type {Array<[string, string]>} */
   const toasts = [];
@@ -182,7 +183,10 @@ export async function renderRecipes({
   const fieldErrors = [];
   // Die ECHTE Kuechen-Leiste (relativ geladen, am Stub des Loaders vorbei).
   const kitchenTabs = await import('../public/utils/kitchen-tabs.ts');
+  /** Die Rueckfragen ueber dem offenen Dialog, beantwortet mit `confirm`. @type {Array<{ question: string, opts: any }>} */
+  const confirms = [];
   const restoreHooks = installGlobals({
+    __confirmOverModal: async (/** @type {string} */ question, /** @type {any} */ opts) => { confirms.push({ question, opts }); return confirm; },
     __renderKitchenTabsBar: kitchenTabs.renderKitchenTabsBar,
     __mountKitchenSearchTrailing: kitchenTabs.mountKitchenSearchTrailing,
     __apiStub: { get: call('GET'), post: call('POST'), put: call('PUT'), patch: call('PATCH'), delete: call('DELETE') },
@@ -210,13 +214,13 @@ export async function renderRecipes({
     // Ein Loeschen, dessen Frist kein Fall abwartet, verbirgt sein Rezept sonst im naechsten.
     const { _pendingDeleteIds } = await import('../public/pages/recipes/state.ts');
     _pendingDeleteIds.clear();
-    await page.render(/** @type {any} */ (container), { signal: controller.signal });
+    await page.render(/** @type {any} */ (container), { user: { id: 1 }, signal: controller.signal });
     await settle();
     return page;
   });
 
   return {
-    container, doc: s.doc, asked, bodies, background, unknown, opened, closed, sheets, docked, fieldErrors, toasts, state, recipes: page.__test,
+    container, doc: s.doc, asked, bodies, background, unknown, opened, closed, sheets, docked, fieldErrors, toasts, confirms, state, recipes: page.__test,
     /** Die Titel der Liste in ihrer Reihenfolge. */
     rows: () => container.querySelectorAll('.recipe-row-item .list-row__name').map((/** @type {FakeElement} */ el) => el.textContent),
     /** Die Detailspalte. */

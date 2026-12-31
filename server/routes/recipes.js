@@ -6,20 +6,28 @@
 
 import { createLogger } from '../logger.js';
 import express from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, MAX_PREPARATION } from '../api/formats.ts';
 import { normalizeRecipeMealTypes } from '../../public/shared/recipe-meal-types.ts';
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
+import { computeRecipeCookability } from '../../public/shared/recipe-cookability.ts';
 import { getAdapter } from '../services/recipe-providers/index.js';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
-import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer } from '../services/kitchen-handover.js';
+import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, namesLeftOut, usualIngredientKeys } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
 import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { RECIPE_NUTRITION_COLUMNS } from '../services/health-fields.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import {
+  RecipeUrlImportError,
+  canonicalSourceUrl,
+  importRecipeFromUrl,
+} from '../services/recipe-url-import.js';
 
 const log = createLogger('Recipes');
 const router = express.Router();
@@ -72,31 +80,40 @@ function withSource(recipe) {
  */
 const NO_PANTRY_MATCH = Object.freeze({
   pantry_product_id: null, pantry_product_name: null, pantry_item_id: null, pantry_item_name: null,
+  pantry_stock_status: null,
 });
 
+// Ohne Zuordnung ist der Bestand unbekannt; `null` (oben) heisst "darf ihn nicht lesen".
+const UNMATCHED_PANTRY = Object.freeze({ ...NO_PANTRY_MATCH, pantry_stock_status: 'unknown' });
+
 /**
- * Die Zuordnungen des Haushalts, je Schreibweise mit Produkt und der Charge,
- * die die abgekuendigten Felder tragen. Gelesen wird die ganze Tabelle: sie
- * hat eine Zeile je bestaetigter Schreibweise, eine Zutatenliste dagegen ist
- * unbegrenzt - und die Zahl der Bindungen einer Anweisung nicht.
+ * Die Zuordnungen des Haushalts, je Schreibweise mit Produkt, der Charge fuer
+ * die abgekuendigten Felder und dem gerundeten Summenbestand des Produkts
+ * ueber alle Chargen (#1688). Gelesen wird die ganze Tabelle: sie hat eine
+ * Zeile je bestaetigter Schreibweise, eine Zutatenliste dagegen ist unbegrenzt.
  * @param {string|null} [onlyKey] nur diese Schreibweise
- * @returns {Map<string, { pantry_product_id: number, pantry_product_name: string, pantry_item_id: number|null, pantry_item_name: string|null }>}
+ * @returns {Map<string, { pantry_product_id: number, pantry_product_name: string, pantry_item_id: number|null, pantry_item_name: string|null, pantry_stock_status: 'in_stock'|'out_of_stock' }>}
  */
 function householdMatches(onlyKey = null) {
   const rows = db.get().prepare(`
     SELECT m.ingredient_key, p.id AS pantry_product_id, p.name AS pantry_product_name,
-           b.id AS pantry_item_id, b.name AS pantry_item_name
+           b.id AS pantry_item_id, b.name AS pantry_item_name,
+           ROUND(COALESCE((SELECT SUM(pi.quantity) FROM pantry_items pi WHERE pi.product_id = p.id), 0), 2) AS total_quantity
     FROM pantry_product_matches m
     JOIN pantry_products p ON p.id = m.product_id
     LEFT JOIN pantry_items b ON b.id = (SELECT MIN(pi.id) FROM pantry_items pi WHERE pi.product_id = p.id)
     ${onlyKey === null ? '' : 'WHERE m.ingredient_key = ?'}
   `).all(...(onlyKey === null ? [] : [onlyKey]));
-  return new Map(rows.map((/** @type {any} */ { ingredient_key: key, ...match }) => [key, match]));
+  return new Map(rows.map((/** @type {any} */ { ingredient_key: key, total_quantity: total, ...match }) => [
+    key,
+    { ...match, pantry_stock_status: total > 0 ? 'in_stock' : 'out_of_stock' },
+  ]));
 }
 
 /**
  * @param {any} req
  * @param {Array<{ recipe_id: number, name: string }>} ingredients
+ * @returns {Array<any>}
  */
 function attachPantryMatches(req, ingredients) {
   if (!ingredients.length) return ingredients;
@@ -105,8 +122,8 @@ function attachPantryMatches(req, ingredients) {
   // haengt unter /recipes und gehoert dem Scope-Modul `meals`; der globale
   // Riegel in server/index.js urteilt am ersten Pfadsegment und fragt deshalb
   // nie nach `pantry`. Benannt wird hier aber ein Produkt des VORRATS, mit
-  // seinem Namen. Dieselbe Mischstelle wie die Import-Kandidaten in
-  // server/routes/birthdays.js (Pfad `calendar`, Inhalt aus `contacts`), und
+  // seinem Namen und Bestand. Dieselbe Mischstelle wie die Import-Kandidaten
+  // in server/routes/birthdays.js (Pfad `calendar`, Inhalt aus `contacts`), und
   // derselbe Aufruf schliesst sie: `mayReadModule` prueft beide Achsen,
   // Mitgliedsrecht UND Token-Scope.
   //
@@ -120,7 +137,7 @@ function attachPantryMatches(req, ingredients) {
     return ingredients.map((ing) => ({ ...ing, ...NO_PANTRY_MATCH }));
   }
   const matches = householdMatches();
-  return ingredients.map((ing) => ({ ...ing, ...(matches.get(ingredientMatchKey(ing.name)) ?? NO_PANTRY_MATCH) }));
+  return ingredients.map((ing) => ({ ...ing, ...(matches.get(ingredientMatchKey(ing.name)) ?? UNMATCHED_PANTRY) }));
 }
 
 function loadRecipeWithIngredients(req, id) {
@@ -135,13 +152,19 @@ function loadRecipeWithIngredients(req, id) {
 
   if (!recipe) return null;
 
+  const canReadPantry = mayReadModule(req, 'pantry');
   const ingredients = attachPantryMatches(req, db.get().prepare(`
     SELECT * FROM recipe_ingredients
     WHERE recipe_id = ?
     ORDER BY id ASC
   `).all(id));
 
-  return withSource({ ...recipe, meal_types: normalizeRecipeMealTypes(recipe.meal_types), ingredients });
+  return withSource({
+    ...recipe,
+    meal_types: normalizeRecipeMealTypes(recipe.meal_types),
+    ingredients,
+    cookability: canReadPantry ? computeRecipeCookability(ingredients) : null,
+  });
 }
 
 // Unerwartete Fehler gehen an den zentralen Fehlerhandler (#2810): 500 mit
@@ -158,6 +181,7 @@ router.get('/', validateRequest(), (req, res) => {
     ORDER BY r.title COLLATE NOCASE ASC, r.id ASC
   `).all();
 
+  const canReadPantry = mayReadModule(req, 'pantry');
   const ids = recipes.map((r) => r.id);
   let ingredientMap = {};
 
@@ -175,11 +199,15 @@ router.get('/', validateRequest(), (req, res) => {
     }
   }
 
-  res.json({ data: recipes.map((r) => withSource({
-    ...r,
-    meal_types: normalizeRecipeMealTypes(r.meal_types),
-    ingredients: ingredientMap[r.id] || [],
-  })) });
+  res.json({ data: recipes.map((r) => {
+    const ingredients = ingredientMap[r.id] || [];
+    return withSource({
+      ...r,
+      meal_types: normalizeRecipeMealTypes(r.meal_types),
+      ingredients,
+      cookability: canReadPantry ? computeRecipeCookability(ingredients) : null,
+    });
+  }) });
 });
 
 /* EIN EIGENES BILD JE REZEPT (#1059, Schritt 2).
@@ -245,10 +273,13 @@ router.post('/', validateRequest(), (req, res) => {
 
   const recipeId = withTx(db.get(), () => {
     const result = db.get().prepare(`
-      INSERT INTO recipes (title, notes, recipe_url, preparation, meal_types, image_data, servings, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO recipes (title, notes, recipe_url, preparation, meal_types, image_data, servings, created_by,
+        ${RECIPE_NUTRITION_COLUMNS.join(', ')})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, @${RECIPE_NUTRITION_COLUMNS.join(', @')})
     `).run(vTitle.value, vNotes.value, vRecipeUrl.value, vPreparation.value, mealTypes.join(','),
-      vImage.value ?? null, body.servings ?? null, req.authUserId || req.session.userId);
+      vImage.value ?? null, body.servings ?? null, req.authUserId || req.session.userId,
+      // `?? null`, nie `|| null`: 0 ist eine Angabe (#1327).
+      Object.fromEntries(RECIPE_NUTRITION_COLUMNS.map((column) => [column, body[column] ?? null])));
 
     const rid = Number(result.lastInsertRowid);
     const insertIng = db.get().prepare(`
@@ -269,6 +300,89 @@ router.post('/', validateRequest(), (req, res) => {
   const created = loadRecipeWithIngredients(req, recipeId);
   res.status(201).json({ data: created });
 });
+
+/**
+ * Find an existing recipe (native or mirrored) whose `recipe_url` matches the
+ * given URL after normalizing fragment and trailing slash.
+ * @param {any} database
+ * @param {string} url
+ * @returns {{ id: number, title: string, recipe_url: string, source: string } | null}
+ */
+export function findDuplicateBySourceUrl(database, url) {
+  const target = canonicalSourceUrl(url);
+  if (!target) return null;
+  const rows = database.prepare(`
+    SELECT r.id, r.title, r.recipe_url, r.provider_account_id, p.provider AS provider_type
+    FROM recipes r
+    LEFT JOIN recipe_provider_accounts p ON p.id = r.provider_account_id
+    WHERE r.recipe_url IS NOT NULL AND r.recipe_url != ''
+    ORDER BY r.id ASC
+  `).all();
+  const match = rows.find((/** @type {any} */ r) => canonicalSourceUrl(r.recipe_url) === target);
+  if (!match) return null;
+  return {
+    id: match.id,
+    title: match.title,
+    recipe_url: match.recipe_url,
+    source: match.provider_account_id ? match.provider_type : 'native',
+  };
+}
+
+const IMPORT_ERROR_MESSAGES = new Map([
+  ['recipes_import_url_invalid', 'Enter a valid http:// or https:// URL.'],
+  ['recipes_import_blocked', 'This address cannot be fetched.'],
+  ['recipes_import_no_recipe', 'No recipe found on this page.'],
+  ['recipes_import_not_html', 'This page is not an HTML document.'],
+  ['recipes_import_too_large', 'This page is too large to import.'],
+  ['recipes_import_timeout', 'The website took too long to respond.'],
+  ['recipes_import_unreachable', 'The website could not be reached.'],
+]);
+
+/**
+ * POST /api/v1/recipes/from-url handler factory (#1890).
+ * Fetches and parses a schema.org JSON-LD `Recipe` draft without writing
+ * anything to the database, and reports any existing recipe with the same
+ * source URL in `duplicate`.
+ * @param {(url: string) => Promise<any>} [importer]
+ */
+export function createImportUrlHandler(importer = importRecipeFromUrl) {
+  return async (/** @type {any} */ req, /** @type {any} */ res) => {
+    try {
+      const draft = await importer(req.body.url);
+      const duplicate = findDuplicateBySourceUrl(db.get(), draft.recipe_url || req.body.url);
+      return res.json({ data: { ...draft, duplicate } });
+    } catch (err) {
+      if (err instanceof RecipeUrlImportError) {
+        const message = err.reason === 'recipes_import_http_status'
+          ? `The website answered with HTTP ${err.params?.status ?? 'error'}.`
+          : (IMPORT_ERROR_MESSAGES.get(err.reason) ?? 'The website could not be reached.');
+        return res.status(err.status).json({
+          error: message,
+          code: err.status,
+          reason: err.reason,
+          ...(err.params ? { params: err.params } : {}),
+        });
+      }
+      // Not the website's fault: the central handler answers (#2810).
+      throw err;
+    }
+  };
+}
+
+// A budget of its own (#1890): every call makes this server fetch up to 7 MB from an
+// address the member names, and the API limiter (300 a minute) is sized for reading.
+// Thirty in ten minutes is an evening of collecting recipes. Per account like the
+// module installs (routes/modules.js): behind a proxy the household shares one address.
+const importUrlLimiter = rateLimit({
+  windowMs: 10 * 60_000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (/** @type {any} */ req) => (req.authUserId ? `user:${req.authUserId}` : ipKeyGenerator(req.ip || '')),
+  message: { error: 'Too many recipe imports. Please wait a few minutes.', code: 429 },
+});
+
+router.post('/from-url', importUrlLimiter, validateRequest(), createImportUrlHandler());
 
 router.put('/:id', validateRequest(), (req, res) => {
   const id = parseInt(req.params.id, 10);
@@ -317,12 +431,17 @@ router.put('/:id', validateRequest(), (req, res) => {
       SET title = ?, notes = ?, recipe_url = ?, meal_types = ?,
           image_data = CASE WHEN ? = 1 THEN ? ELSE image_data END,
           servings = CASE WHEN ? = 1 THEN ? ELSE servings END,
-          preparation = CASE WHEN ? = 1 THEN ? ELSE preparation END
+          preparation = CASE WHEN ? = 1 THEN ? ELSE preparation END,
+          ${RECIPE_NUTRITION_COLUMNS.map((column) => `${column} = CASE WHEN ? = 1 THEN ? ELSE ${column} END`).join(', ')}
       WHERE id = ?
     `).run(vTitle.value, vNotes.value, vRecipeUrl.value, mealTypes.join(','),
       vImage.value === undefined ? 0 : 1, vImage.value ?? null,
       body.servings === undefined ? 0 : 1, body.servings ?? null,
-      body.preparation === undefined ? 0 : 1, vPreparation.value, id);
+      body.preparation === undefined ? 0 : 1, vPreparation.value,
+      // Naehrwerte je Portion (#1327): wie die Portionen - fehlt das Feld,
+      // bleibt der Wert; `null` leert ihn.
+      ...RECIPE_NUTRITION_COLUMNS.flatMap((column) => [body[column] === undefined ? 0 : 1, body[column] ?? null]),
+      id);
 
     db.get().prepare('DELETE FROM recipe_ingredients WHERE recipe_id = ?').run(id);
 
@@ -604,15 +723,24 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
     quantities.forEach((q, i) => { ingredients[i].quantity = q?.trim() || null; });
   }
   if (!ingredients.length) return res.json({ data: { transferred: 0, skipped: 0, added_ids: [] } });
+  const usualBefore = usualIngredientKeys(db.get());
+  const wantedBefore = ingredients.filter((/** @type {any} */ ing) => !usualBefore.has(ingredientMatchKey(ing.name)));
   // Das Rueckgaengig schickt `added_ids` in EINER Anfrage zurueck; passt das
   // nicht, 400 vor dem Schreiben (#2810, Folge 5b, services/kitchen-handover.js).
-  if (handoverTooLarge(ingredients.length)) return res.status(400).json(handoverTooLargeAnswer());
+  if (handoverTooLarge(wantedBefore.length)) return res.status(400).json(handoverTooLargeAnswer());
 
   // Die Regel ist die der ganzen Kueche (services/kitchen-handover.js, R23 D2):
   // dieser Weg hatte sie als einziger schon, die drei anderen nicht.
+  // Ingredients marked as usually at home (#3792) are left out and reported.
   const result = withTx(db.get(), () => {
-    const { added_ids: addedIds, skipped } = handOverToShoppingList(db.get(), listId, ingredients.map(({ name, quantity, category }) => ({ name, quantity, category })));
-    return { transferred: addedIds.length, skipped, added_ids: addedIds };
+    const usual = usualIngredientKeys(db.get());
+    const wanted = ingredients.filter((/** @type {any} */ ing) => !usual.has(ingredientMatchKey(ing.name)));
+    const usualSkipped = namesLeftOut(ingredients, wanted);
+    if (!wanted.length) {
+      return { transferred: 0, skipped: 0, added_ids: [], ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
+    }
+    const { added_ids: addedIds, skipped } = handOverToShoppingList(db.get(), listId, wanted.map(({ name, quantity, category }) => ({ name, quantity, category })));
+    return { transferred: addedIds.length, skipped, added_ids: addedIds, ...(usualSkipped ? { usual_skipped: usualSkipped } : {}) };
   });
 
   res.json({ data: result });
@@ -760,7 +888,7 @@ router.put('/:id/ingredient-match', requirePantryWrite, validateRequest(), (req,
   if (!treffer) return res.status(404).json({ error: 'Ingredient not found in this recipe.', code: 404, reason: 'recipes_ingredient_not_found' });
 
   const answer = () => ({
-    data: { name: treffer.name, ingredient_key: key, ...(householdMatches(key).get(key) ?? NO_PANTRY_MATCH) },
+    data: { name: treffer.name, ingredient_key: key, ...(householdMatches(key).get(key) ?? UNMATCHED_PANTRY) },
   });
 
   if (!byProduct && !byItem) {

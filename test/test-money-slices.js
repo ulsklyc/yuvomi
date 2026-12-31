@@ -157,16 +157,50 @@ test('budget: sums, signs, top five by absolute amount, pending and transfers le
     balance: 909.25,
     entryCount: 8,
     topExpenseCategory: 'housing',
+    // The built-in categories also have a (stale, English-only) row in
+    // budget_categories from the baseline seed - budgetCategoryLabel() ignores
+    // the name for them anyway, since they translate from their key first.
+    topExpenseCategoryName: 'Housing / Home',
     topExpenseAmount: 40,
     topExpenses: [
-      { category: 'housing', amount: 40 },
-      { category: 'food', amount: 35.25 },
-      { category: 'education', amount: 7 },
-      { category: 'leisure', amount: 5 },
-      { category: 'transport', amount: 3 },
+      { category: 'housing', categoryName: 'Housing / Home', amount: 40 },
+      { category: 'food', categoryName: 'Food', amount: 35.25 },
+      { category: 'education', categoryName: 'Education', amount: 7 },
+      { category: 'leisure', categoryName: 'Leisure and Entertainment', amount: 5 },
+      { category: 'transport', categoryName: 'Transport', amount: 3 },
     ],
     savingsGoal: 123.46,
   });
+});
+
+test('budget: a category of one\'s own carries its current display name (#3420)', () => {
+  db.prepare("INSERT INTO budget_categories (key, name, type) VALUES ('hund_katze', 'Hund & Katze', 'expense')").run();
+  addEntry(-80, 'hund_katze', '2026-05-02', ANNA);
+  addEntry(-50, 'housing', '2026-05-03', ANNA);
+  try {
+    const { budget } = budgetOverviewSlice(db, anna, CTX, { month: '2026-05' });
+    assert.equal(budget.topExpenseCategory, 'hund_katze');
+    assert.equal(budget.topExpenseCategoryName, 'Hund & Katze');
+    assert.deepEqual(budget.topExpenses, [
+      { category: 'hund_katze', categoryName: 'Hund & Katze', amount: 80 },
+      { category: 'housing', categoryName: 'Housing / Home', amount: 50 },
+    ]);
+
+    // A rename is read fresh on every answer, not cached anywhere.
+    db.prepare("UPDATE budget_categories SET name = 'Tiere' WHERE key = 'hund_katze'").run();
+    assert.equal(budgetOverviewSlice(db, anna, CTX, { month: '2026-05' }).budget.topExpenseCategoryName, 'Tiere');
+
+    // A category since deleted: the key stands, the name falls back to null (the
+    // client then falls back further, to the key itself - budgetCategoryLabel()
+    // in public/pages/dashboard/format.ts).
+    db.prepare("DELETE FROM budget_categories WHERE key = 'hund_katze'").run();
+    const afterDelete = budgetOverviewSlice(db, anna, CTX, { month: '2026-05' }).budget;
+    assert.equal(afterDelete.topExpenseCategory, 'hund_katze');
+    assert.equal(afterDelete.topExpenseCategoryName, null);
+  } finally {
+    db.prepare("DELETE FROM budget_entries WHERE date LIKE '2026-05-%'").run();
+    db.prepare("DELETE FROM budget_categories WHERE key = 'hund_katze'").run();
+  }
 });
 
 test('budget: personal mode reads only the reader\'s own entries', () => {
@@ -176,7 +210,7 @@ test('budget: personal mode reads only the reader\'s own entries', () => {
     assert.equal(budget.entryCount, 1);
     assert.equal(budget.expenses, 25.25);
     assert.equal(budget.income, 0);
-    assert.deepEqual(budget.topExpenses, [{ category: 'food', amount: 25.25 }]);
+    assert.deepEqual(budget.topExpenses, [{ category: 'food', categoryName: 'Food', amount: 25.25 }]);
   } finally {
     db.prepare("DELETE FROM sync_config WHERE key = 'budget_mode'").run();
   }
@@ -226,7 +260,7 @@ test('the empty forms carry the keys of the slices, the failure values the old c
   assert.deepEqual(Object.keys(emptyBudgetOverview('2026-03').budget), budgetKeys);
   assert.deepEqual(emptyBudgetOverview('2026-03').budget, {
     month: '2026-03', income: 0, expenses: 0, balance: 0, entryCount: 0,
-    topExpenseCategory: null, topExpenseAmount: 0, topExpenses: [], savingsGoal: null,
+    topExpenseCategory: null, topExpenseCategoryName: null, topExpenseAmount: 0, topExpenses: [], savingsGoal: null,
   });
   assert.deepEqual(Object.keys(budgetBlockFailed('2026-03').budget), budgetKeys.filter((k) => k !== 'savingsGoal'));
   assert.notEqual(emptyBudgetOverview('2026-03'), emptyBudgetOverview('2026-03'), 'a fresh object per call');
@@ -255,7 +289,7 @@ test('through the slices a failing read answers its failure value under its old 
   const budget = budgetOverviewSlice(broken, anna, CTX, { month: '2026-03' }, sliceRunner(budgetLog));
   assert.deepEqual(budget, budgetBlockFailed('2026-03'));
   assert.deepEqual(Object.keys(budget.budget), ['month', 'income', 'expenses', 'balance', 'entryCount',
-    'topExpenseCategory', 'topExpenseAmount', 'topExpenses'], 'the failure has no savingsGoal, as the old catch');
+    'topExpenseCategory', 'topExpenseCategoryName', 'topExpenseAmount', 'topExpenses'], 'the failure has no savingsGoal, as the old catch');
   assert.deepEqual(budgetLog.lines, [['budget error:', 'no such table: budget_entries']]);
   assert.throws(() => budgetOverviewSlice(broken, anna, CTX, { month: '2026-03' }), /no such table/,
     'without a guard a failing read throws');

@@ -1896,7 +1896,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -1921,7 +1921,7 @@ main#component-root
                 a.settings-breadcrumb__link
                   display: inline-flex
                   box-sizing: border-box
-                  min-height: 40px
+                  min-height: 48px
                   margin-right: -4px
                   margin-left: -4px
                   padding-right: 4px
@@ -2019,7 +2019,6 @@ main#component-root
                   box-sizing: border-box
                   margin-top: 0px
                   margin-bottom: 12px
-                  margin-left: 4px
                   overflow-x: hidden
                   overflow-y: hidden
                   font-size: 20px
@@ -4106,14 +4105,18 @@ main#component-root
                     line-height: 22.1px
                   div#sign-in-changes
                     box-sizing: border-box
-                    p.form-hint
+                    div
                       box-sizing: border-box
-                      max-width: 361.499px
-                      margin-top: 0px
-                      margin-bottom: 0px
-                      color: rgb(99, 97, 91)
-                      font-size: 13px
-                      line-height: 19.11px
+                      p.form-hint
+                        box-sizing: border-box
+                        max-width: 361.499px
+                        margin-top: 0px
+                        margin-bottom: 0px
+                        color: rgb(99, 97, 91)
+                        font-size: 13px
+                        line-height: 19.11px
+                    div
+                      box-sizing: border-box
                 div#signed-in-devices.settings-card.settings-devices
                   position: relative
                   box-sizing: border-box

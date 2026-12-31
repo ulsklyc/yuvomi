@@ -12,7 +12,7 @@ import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
 import { refillState } from '/utils/health-meds.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
-import { emptyHintHTML } from '/utils/empty-state.ts';
+import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
 import type { MedicationRow, MedicationScheduleRow, MedicationLogRow } from '../types.ts';
 import { areaEmptyHtml, areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -21,7 +21,7 @@ import { canEditFor, readOnly } from '../access.ts';
 import { meds } from './meds-model.ts';
 import { overview } from './overview-model.ts';
 import { readOnlyBannerMarkup, wirePersonSwitcher, wireTablistKeys } from '../ui-parts.ts';
-import { visibleRows } from '../undo-delete.ts';
+import { beginLoad, visibleRows, withoutPendingDeletes } from '../undo-delete.ts';
 import { openMedModal } from '../dialogs/med.ts';
 import { carryHistory, rereadMedLog, wireMedLog } from './meds-history.ts';
 import { refreshHealthFab } from '../fab.ts';
@@ -43,7 +43,9 @@ async function mountMeds() {
 
   try {
     await loadHealthMembers(meds, healthState.healthUser);
-    await loadMeds();
+    const current = await loadMeds();
+    meds.loaded = true;
+    if (!current) return;
     meds.error = false;
   } catch (err) {
     console.error('[Health] meds mount error:', err);
@@ -54,18 +56,44 @@ async function mountMeds() {
   void rereadMedLog();
 }
 
+/** Ein Zeitfenster in der Ruecknahmefrist fehlt in jeder frisch geladenen Planliste (#3698). */
+export function withoutPendingSchedules(schedulesByMed: Record<number, MedicationScheduleRow[]>, load: number): Record<number, MedicationScheduleRow[]> {
+  const flat = Object.values(schedulesByMed).flat();
+  const kept = new Set(withoutPendingDeletes('medSchedules', flat, load).map((row) => row.id));
+  return Object.fromEntries(Object.entries(schedulesByMed).map(([id, rows]) => [id, rows.filter((row) => kept.has(row.id))])) as Record<number, MedicationScheduleRow[]>;
+}
+
+let medsRead = 0;
+
+/**
+ * Reads the medications of the shown person.
+ * @returns false when a newer read or another person came meanwhile (#1951): the medications of one
+ * person never stand under the name of another; the newer read draws
+ */
 async function loadMeds() {
   const startedAt = Date.now();
+  const read = ++medsRead;
+  const person = meds.personId;
+  const isCurrent = () => read === medsRead && person === meds.personId;
+  const load = beginLoad('medSchedules');
   const query = meds.personId ? `?user_id=${encodeURIComponent(meds.personId)}` : '';
-  const res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
+  let res;
+  try {
+    res = await api.get(medsWithPlansPath(query, meds.adherenceDays));
+  } catch (err) {
+    if (!isCurrent()) return false;
+    throw err;
+  }
+  if (!isCurrent()) return false;
   const plans = splitMedPlans(res.data, meds.adherenceDays);
   meds.list = plans.list;
-  meds.schedulesByMed = plans.schedulesByMed;
+  meds.schedulesByMed = withoutPendingSchedules(plans.schedulesByMed, load);
   meds.logsByMed = Object.fromEntries(Object.entries(plans.logsByMed)
     .map(([id, rows]) => [id, visibleRows('medLogs', rows)]));
   carryHistory();
   // Der Stand ist da: offene Dosis-Versuche fuer diese Medikamente sind geklaert (#2069).
   doseAttempts.confirmedBy(startedAt, meds.list.map((m) => m.id));
+  return true;
 }
 
 /**
@@ -98,9 +126,14 @@ const MED_LOG_WINDOW_MAX_DAYS = 28 + 1;
  * @param {number} baseDays
  */
 export function medsWithPlansPath(query: string, baseDays: number) {
+  return `/health/medications${query}${query ? '&' : '?'}${medPlanParams(baseDays)}`;
+}
+
+/** The query that attaches plans and dose entries; GET /health/summary takes the same. */
+export function medPlanParams(baseDays: number) {
   const today = todayKey();
   const from = addLocalDays(today, -(Math.max(baseDays, MED_LOG_WINDOW_MAX_DAYS) - 1));
-  return `/health/medications${query}${query ? '&' : '?'}include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
+  return `include=schedules,logs&logs_from=${from}T00:00&logs_to=${today}T23:59`;
 }
 
 /** Zeitpunkt eines Dosis-Eintrags wie im Server (LOG_WHEN), auf Minuten. */
@@ -216,7 +249,7 @@ export function wirePrn(root: HTMLElement) {
 
 export function medListMarkup() {
   if (!meds.list.length) {
-    return html`${foreign(emptyHintHTML(t('health.meds.noMeds')))}`;
+    return html`${foreign(cardEmptyRowHtml(t('health.meds.noMeds'), { className: 'card-empty-row--surface' }))}`;
   }
   return html`${meds.list.map(medCardMarkup)}`;
 }
@@ -298,7 +331,7 @@ export function wireMeds() {
 
 async function switchMedsPerson() {
   try {
-    await loadMeds();
+    if (!await loadMeds()) return;
     meds.error = false;
   } catch (err) {
     console.error('[Health] meds load error:', err);
@@ -310,7 +343,7 @@ async function switchMedsPerson() {
 
 export async function reloadMeds() {
   try {
-    await loadMeds();
+    if (!await loadMeds()) return;
     meds.error = false;
   } catch (err) {
     console.error('[Health] meds reload error:', err);

@@ -34,12 +34,13 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
-import { confirmModal, refocusAfterRender } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { rowMenuHtml } from '/utils/row-action.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { emptyStateEl } from '/utils/empty-state.ts';
-import { getPreferences, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
+import { getPreferences, resetPreferencesCache, savePreferences, type Preferences } from '/settings/preferences-cache.ts';
 import { bindDisclosure, thirdPartyStatusLabel } from '/settings/components.ts';
 import { toggleRowHtml } from '/components/toggle-row.ts';
 import {
@@ -264,6 +265,12 @@ const deleteMenu = (row: ModuleRow): Markup => html`
         }))}
       </div>`;
 
+const rowClass = (row: ModuleRow) => ['settings-module-row', 'settings-module-row--fixed', row.deletable && 'settings-module-row--menu',
+  row.enabled ? 'settings-module-row--enabled' : 'settings-module-row--disabled',
+  row.hasError && 'settings-module-row--error'].filter(Boolean).join(' ');
+
+const rowError = (row: ModuleRow): Markup => (row.error ? html`<p class="form-error" role="alert">${row.error}</p>` : nothing);
+
 function moduleRow(row: ModuleRow): Markup {
   const custom = row.type === 'third-party';
   // Ein Drittanbieter-Modul bringt seine Farbe als Wert mit, ein eingebautes
@@ -271,12 +278,8 @@ function moduleRow(row: ModuleRow): Markup {
   // Ohne den zweiten Zweig fiel jede eingebaute Zeile auf --color-accent
   // zurück, siehe utils/module-accent.ts.
   const accent = custom ? (row.accent || DEFAULT_MODULE_ACCENT) : moduleAccentVar(row.id);
-  const rowClass = ['settings-module-row', 'settings-module-row--fixed', row.deletable && 'settings-module-row--menu',
-    row.enabled ? 'settings-module-row--enabled' : 'settings-module-row--disabled',
-    row.hasError && 'settings-module-row--error'].filter(Boolean).join(' ');
-
   return html`
-    <div class="${rowClass}" data-module-row-id="${row.id}">
+    <div class="${rowClass(row)}" data-module-row-id="${row.id}">
       <div class="settings-module-row__icon" style=${accent ? `--module-row-accent:${accent}` : nothing}>
         ${foreign(moduleIconHTML(row.icon))}
       </div>
@@ -286,7 +289,7 @@ function moduleRow(row: ModuleRow): Markup {
           ${custom ? html`<span class="settings-module-origin">${t('settings.modulesExternalBadge')}</span>` : nothing}
           ${statusChip(row)}
         </div>
-        ${row.error ? html`<p class="form-error" role="alert">${row.error}</p>` : nothing}
+        ${rowError(row)}
         ${row.type === 'kitchen' ? kitchenRooms(row) : nothing}
       </div>
       ${/* Die Kueche traegt keinen eigenen Schalter: sie IST ihre vier Kinder, und ein
@@ -313,6 +316,26 @@ function moduleGroup(section: number, content: Markup): Markup {
       ${content}
     </section>
   `;
+}
+
+/**
+ * Brings the drawn rows up to `rows` without drawing the sheet again (#3967): after a switch the
+ * scroll position, the focus and what is unfolded stay. The switches are not touched here.
+ */
+function updateRows(container: HTMLElement, rows: ModuleRow[]) {
+  for (const row of rows) {
+    const element = container.querySelector<HTMLElement>(`[data-module-row-id="${CSS.escape(row.id)}"]`);
+    if (!element) continue;
+    element.className = rowClass(row);
+    const title = element.querySelector('.settings-module-row__title')!;
+    title.querySelector('.settings-module-status')?.remove();
+    draw(title, statusChip(row), 'beforeend');
+    const body = element.querySelector('.settings-module-row__body')!;
+    body.querySelector(':scope > .form-error')?.remove();
+    draw(title, rowError(row), 'afterend');
+    const count = element.querySelector('[data-kitchen-expand] span');
+    if (count) count.textContent = t('settings.kitchenActiveCount', { count: row.enabledChildren });
+  }
 }
 
 /**
@@ -374,35 +397,115 @@ const refusalText = (error: unknown, sentence: (error: unknown) => string) => (
 );
 
 /**
- * Schaltet ein Modul fuer den Haushalt um. `disabled` ist der Stand, wie ihn das Blatt zeigt: ein
- * zweiter Schalter, der umgelegt wird, waehrend der erste noch speichert, nimmt ihn mit.
+ * What the sheet knows of the built-in modules. `disabled` is what it shows, `confirmed` what the
+ * server said last, `touched` the switch that was used last with the focus on it.
+ */
+type SwitchState = { disabled: Set<string>; confirmed: string[]; touched: HTMLInputElement | null };
+
+/**
+ * Every save sends the whole list for the household, so the saves go one after another and each
+ * changes only its own module on `confirmed`: a refused switch is never carried by another save, and
+ * no save undoes another. Beyond the sheet, because it can be left and opened again meanwhile.
+ */
+let saving: Promise<unknown> = Promise.resolve();
+/** The switches that are being saved, apart from `disabled`: a repaired module is locked too. */
+const savingInputs = new Set<HTMLInputElement>();
+/** The module lists that were asked for, in order. An older answer is not drawn. */
+let readSeq = 0;
+let drawnSeq = 0;
+/**
+ * After this long without an answer the next one goes ahead. Whether the server took the late one is
+ * open then, so the next one asks for the list first (`unanswered`), and only the last preferences
+ * save that was sent (`newestPut`) says what is confirmed. A failed one is asked about as well
+ * (`unsure`): the server may have taken it and only the answer was lost.
+ */
+const SAVE_WAIT_MS = 8000;
+let unanswered = 0;
+let newest = 0;
+let newestPut = 0;
+let unsure = false;
+
+/** Waits until nothing is being saved any more, not even what was switched meanwhile. */
+async function allSaved() {
+  for (let last: unknown = null; last !== saving;) {
+    last = saving;
+    await last;
+  }
+}
+
+/**
+ * Schaltet ein Modul fuer den Haushalt um, nach den Schaltern, die noch speichern.
  *
  * Einschalten kann mit einem `reason` scheitern, den die Install-Saetze schon kennen (Review Runde 4
  * zu PR #1671): 409 `busy`, solange eine Installation oder ein Loeschen laeuft (die Freigabe nimmt
  * dieselbe Sperre), 503 `not_writable`, wenn der Datensatz im Modulordner nicht geschrieben werden
  * kann, 403 `module_session_required` fuer ein Token.
  */
-async function switchModule(input: HTMLInputElement, disabled: Set<string>, rerender: () => Promise<void>) {
+async function switchModule(input: HTMLInputElement, state: SwitchState, rerender: (refused?: boolean) => Promise<void>) {
   const { builtInModuleToggle, kitchenChildToggle, thirdPartyModuleToggle } = input.dataset;
   const own = builtInModuleToggle ?? kitchenChildToggle;
   const enabled = input.checked;
-  const note = (on: boolean) => { if (own) disabled[on ? 'delete' : 'add'](own); };
+  const note = (on: boolean) => { if (own) state.disabled[on ? 'delete' : 'add'](own); };
   note(enabled);
+  // Disabling the switch takes the focus from it; it goes back unless it moved on meanwhile.
+  const focused = document.activeElement === input;
+  if (focused) state.touched = input;
+  input.disabled = true;
+  savingInputs.add(input);
+  let switched = false;
+  const save = async () => {
+    const mine = ++newest;
+    if (unanswered > 1 || unsure) {
+      resetPreferencesCache();
+      const { disabled_modules: ids } = await getPreferences();
+      // A later switch went ahead meanwhile: this list is out of date, and nothing was sent yet.
+      if (mine !== newest) throw new Error('superseded');
+      state.confirmed = ids ?? state.confirmed;
+    }
+    if (thirdPartyModuleToggle) {
+      await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
+      switched = true;
+      await refreshThirdPartyModules();
+      // The module is switched; the list is with a later switch by now and stays with it.
+      if (mine !== newest) return;
+    }
+    const others = state.confirmed.filter((id) => id !== own);
+    const payload = buildActiveModulesPayload(own && !enabled ? [...others, own] : others);
+    const myPut = ++newestPut;
+    const response = await savePreferences(payload);
+    if (myPut === newestPut) {
+      // A sheet that was opened meanwhile does not know this save: its next one asks first.
+      unsure = !input.isConnected;
+      state.confirmed = response?.data?.disabled_modules ?? payload.disabled_modules;
+      setDisabledModules(state.confirmed);
+    }
+    showToast(t('settings.thirdPartyModulesSaved'), 'success');
+  };
+  const turn = saving.then(() => {
+    unanswered += 1;
+    return persistHouseholdToggle(input, enabled, () => save()
+      .catch((error) => { unsure = true; throw error; })
+      .finally(() => { unanswered -= 1; }), () => rerender());
+  });
+  saving = saving.then(() => new Promise<void>((resolve) => {
+    const limit = setTimeout(resolve, SAVE_WAIT_MS);
+    const done = () => { clearTimeout(limit); resolve(); };
+    turn.then(done, done);
+  }));
   try {
-    await persistHouseholdToggle(input, enabled, async () => {
-      if (thirdPartyModuleToggle) {
-        await api.patch(`/modules/${encodeURIComponent(thirdPartyModuleToggle)}`, { enabled });
-        await refreshThirdPartyModules();
-      }
-      const payload = buildActiveModulesPayload(disabled);
-      const response = await savePreferences(payload);
-      setDisabledModules(response?.data?.disabled_modules ?? payload.disabled_modules);
-      showToast(t('settings.thirdPartyModulesSaved'), 'success');
-    }, rerender);
+    await turn;
   } catch (error) {
-    if (input.checked !== enabled) note(!enabled);
+    if (own && input.checked !== enabled) {
+      // Not simply back: another device may have switched it meanwhile.
+      input.checked = !state.confirmed.includes(own);
+      note(input.checked);
+    }
     showToast(refusalText(error, installErrorText), 'danger');
+    // The module is switched, only the list was not saved: show what the server says.
+    if (switched && input.checked !== enabled) await rerender(true);
   }
+  savingInputs.delete(input);
+  if (focused && state.touched === input && (!document.activeElement || document.activeElement === document.body)) input.focus({ preventScroll: true });
 }
 
 /**
@@ -496,14 +599,70 @@ async function deleteThirdPartyModule(container: HTMLElement, rows: ModuleRow[],
   showToast(t('settings.moduleDeleted', { name }), 'success');
 }
 
-function renderPage(container: HTMLElement, rows: ModuleRow[], noneInstalled: boolean) {
+function renderPage(container: HTMLElement, preferences: Preferences, thirdPartyModules: ThirdPartyModule[], installInfo: InstallInfo, noneInstalled: boolean) {
+  const rows = buildRows(preferences, thirdPartyModules, installInfo);
   const disabled = new Set(switches(rows).filter((entry) => !entry.enabled).map((entry) => entry.id));
+  let modules = thirdPartyModules;
+  const state: SwitchState = { disabled, confirmed: [...disabled], touched: null };
+  const switchFor = (id: string) => container.querySelector<HTMLInputElement>(`:is([data-built-in-module-toggle="${id}"], [data-kitchen-child-toggle="${id}"])`);
+
+  // After a save the sheet stays as it stands; only what the switch changed is drawn again.
+  const afterSwitch = async (input: HTMLInputElement, refused = false) => {
+    const extra = input.dataset.thirdPartyModuleToggle;
+    if (extra) {
+      const mine = ++readSeq;
+      const list = await api.get('/modules?admin=1').then((res) => res?.data as ThirdPartyModule[]).catch(() => null);
+      // Without the list the row cannot say what the module is now: load the sheet again, once
+      // nothing is being saved. Not after a refusal: then nothing else would load either.
+      if (!list) {
+        if (refused) return;
+        void allSaved().then(() => { if (input.isConnected) return render(container); });
+        return;
+      }
+      // The sheet is gone: its list must not pass for one that the open sheet has drawn.
+      if (!input.isConnected) return;
+      const drawCustom = (box: HTMLInputElement, module: ThirdPartyModule) => {
+        box.checked = Boolean(module.enabled && module.status === 'enabled');
+        box.disabled = module.status === 'error';
+      };
+      // A later switch drew its own list meanwhile. This one is older: only draw
+      // this switch from the list already drawn, which skipped it while saving.
+      if (mine < drawnSeq) {
+        const current = modules.find((module) => module.id === extra);
+        if (current) drawCustom(input, current);
+        return;
+      }
+      drawnSeq = mine;
+      modules = list;
+      for (const module of modules) {
+        const box = container.querySelector<HTMLInputElement>(`[data-third-party-module-toggle="${CSS.escape(module.id)}"]`);
+        // Another switch that is being saved keeps what was set on it. This one
+        // is drawn, and so is a locked one that is not being saved: an error.
+        if (!box || (savingInputs.has(box) && box !== input)) continue;
+        drawCustom(box, module);
+      }
+    } else {
+      input.disabled = false;
+    }
+    // The saved list shows what others switched meanwhile. A switch that waits or is still saving
+    // keeps what was set on it.
+    for (const { id } of switches(rows)) {
+      const box = switchFor(id);
+      if (!box || box.disabled) continue;
+      box.checked = !state.confirmed.includes(id);
+      disabled[box.checked ? 'delete' : 'add'](id);
+    }
+  };
 
   const onChange = (event: Event) => {
     const input = (event.target as Element).closest<HTMLInputElement>(
       '[data-built-in-module-toggle], [data-third-party-module-toggle], [data-kitchen-child-toggle]',
     );
-    if (input) void switchModule(input, disabled, () => render(container));
+    if (!input) return;
+    void switchModule(input, state, (refused) => afterSwitch(input, refused)).then(() => {
+      // After a refused save too: an earlier answer may have drawn the state it was about to have.
+      if (input.isConnected) updateRows(container, buildRows({ disabled_modules: [...disabled] }, modules, installInfo));
+    });
   };
   const onClick = (event: Event) => {
     const button = (event.target as Element).closest<HTMLButtonElement>('[data-module-delete]');
@@ -535,6 +694,8 @@ function renderPage(container: HTMLElement, rows: ModuleRow[], noneInstalled: bo
 }
 
 export async function render(container: HTMLElement, _params?: SettingsRenderParams) {
+  // What is still being saved would be missing from what is loaded here.
+  await allSaved();
   container.replaceChildren();
 
   let preferences: Preferences = {};
@@ -561,5 +722,5 @@ export async function render(container: HTMLElement, _params?: SettingsRenderPar
     return;
   }
 
-  renderPage(container, buildRows(preferences, thirdPartyModules, installInfo), modulesLoaded && !thirdPartyModules.length);
+  renderPage(container, preferences, thirdPartyModules, installInfo, modulesLoaded && !thirdPartyModules.length);
 }

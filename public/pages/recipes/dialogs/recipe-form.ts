@@ -3,23 +3,28 @@
  */
 
 import { api } from '/api.js';
-import { t } from '/i18n.js';
+import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { advancedSectionMarkup } from '/utils/fold-markup.ts';
-import { openModal as openSharedModal, wireBlurValidation, reportFieldError } from '/components/modal.js';
+import { openModal as openSharedModal } from '/components/modal/index.ts';
+import { wireBlurValidation, reportFieldError } from '/components/form-feedback.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
-import { ingredientRowHTML } from '/utils/ingredient-row.ts';
+import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.ts';
 import { readOnly } from '../access.ts';
 import { mealTypeOptions, mealCategories } from '../data.ts';
 import { removeRecipe } from '../recipe-actions.ts';
+import { statedNutrients } from '../views/nutrition.ts';
+import { NUTRIENTS } from '/utils/health-nutrition.ts';
+import { parseAmountInput } from '/utils/money.ts';
 import { state, recipesMod } from '../state.ts';
 import { renderRecipeList } from '../views/list.ts';
 import { selectOwnRecipe } from '../views/select.ts';
 import { reportError } from '../errors.ts';
-import type { DialogHandle } from '/components/modal.js';
+import { appendIngredientRows, lockRecipeForm, recipeImportSection, wireRecipeImport } from './recipe-import.ts';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { Recipe, RecipeIngredient } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 
@@ -65,7 +70,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     title: isEdit ? t('recipes.editRecipe') : t('recipes.addRecipe'),
     size: 'md',
     // Bearbeiten holt am Finger keine Tastatur (R23 D13, R24 S9).
-    initialFocus: isEdit ? 'edit' : 'first-field',
+    // Most recipes are still typed: the name keeps the focus, not the import.
+    initialFocus: isEdit ? 'edit' : '#recipe-title',
     // UMSCHALT-CHIPS STATT CHECKBOX PLUS BADGE (Re-Critique 2026-09-28,
     // A4 P2-7): jede Option trug eine native Checkbox UND ein Farbbadge -
     // zwei Zeichen fuer eine Wahl; der Kanon fuehrt die native Checkbox
@@ -75,6 +81,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
     // ausgeblendet: die sind hier ohnehin schreibgeschuetzt, ihr Inhalt
     // gehoert dem Provider.
     mount: (body: HTMLElement) => draw(body, html`
+      ${recipeImportSection(isEdit)}
       <div class="form-group">
         <label class="form-label" for="recipe-title">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
         <input id="recipe-title" class="form-input" type="text" required placeholder="${t('recipes.titlePlaceholder')}">
@@ -104,12 +111,22 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         <textarea id="recipe-preparation" class="form-input" rows="6" maxlength="20000" placeholder="${t('recipes.preparationPlaceholder')}"></textarea>
       </div>
       ${advancedSectionMarkup(html`
+        <fieldset class="recipe-nutrition-field" aria-describedby="recipe-nutrition-hint">
+          <legend class="form-label">${t('recipes.nutritionLabel')}</legend>
+          <p class="form-hint" id="recipe-nutrition-hint">${t('recipes.nutritionHint')}</p>
+          <div class="recipe-nutrition-fields">
+            ${NUTRIENTS.map((n) => html`<div class="form-group">
+              <label class="form-label" for="recipe-nutrition-${n.key}">${t(n.labelKey)} (${t(n.unitKey)})</label>
+              <input id="recipe-nutrition-${n.key}" class="form-input" type="text" inputmode="decimal" autocomplete="off" data-nutrition="${n.key}">
+            </div>`)}
+          </div>
+        </fieldset>
         <div class="form-group">
           <label class="form-label" for="recipe-notes">${t('recipes.notesLabel')}</label>
           <textarea id="recipe-notes" class="form-input" rows="3" placeholder="${t('recipes.notesPlaceholder')}"></textarea>
         </div>
         <div class="form-group" id="recipe-image-group" ?hidden=${isEdit && recipe?.source !== 'native'}>
-          <label class="form-label">${t('recipes.imageLabel')}</label>
+          <label class="form-label" for="recipe-image">${t('recipes.imageLabel')}</label>
           <div class="recipe-image-editor">
             <button type="button" class="recipe-image-preview" id="recipe-image-preview"
                     aria-label="${t('recipes.imageLabel')}"></button>
@@ -124,7 +141,7 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
           <label class="form-label" for="recipe-url">${t('recipes.urlLabel')}</label>
           <input id="recipe-url" class="form-input" type="url" placeholder="${t('recipes.urlPlaceholder')}">
         </div>`,
-        { open: isEdit && (!!recipe!.notes || !!recipe!.recipe_url), hint: t('recipes.moreDetailsHint') })}
+        { open: isEdit && (!!recipe!.notes || !!recipe!.recipe_url || statedNutrients(recipe!).length > 0), hint: t('recipes.moreDetailsHint') })}
       ${recipeModalFooter(isEdit, recipe)}
     `),
     onSave(panel) {
@@ -133,6 +150,13 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
       panel.querySelector('#recipe-notes').value = isEdit && recipe!.notes ? recipe!.notes : '';
       panel.querySelector('#recipe-url').value = isEdit && recipe!.recipe_url ? recipe!.recipe_url : '';
       panel.querySelector('#recipe-servings').value = isEdit && recipe!.servings ? String(recipe!.servings) : '';
+      // `??`, nicht `||`: eine gespeicherte 0 steht als 0 im Feld (#1327).
+      panel.querySelectorAll('[data-nutrition]').forEach((field: HTMLInputElement) => {
+        const value = isEdit ? recipe![`nutrition_${field.dataset.nutrition}` as keyof Recipe] as number | null | undefined : null;
+        // Mit dem Trenner der Region, sonst liest `parseAmountInput` unter de
+        // "0.125" als gruppiert und weist es beim naechsten Speichern ab.
+        field.value = value == null ? '' : getNumberFormat({ useGrouping: false, maximumFractionDigits: 20 }).format(value);
+      });
 
       /* BILD (#1059, Schritt 2) - dasselbe Vorgehen wie beim Gegenstandsfoto:
        * Auswahl, Zuschnitt und Groessenpruefung macht `pickCroppedImage`.
@@ -154,6 +178,9 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         const quelle = bildStand !== undefined
           ? bildStand
           : (isEdit && recipe?.has_own_image ? `/api/v1/recipes/${recipe.id}/image` : null);
+        // Ohne Bild gibt es nichts zu entfernen (#1507).
+        const entfernen = panel.querySelector('#recipe-image-remove');
+        if (entfernen) entfernen.hidden = !quelle;
         if (quelle) {
           const img = document.createElement('img');
           img.className = 'recipe-image-preview__img';
@@ -196,6 +223,8 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
       panel.querySelector('#recipe-image-remove')?.addEventListener('click', () => {
         bildStand = null;
         zeigeBild();
+        // Der gedrueckte Knopf ist jetzt weg, der Fokus geht an seinen Nachbarn.
+        panel.querySelector('#recipe-image-pick')?.focus();
       });
       panel.dataset.bildGesetzt = '';
       panel._bildStand = () => bildStand;
@@ -223,16 +252,13 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
 
       const ingList = panel.querySelector('#recipe-ingredient-list');
       if (isEdit && recipe!.ingredients?.length) {
-        ingList.insertAdjacentHTML('beforeend', recipe!.ingredients.map((i: RecipeIngredient) => ingredientRowHTML({
-          name: i.name,
-          quantity: i.quantity ?? '',
-          category: i.category ?? DEFAULT_CATEGORY_NAME,
-          categories: mealCategories(),
-        })).join(''));
+        appendIngredientRows(ingList, recipe!.ingredients);
       }
 
+      numberIngredientRows(ingList);
       panel.querySelector('#recipe-add-ingredient')?.addEventListener('click', () => {
         ingList.insertAdjacentHTML('beforeend', ingredientRowHTML({ categories: mealCategories() }));
+        numberIngredientRows(ingList);
         if (window.lucide) window.lucide.createIcons({ el: ingList });
       });
 
@@ -240,7 +266,15 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
         const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
         if (!btn) return;
         btn.closest('.ingredient-row')?.remove();
+        numberIngredientRows(ingList);
       });
+
+      if (!isEdit) {
+        wireRecipeImport(panel, ingList, () => dialog, {
+          get: () => bildStand,
+          set: (dataUrl) => { bildStand = dataUrl; zeigeBild(); },
+        });
+      }
 
       panel.querySelector('#recipe-cancel')?.addEventListener('click', () => dialog.close());
       panel.querySelector('#recipe-delete')?.addEventListener('click', () => {
@@ -260,7 +294,6 @@ export function openRecipeModal(mode: string, recipe: Recipe | null = null) {
 export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => string | null | undefined }, mode: string, recipe: Recipe | null, dialog: DialogHandle) {
   // Die Rechte koennen sich aendern, waehrend der Dialog offen steht.
   if (readOnly()) return;
-  const saveBtn = panel.querySelector<HTMLButtonElement>('#recipe-save')!;
   const title = panel.querySelector<HTMLInputElement>('#recipe-title')?.value.trim() || '';
   const notes = panel.querySelector<HTMLTextAreaElement>('#recipe-notes')?.value.trim() || null;
   const preparation = panel.querySelector<HTMLTextAreaElement>('#recipe-preparation')?.value.trim() || null;
@@ -282,6 +315,20 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
     return;
   }
 
+  // Werte je Portion (#1327): leer heisst `null` ("nicht angegeben"), 0 bleibt 0.
+  const nutrition: Record<string, number | null> = {};
+  for (const field of panel.querySelectorAll<HTMLInputElement>('[data-nutrition]')) {
+    // Textfeld statt `type="number"`: nur so kommt ein Dezimalkomma an, und
+    // Unlesbares ist `NaN` (abgewiesen) statt still leer (= Wert geloescht).
+    const value = parseAmountInput(field.value);
+    if (value !== null && !(value >= 0 && value <= 100000)) {
+      field.closest('details')?.setAttribute('open', '');
+      reportFieldError(field, t('recipes.nutritionInvalid'));
+      return;
+    }
+    nutrition[`nutrition_${field.dataset.nutrition}`] = value;
+  }
+
   const ingredients: RecipeIngredient[] = [];
   panel.querySelectorAll<HTMLElement>('.ingredient-row').forEach((row) => {
     const name = row.querySelector<HTMLInputElement>('.ingredient-row__name')?.value.trim() || '';
@@ -295,17 +342,17 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
   const bildStand = panel._bildStand?.();
   const bildFeld = bildStand === undefined ? {} : { image_data: bildStand };
 
-  saveBtn.disabled = true;
+  lockRecipeForm(panel, true);
   const owner = recipesMod._container;
 
   try {
     let createdId: number | null = null;
     if (mode === 'create') {
-      const res = await api.post('/recipes', { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.post('/recipes', { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...nutrition, ...bildFeld });
       state.recipes.push(res.data);
       createdId = res.data?.id ?? null;
     } else {
-      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...bildFeld });
+      const res = await api.put(`/recipes/${recipe!.id}`, { title, notes, preparation, recipe_url, meal_types, servings, ingredients, ...nutrition, ...bildFeld });
       // Neue Portionen: die Wahl des Steppers beginnt wieder bei der gespeicherten Zahl.
       state.servingsChoice.delete(recipe!.id);
       const idx = state.recipes.findIndex((r) => r.id === recipe!.id);
@@ -321,7 +368,7 @@ export async function saveRecipe(panel: HTMLElement & { _bildStand?: () => strin
     if (createdId != null) selectOwnRecipe(createdId);
     showToast(mode === 'create' ? t('recipes.created') : t('recipes.updated'), 'success');
   } catch (err) {
-    saveBtn.disabled = false;
+    lockRecipeForm(panel, false);
     reportError(err, { owner, dialog, recipeId: mode === 'create' ? null : recipe!.id });
   }
 }

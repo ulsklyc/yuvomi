@@ -3,6 +3,7 @@
 # GET /api/v1/calendar/calendars 200
 # GET /api/v1/calendar/holidays?from=2026-02-23&to=2026-04-05 200
 # GET /api/v1/calendar?from=2026-02-22&to=2026-04-06 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/documents/meta/options 200
 # GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
@@ -15,7 +16,7 @@
       <h1 class="page-toolbar__title">
         Kalender
       </h1>
-      <div class="cal-toolbar__month page-toolbar__center">
+      <div class="cal-toolbar__month page-toolbar__center" style="--period-room: measured;">
         <div class="cal-toolbar__stepper">
           <span aria-hidden="true" class="cal-toolbar__place">
             Kalender
@@ -50,6 +51,12 @@
               Woche
             </span>
             <span class="cal-toolbar__view-menu-sizer">
+              Blöcke
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
+              Personen
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
               Tag
             </span>
             <span class="cal-toolbar__view-menu-sizer">
@@ -74,6 +81,24 @@
             </i>
             <span>
               Woche
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="b" class="popover-menu__item" data-cal-view="blocks" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+            </i>
+            <span>
+              Blöcke
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="p" class="popover-menu__item" data-cal-view="people" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="users">
+            </i>
+            <span>
+              Personen
             </span>
             <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
             </i>
@@ -114,6 +139,12 @@
           <button aria-keyshortcuts="w" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="week" id="cal-view-tab-week" role="tab" tabindex="-1">
             Woche
           </button>
+          <button aria-keyshortcuts="b" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="blocks" id="cal-view-tab-blocks" role="tab" tabindex="-1">
+            Blöcke
+          </button>
+          <button aria-keyshortcuts="p" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="people" id="cal-view-tab-people" role="tab" tabindex="-1">
+            Personen
+          </button>
           <button aria-keyshortcuts="d" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="day" id="cal-view-tab-day" role="tab" tabindex="-1">
             Tag
           </button>
@@ -153,8 +184,13 @@
       <aside aria-label="Seitenleiste des Kalenders" class="cal-sidebar" id="cal-sidebar">
       </aside>
       <div aria-labelledby="cal-view-tab-month" id="cal-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;">
-        <div aria-labelledby="cal-label" aria-readonly="true" class="month-view" role="grid" style="--month-weeks: 6;">
+        <div aria-labelledby="cal-label" aria-readonly="true" class="month-view month-view--weeknums" role="grid" style="--month-weeks: 6;">
           <div class="month-weekdays" role="row">
+            <div class="month-weekday" role="columnheader">
+              <span class="sr-only">
+                Woche
+              </span>
+            </div>
             <div aria-label="Montag" class="month-weekday" role="columnheader">
               Mo
             </div>
@@ -179,6 +215,14 @@
           </div>
           <div class="month-grid page-scrollport" data-scroll-port="calendar-month" id="month-grid" role="rowgroup">
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 9">
+                <span aria-hidden="true">
+                  9
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 9
+                </span>
+              </div>
               <div class="month-day month-day--outside" data-date="2026-02-23" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 23.02.
@@ -265,6 +309,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 10">
+                <span aria-hidden="true">
+                  10
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 10
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-02" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 02.03.
@@ -351,6 +403,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 11">
+                <span aria-hidden="true">
+                  11
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 11
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-09" data-total="1" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 09.03., 1 Eintrag: goldkiwi task assigned three
@@ -565,21 +625,37 @@
                     13
                   </div>
                   <div class="month-day__event" data-id="1" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.all mxevtadmin · Zugewiesen an: member">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #059669;">
+                      </span>
+                    </span>
                     <span>
                       event.admin.all mxevtadmin
                     </span>
                   </div>
                   <div class="month-day__event" data-id="4" data-occurrence="2026-03-13" style="--ev-color: #D97706;" title="event.member.all mxevtmember · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       event.member.all mxevtmember
                     </span>
                   </div>
                   <div class="month-day__event" data-id="6" data-occurrence="2026-03-13" style="--ev-color: #D97706;" title="event.member.assignees mxevtmember · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       event.member.assignees mxevtmember
                     </span>
                   </div>
                   <div class="month-day__event" data-id="7" data-occurrence="2026-03-13" style="--ev-color: #7C3AED;" title="event.child.all mxevtchild · Zugewiesen an: caregiver">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #7C3AED;">
+                      </span>
+                    </span>
                     <span>
                       event.child.all mxevtchild
                     </span>
@@ -590,6 +666,10 @@
                     </span>
                   </div>
                   <div class="month-day__event" data-id="9" data-occurrence="2026-03-13" style="--ev-color: #7C3AED;" title="event.child.assignees mxevtchild · Zugewiesen an: caregiver">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #7C3AED;">
+                      </span>
+                    </span>
                     <span>
                       event.child.assignees mxevtchild
                     </span>
@@ -629,6 +709,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 12">
+                <span aria-hidden="true">
+                  12
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 12
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-16" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 16.03.
@@ -726,6 +814,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 13">
+                <span aria-hidden="true">
+                  13
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 13
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-23" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 23.03.
@@ -823,6 +919,14 @@
               </div>
             </div>
             <div class="month-grid__row" role="row">
+              <div class="month-weeknum" role="rowheader" title="Kalenderwoche 14">
+                <span aria-hidden="true">
+                  14
+                </span>
+                <span class="sr-only">
+                  Kalenderwoche 14
+                </span>
+              </div>
               <div class="month-day" data-date="2026-03-30" data-total="0" role="gridcell" tabindex="-1">
                 <span class="month-day__label sr-only">
                   Montag, 30.03.

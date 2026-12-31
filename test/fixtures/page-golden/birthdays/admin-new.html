@@ -1,6 +1,7 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/birthdays 200
 # GET /api/v1/birthdays/import/candidates 200
+# GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
@@ -51,6 +52,11 @@
     </div>
     <div class="app-page__body">
       <section class="birthdays-list-section page-measure page-section page-section--list">
+        <div class="birthdays-filters">
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" id="birthdays-only-mine" type="button">
+            Nur meine
+          </button>
+        </div>
         <div class="birthdays-split split-view">
           <div class="birthdays-split__list split-view__list">
             <div class="birthdays-list row-carrier" id="birthdays-list">
@@ -1035,6 +1041,25 @@
           </div>
           <div class="birthday-modal__fields">
             <div class="form-group">
+              <label class="form-label" for="bd-kind">
+                Art
+              </label>
+              <select class="birthday-modal__select form-input" id="bd-kind">
+                <option :selected value="birthday">
+                  Geburtstag
+                </option>
+                <option value="anniversary">
+                  Jahrestag
+                </option>
+                <option value="memorial">
+                  Gedenktag
+                </option>
+                <option value="other">
+                  Anderer Jahrestag
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
               <label class="form-label" for="bd-name">
                 Name
                 <span aria-hidden="true" class="required-marker">
@@ -1137,13 +1162,79 @@
                 Weitere Angaben
               </span>
               <span class="form-advanced__hint">
-                Kontakt, Namenstag, Notizen und Erinnerung
+                Betrifft, Kontakt, Namenstag, Notizen und Erinnerung
               </span>
             </span>
             <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
             </i>
           </summary>
           <div class="form-advanced__body">
+            <div class="form-group" id="bd-people-group">
+              <div class="user-ms" data-ms-name="bd_people">
+                <label class="label">
+                  Betrifft
+                </label>
+                <div class="user-ms__options">
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="1">
+                    <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                    <span class="user-ms__name">
+                      Admin
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="4">
+                    <span class="user-ms__avatar" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                    <span class="user-ms__name">
+                      caregiver
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="3">
+                    <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                    <span class="user-ms__name">
+                      child
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="2">
+                    <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                    </span>
+                    <span class="user-ms__name">
+                      member
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="5">
+                    <span class="user-ms__avatar" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                      MM
+                    </span>
+                    <span class="user-ms__name">
+                      member_none
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bd_people" type="checkbox" value="6">
+                    <span class="user-ms__avatar" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                      MB
+                    </span>
+                    <span class="user-ms__name">
+                      member_read
+                    </span>
+                  </label>
+                </div>
+              </div>
+              <p class="form-hint">
+                Alle sehen den Geburtstag weiter. Für den Filter hier und im Kalender. Leer lassen für alle.
+              </p>
+            </div>
             <div class="form-group" id="bd-contact-group">
               <label class="form-label" for="bd-contact">
                 Mit Kontakt verknüpfen
@@ -1202,67 +1293,69 @@
                 Beide Einträge führen dann zueinander. Das Datum bleibt getrennt.
               </p>
             </div>
-            <div class="birthday-name-day form-group">
-              <span class="form-label" id="bd-name-day-label">
-                Namenstag
-              </span>
-              <div aria-labelledby="bd-name-day-label" class="birthday-name-day__controls" role="group">
-                <select aria-label="Monat des Namenstags" class="birthday-modal__select form-input" id="bd-name-day-month">
-                  <option :selected value>
-                    Monat
-                  </option>
-                  <option value="01">
-                    Januar
-                  </option>
-                  <option value="02">
-                    Februar
-                  </option>
-                  <option value="03">
-                    März
-                  </option>
-                  <option value="04">
-                    April
-                  </option>
-                  <option value="05">
-                    Mai
-                  </option>
-                  <option value="06">
-                    Juni
-                  </option>
-                  <option value="07">
-                    Juli
-                  </option>
-                  <option value="08">
-                    August
-                  </option>
-                  <option value="09">
-                    September
-                  </option>
-                  <option value="10">
-                    Oktober
-                  </option>
-                  <option value="11">
-                    November
-                  </option>
-                  <option value="12">
-                    Dezember
-                  </option>
-                </select>
-                <select aria-label="Tag des Namenstags" class="birthday-modal__select form-input" disabled id="bd-name-day-day">
-                  <option :selected value>
-                    Tag
-                  </option>
-                </select>
-                <button aria-label="Namenstag entfernen" class="birthday-name-day__clear btn btn--secondary" id="bd-name-day-clear" title="Namenstag entfernen" type="button">
-                  <i aria-hidden="true" data-lucide="x">
-                  </i>
-                  <span>
-                    Namenstag entfernen
-                  </span>
-                </button>
-              </div>
-              <div class="birthday-name-day__hint">
-                Verwendet dieselbe Erinnerung wie der Geburtstag.
+            <div id="bd-name-day-wrap">
+              <div class="birthday-name-day form-group">
+                <span class="form-label" id="bd-name-day-label">
+                  Namenstag
+                </span>
+                <div aria-labelledby="bd-name-day-label" class="birthday-name-day__controls" role="group">
+                  <select aria-label="Monat des Namenstags" class="birthday-modal__select form-input" id="bd-name-day-month">
+                    <option :selected value>
+                      Monat
+                    </option>
+                    <option value="01">
+                      Januar
+                    </option>
+                    <option value="02">
+                      Februar
+                    </option>
+                    <option value="03">
+                      März
+                    </option>
+                    <option value="04">
+                      April
+                    </option>
+                    <option value="05">
+                      Mai
+                    </option>
+                    <option value="06">
+                      Juni
+                    </option>
+                    <option value="07">
+                      Juli
+                    </option>
+                    <option value="08">
+                      August
+                    </option>
+                    <option value="09">
+                      September
+                    </option>
+                    <option value="10">
+                      Oktober
+                    </option>
+                    <option value="11">
+                      November
+                    </option>
+                    <option value="12">
+                      Dezember
+                    </option>
+                  </select>
+                  <select aria-label="Tag des Namenstags" class="birthday-modal__select form-input" disabled id="bd-name-day-day">
+                    <option :selected value>
+                      Tag
+                    </option>
+                  </select>
+                  <button aria-label="Namenstag entfernen" class="birthday-name-day__clear btn btn--secondary" id="bd-name-day-clear" title="Namenstag entfernen" type="button">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                    <span>
+                      Namenstag entfernen
+                    </span>
+                  </button>
+                </div>
+                <div class="birthday-name-day__hint">
+                  Verwendet dieselbe Erinnerung wie der Geburtstag.
+                </div>
               </div>
             </div>
             <div class="form-group">

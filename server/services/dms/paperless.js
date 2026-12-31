@@ -2,13 +2,11 @@
  * Module: Paperless-ngx DMS Adapter
  * Purpose: Wrap the Paperless-ngx REST API behind the DMS adapter interface
  *          (search, fetchContent, upload, testConnection). Token-authenticated.
- *          base_url is operator-supplied, so every request funnels through
- *          #fetch() and #fetch() alone checks the target (./guard.js). A method
- *          that calls global fetch() directly would bypass the guard - that is
- *          why testConnection() goes through #fetch() too.
- * Dependencies: global fetch (Node >=22), ./guard.js
+ *          base_url is operator-supplied, so every request goes through
+ *          createDmsFetch() (./guard.js), which checks the target.
+ * Dependencies: ./guard.js
  */
-import { assertDmsTargetAllowed, DmsTargetError } from './guard.js';
+import { createDmsFetch, DmsTargetError } from './guard.js';
 import { paperlessStatus } from './paperless-errors.js';
 import { savedViewParams, positiveId, PaperlessViewError, tagFilter } from './paperless-views.js';
 import { remoteFailure } from '../../utils/http.js';
@@ -62,10 +60,13 @@ export function parseAsnQuery(query) {
 }
 
 export class PaperlessAdapter {
+  #send;
+
   constructor(account) {
     this.provider = 'paperless';
     this.base = String(account.base_url || '').replace(/\/+$/, '');
     this.token = account.api_token;
+    this.#send = createDmsFetch(this.base);
   }
 
   headers(extra = {}, { version = API_VERSION } = {}) {
@@ -74,11 +75,7 @@ export class PaperlessAdapter {
   }
 
   async #fetch(path, opts = {}) {
-    // Vor JEDEM Request, nicht einmalig im Konstruktor: die Prüfung ist async,
-    // und ein Konto kann seine base_url zwischen zwei Aufrufen geändert haben.
-    await assertDmsTargetAllowed(this.base);
-    const url = `${this.base}${path}`;
-    const res = await fetch(url, {
+    const res = await this.#send(path, {
       ...opts,
       headers: this.headers(opts.headers),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -86,7 +83,7 @@ export class PaperlessAdapter {
     // 406 = Instanz kennt die angefragte API-Version nicht. Nur für Requests ohne
     // Body erneut versuchen (FormData-Streams sind nicht wiederverwendbar).
     if (res.status === 406 && !opts.body) {
-      return fetch(url, {
+      return this.#send(path, {
         ...opts,
         headers: this.headers(opts.headers, { version: null }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

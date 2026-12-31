@@ -118,6 +118,7 @@ export const ROWS = [
     ['POST', '/users', '/users', {}],
     ['PATCH', '/users/:id', `/users/${NO_ID}`, {}],
     ['DELETE', '/users/:id', `/users/${NO_ID}`],
+    ['POST', '/users/:id/reactivate', `/users/${NO_ID}/reactivate`],
   ]),
   // --- server/index.js -------------------------------------------------------
   ...middlewareRows('server/index.js', '', ADMIN_REQUIRED, [
@@ -310,6 +311,7 @@ export const ROWS = [
     ['timezone_hint_dismissed', 'x'],
     ['currency', 'x'],
     ['budget_mode', 'x'],
+    ['budget_month_start', 'x'],
     ['region', 1],
     ['timezone', 'No/Such_Zone'],
     ['language', 1],
@@ -325,6 +327,7 @@ export const ROWS = [
     ['tasks_show_creator', 'x'],
     ['tasks_default_points', 'x'],
     ['tasks_late_decay_enabled', 'x'],
+    ['ai_connect_enabled', 'x'],
     ['countdown_grace_days', 'x'],
     ['weather_units', 'x'],
     ['holiday_public_color', 'x'],
@@ -334,6 +337,8 @@ export const ROWS = [
   })),
   { form: 'inline', file: 'server/routes/preferences.js', scoped: 'refused', key: 'POST /holidays/sync', method: 'POST',
     path: '/api/v1/preferences/holidays/sync', body: {}, expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/preferences.js', key: 'POST /users/:id/reset-layout', method: 'POST',
+    path: (s) => `/api/v1/preferences/users/${s.ids.member}/reset-layout`, body: {}, expect: ADMIN_REQUIRED },
   // A done task whose payment visit is paid: reopening it is for an admin.
   { form: 'inline', file: 'server/routes/tasks/crud.ts', scoped: 'data rule: the task of a paid visit is a record of the module', key: 'PUT /:id', method: 'PUT',
     path: (s) => `/api/v1/tasks/${s.ids.settledTask}`, body: { status: 'open' }, expect: ADMIN_REQUIRED },
@@ -364,6 +369,12 @@ export const ROWS = [
     ['PUT', '/storage/config', '/storage/config', { selected_upload_backend: 'x' }],
     ['POST', '/storage/test', '/storage/test', {}],
   ]),
+  // Behind the household switch, which the suite turns on: without it these addresses answer 404.
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'DELETE /connections', method: 'DELETE', path: '/api/v1/oauth/connections', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'GET /status', method: 'GET', path: '/api/v1/oauth/status', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'GET /clients', method: 'GET', path: '/api/v1/oauth/clients', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'POST /clients', method: 'POST', path: '/api/v1/oauth/clients', body: {}, expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'DELETE /clients/:id', method: 'DELETE', path: `/api/v1/oauth/clients/${NO_ID}`, expect: ADMIN_REQUIRED },
 ];
 
 /**

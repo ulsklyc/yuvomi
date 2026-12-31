@@ -12,12 +12,16 @@ import type { CalendarView } from '../state.ts';
 import { VIEWS } from '../constants.ts';
 import { _dayIndex, buildDayIndex } from '../filters-model.ts';
 import { loadRange } from '../data.ts';
-import { dropAgendaSelection, renderAgendaView } from './agenda.ts';
+import { afterNextPaint } from '/utils/row-fill.ts';
+import { dropAgendaSelection, finishAgendaDetail, renderAgendaView } from './agenda.ts';
 import { renderMonthView } from './month.ts';
 import { renderWeekView } from './week.ts';
+import { renderBlocksView } from './blocks.ts';
 import { renderDayView } from './day.ts';
+import { renderPeopleView } from './people.ts';
 import { scheduleNeighborPrefetch } from './period-swipe.ts';
 import { renderSidebar } from '../sidebar.ts';
+import { closeCalendarSearch } from '../search.ts';
 
 // --------------------------------------------------------
 // Ansicht-Dispatcher
@@ -72,9 +76,24 @@ export function viewSwapDirection(from: CalendarView, to: CalendarView): number 
   return Math.sign(VIEWS.indexOf(to) - VIEWS.indexOf(from));
 }
 
-export function renderView() {
+/**
+ * A RUNNING SEARCH KEEPS THE BODY (#4038). A drawing can come late - a period that
+ * loads slowly, a delete after its undo time - while one is typing; it must not take
+ * the term or the results away, and closing the search draws the view anyway. What
+ * one does to the calendar itself (a filter, a save) ends the search with `endSearch`:
+ * the calendar never stands under a term it does not answer.
+ *
+ * `staged` (a change of view, #2358): the view is drawn now, the agenda's detail column
+ * and the sidebar in the frames after it. A later drawing takes over what is left.
+ */
+export function renderView({ endSearch = false, staged = false }: { endSearch?: boolean; staged?: boolean } = {}) {
   const body = calState._container!.querySelector<HTMLElement>('#cal-body');
   if (!body) return;
+  if (calState.searchActive) {
+    if (!endSearch) return;
+    closeCalendarSearch({ restoreView: false });
+  }
+  const drawing = ++lastDrawing;
   /* Das Lesemass der Seite folgt der ANSICHT, denn hier wechselt der Koerper
    * seine Natur: die Agenda ist eine Zeilenliste und will die Lesebahn, das
    * Monatsgitter ist eine Flaeche und will die ganze Content-Spalte. Ein
@@ -104,6 +123,8 @@ export function renderView() {
   // nur die Monatsansicht setzt ihn danach wieder auf.
   calState._monthGridResizeObserver?.disconnect();
   calState._monthGridResizeObserver = null;
+  calState._blocksResizeObserver?.disconnect();
+  calState._blocksResizeObserver = null;
   body.replaceChildren();
 
   // Vor allen vier Ansichten: nach einem Ladefehler sind Termine, Aufgaben und
@@ -118,6 +139,7 @@ export function renderView() {
       onRetry: async () => { await loadRange(state.rangeFrom, state.rangeTo); renderView(); },
     });
     updateOfflineNotice();
+    renderSidebar();
     return;
   }
 
@@ -127,8 +149,10 @@ export function renderView() {
   try {
     if (state.view === 'month')  renderMonthView(body);
     if (state.view === 'week')   renderWeekView(body);
+    if (state.view === 'blocks') renderBlocksView(body);
+    if (state.view === 'people') renderPeopleView(body);
     if (state.view === 'day')    renderDayView(body);
-    if (state.view === 'agenda') renderAgendaView(body);
+    if (state.view === 'agenda') renderAgendaView(body, { staged });
   } finally {
     _dayIndex.active = false;
     calState._renderedView = state.view;
@@ -137,7 +161,22 @@ export function renderView() {
   updateOfflineNotice();
   scheduleNeighborPrefetch();
   syncHeadToScrollport(body);
-  renderSidebar();
+  if (staged) drawBeside(body, drawing);
+  else renderSidebar();
+}
+
+/** Counts the drawings: what a staged one has left ends with the next, or with the choice of another view. */
+let lastDrawing = 0;
+
+async function drawBeside(body: HTMLElement, drawing: number) {
+  // The router moves the address before it takes the page away: a selection made in
+  // that gap would write itself into the address of the next page.
+  const { pathname } = location;
+  for (const part of [finishAgendaDetail, renderSidebar]) {
+    await afterNextPaint();
+    if (drawing !== lastDrawing || state.view !== calState._renderedView || !body.isConnected || location.pathname !== pathname) return;
+    part();
+  }
 }
 
 /**
