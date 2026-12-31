@@ -33,6 +33,7 @@ import {
   loadCategories,
   validCategoryNames,
   loadListItems,
+  pushToCalDAV,
 } from './core.ts';
 
 /**
@@ -227,7 +228,7 @@ export function registerHandoverRoutes(router: any) {
   // preview:true rechnet nur (keine Schreib-Transaktion) - für die Vorschau
   // "X Zutaten aus Y Mahlzeiten" im Import-Dialog (Audit A1-22), dazu `items`:
   // was der Dialog zum Abwaehlen zeigt (#3792).
-  // Response: { data: { transferred, added, skipped, meals, added_ids, ingredient_ids, usual_skipped?, preview?: true } }
+  // Response: { data: { transferred, added, skipped, meals, added_ids, reopened_items?, ingredient_ids, usual_skipped?, preview?: true } }
   //
   // Seit R23 (D2) mit den Mahlzeiten, die aus einem Rezept geplant sind (vorher
   // las die Route nur meal_ingredients und uebersah sie), unter der EINEN
@@ -307,7 +308,8 @@ export function registerHandoverRoutes(router: any) {
       const { ingredients, rows, meals } = leaveOut(mealPlanSource(db.get(), range, { materialize: false }), exclude, { usual: usualNow, include });
       return { transferred: ingredients.length, meals, ...handOverToShoppingList(db.get(), listId, rows, { addAmounts: true }) };
     });
-    res.json({ data: { ...result, added: result.added_ids.length, ...leftAtHome } });
+    res.json({ data: { ...result, added: result.added_ids.length + (result.reopened_items?.length ?? 0), ...leftAtHome } });
+    if (result.reopened_items) pushToCalDAV('Änderung');
   });
 
   // --------------------------------------------------------

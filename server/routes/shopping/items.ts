@@ -20,7 +20,7 @@ import {
   queueTodoDeletions,
   moveShoppingMirror,
 } from '../../services/caldav-todo-outbound.js';
-import { shoppingNameKey } from '../../services/kitchen-handover.js';
+import { closeReopenedItem, shoppingNameKey } from '../../services/kitchen-handover.js';
 import { mayWriteModule } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { sqlInList } from '../../utils/sql-in-list.ts';
@@ -350,8 +350,9 @@ export function registerItemRoutes(router: any) {
   // --------------------------------------------------------
   // POST /api/v1/shopping/items/undo-transfer
   // Nimmt einen Übertrag aus einem Nachbar-Tab der Küche zurück.
-  // Body: { ids: number[], ingredient_ids?: number[], updated_items?: {id, before, after}[] }
-  // - `added_ids`, `ingredient_ids` und `updated_items` aus der Transfer-Antwort.
+  // Body: { ids: number[], ingredient_ids?: number[], updated_items?: {id, before, after}[],
+  //         reopened_items?: {id, before, after, purchase_id?}[] }
+  // - `added_ids`, `ingredient_ids`, `updated_items` und `reopened_items` aus der Transfer-Antwort.
   // Response: { data: { removed: number, restored: number } }
   //
   // Die drei erzeugenden Pfade der Küche (Vorrat, Rezept, Mahlzeit → Einkauf)
@@ -388,7 +389,10 @@ export function registerItemRoutes(router: any) {
     // Raised amounts (#2877) go back only where the item still shows the amount
     // the transfer wrote: what someone changed since stays theirs.
     const updatedItems: { id: number; before?: string | null; after: string }[] = Array.isArray(req.body?.updated_items) ? req.body.updated_items : [];
-    if (!ids.length && !ingredientIds?.length && !updatedItems.length) return res.json({ data: { removed: 0, restored: 0 } });
+    // Items the transfer took back from the checked ones (#3968) are the
+    // household's own: they are checked off again, never deleted.
+    const reopenedItems: Parameters<typeof closeReopenedItem>[1][] = Array.isArray(req.body?.reopened_items) ? req.body.reopened_items : [];
+    if (!ids.length && !ingredientIds?.length && !updatedItems.length && !reopenedItems.length) return res.json({ data: { removed: 0, restored: 0 } });
 
     // DIESELBE GEGENRICHTUNG (#1290), aber nur fuer den Mahlzeit-Pfad. Die
     // Ruecknahme loescht Einkaufsartikel UND setzt aus Grund 2. oben
@@ -437,6 +441,11 @@ export function registerItemRoutes(router: any) {
         const name = findItem.get(item.id)?.name;
         if (name) kept.add(shoppingNameKey(name));
       }
+      for (const entry of reopenedItems) {
+        if (closeReopenedItem(db.get(), entry)) { restored += 1; continue; }
+        const name = findItem.get(entry.id)?.name;
+        if (name) kept.add(shoppingNameKey(name));
+      }
       const findIngredient = db.get().prepare('SELECT name FROM meal_ingredients WHERE id = ?');
       for (const id of ingredientIds ?? []) {
         if (!kept.size || !kept.has(shoppingNameKey(findIngredient.get(id)?.name))) unmarkById.run(id);
@@ -445,6 +454,7 @@ export function registerItemRoutes(router: any) {
     });
 
     res.json({ data: result });
+    if (reopenedItems.length) pushToCalDAV('Änderung');
   });
 
   // --------------------------------------------------------
