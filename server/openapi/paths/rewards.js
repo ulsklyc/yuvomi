@@ -3,6 +3,7 @@ import {
   ALLOWANCE_FREQUENCIES, MAX_BONUS, MAX_COST, MAX_QUANTITY, MONEY_DIRECTIONS, MONEY_KINDS,
   REDEMPTION_ACTIONS, REDEMPTION_KIND_FILTERS, REDEMPTION_STATUSES,
 } from '../../services/reward-fields.js';
+import { MAX_PICTURE_LENGTH } from '../../utils/file-signature.js';
 
 /**
  * The answers of an operation with its real success status (#2810).
@@ -82,6 +83,11 @@ const CATALOG_QUANTITY = {
   maximum: MAX_QUANTITY,
   description: `How many units the household has, a whole number from 1 to ${MAX_QUANTITY}; \`null\` means unlimited.`,
 };
+const CATALOG_PICTURE = {
+  type: ['string', 'null'],
+  maxLength: MAX_PICTURE_LENGTH,
+  description: `A picture as a data URL (PNG, JPEG, WebP or GIF in base64), at most ${MAX_PICTURE_LENGTH} characters; its content must match the declared type. Left out keeps the stored picture, \`null\` or \`""\` removes it. Answers never carry it back: they name it in \`picture_id\`, read at GET /rewards/pictures/{id}.`,
+};
 const CATALOG_TEXTS = {
   icon: cutText(8, 'An emoji or short icon text.'),
   description: { type: ['string', 'null'], description: 'Free text, no length limit; trimmed, `null` or `""` means none.' },
@@ -108,6 +114,16 @@ const goalPath = () => ({
       properties: { catalog_id: { type: ['integer', 'null'], description: 'The reward; `null` clears the goal.' } },
     }),
     description: `Body: { catalog_id }. A member sets their own goal, an administrator anybody's (otherwise 403); paired displays and members without write access to rewards are refused. The person has to take part in rewards (400 \`rewards_not_participating\`), the reward has to be active (404 \`rewards_reward_not_found\`) and to have units left (409 \`out_of_stock\`). The goal is answered as \`goal_id\` in the balances of the overview. It only decides what the progress bar measures: deleting the reward clears it, and while the reward is inactive or sold out the apps measure to the next affordable step instead.${BODY_ORDER_NOTE}`,
+  })),
+});
+
+/** The picture of a reward or of a redemption (#1755). */
+const picturePath = () => ({
+  get: withValidationRefusal(op({
+    summary: 'Fetch the picture of a reward or of a redemption',
+    tag: 'Rewards',
+    params: [pathId('id', 'Picture ID (`picture_id` of a reward or a redemption)')],
+    description: 'The picture as a file. Readable for everybody with the module while an active reward shows it, for a member whose own request carries it, and for an administrator; otherwise 404.',
   })),
 });
 
@@ -151,11 +167,12 @@ export function rewardsPaths() {
             name: { type: 'string', description: 'The name, no length limit; empty after trimming is refused.' },
             cost: { type: 'integer', ...CATALOG_COST },
             quantity: CATALOG_QUANTITY,
+            picture_data: CATALOG_PICTURE,
             ...CATALOG_TEXTS,
           },
         }),
         responses: answers(201, 'Reward created', { 403: { $ref: '#/components/responses/Forbidden' } }),
-        description: 'Body: { name, cost, icon?, description?, sort_order?, quantity? }. `quantity` is how many units the HOUSEHOLD has of this reward; omitted or `null` means unlimited, which is what every reward created before #1310 is. A listed reward also carries `remaining` - the units left, derived from the fulfilled redemptions, `null` when there is no limit.',
+        description: 'Body: { name, cost, icon?, picture_data?, description?, sort_order?, quantity? }. A redemption keeps the `picture_id` it was made with, like the name and the icon. `quantity` is how many units the HOUSEHOLD has of this reward; omitted or `null` means unlimited, which is what every reward created before #1310 is. A listed reward also carries `remaining` - the units left, derived from the fulfilled redemptions, `null` when there is no limit.',
       }),
     },
     '/api/v1/rewards/catalog/{id}': {
@@ -171,6 +188,7 @@ export function rewardsPaths() {
             cost: { type: ['integer', 'null'], ...CATALOG_COST, description: `${CATALOG_COST.description} \`null\` or left out keeps it.` },
             quantity: { ...CATALOG_QUANTITY, description: `${CATALOG_QUANTITY.description} Left out keeps it.` },
             is_active: { type: 'boolean', description: 'Whether the reward is offered; left out keeps it. Until #2810 any value but `true` or `1` switched the reward off.' },
+            picture_data: CATALOG_PICTURE,
             ...CATALOG_TEXTS,
           },
         }),
@@ -178,6 +196,7 @@ export function rewardsPaths() {
       })),
       delete: op({ summary: 'Delete reward', tag: 'Rewards', admin: true, params: [pathId('id', 'Reward ID')], stateChanging: true, responses: answers(200, 'Deleted', { 200: OK_ANSWER, 403: { $ref: '#/components/responses/Forbidden' } }) }),
     },
+    '/api/v1/rewards/pictures/{id}': picturePath(),
     '/api/v1/rewards/ledger': {
       get: withValidationRefusal(op({ summary: 'Point transaction history (filter by user_id)', tag: 'Rewards', params: LIST_QUERY, description: 'Every entry carries its person, points and type. `reason` and `task_id` of an entry that belongs to a task are `null` unless the entry is the caller\'s own or the caller can see that task (same rule as GET /tasks, no admin bypass; a paired display sees only tasks with visibility `all`, the wall rule); once the task is deleted they stay with the entry\'s owner. Bonus, adjustment and redemption entries keep their `reason` for everyone. An entry that came from a redemption request also carries `note`: the free text written with that request, or `null` where the caller may not read that request (its own member and those who decide requests read it). Points only: pocket money entries live in the same ledger but never appear here (see GET /rewards/money/ledger). LATE COMPLETION DECAY (household setting `tasks_late_decay_enabled`, off by default): an earn entry booked after the task\'s due day carries `decay_days` (calendar days past due at booking) and `base_points` (the point value before the reduction, `max(1, base - days)` was booked); both are `null` when nothing was reduced, and both follow the same visibility rule as `reason` and `task_id` - `null` for a task the caller may not see. A filter given twice is refused.' })),
     },

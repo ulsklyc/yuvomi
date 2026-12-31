@@ -418,6 +418,7 @@
   color: var(--module-rewards);
   font-size: var(--text-base);
 }
+.rw-own__target-icon:has(> .rw-picture:not([hidden])) { width: 48px; height: 48px; border-radius: var(--radius-md); }
 .rw-own__target-name {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -557,6 +558,26 @@
 /* `svg`, nicht `i`: Lucide ersetzt das <i> - die alte Regel griff nie, und die
  * Ersatz-Glyphe (Praemie ohne eigenes Zeichen) stand ungemessen in der Kachel. */
 .rw-reward-card__icon svg { width: var(--icon-xl); height: var(--icon-xl); flex-shrink: 0; color: var(--color-text-secondary); }
+
+/* Das Bild einer Praemie (#1755). Es steht, wo das Zeichen stand, groesser:
+ * wer noch nicht liest, erkennt die Praemie daran. Laedt es nicht, traegt das
+ * Zeichen dahinter die Stelle wie ohne Bild. */
+.rw-picture { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.rw-picture:not([hidden]) + .rw-picture__fallback { display: none; }
+.rw-reward-card__icon:has(> .rw-picture:not([hidden])) { width: 96px; height: 96px; }
+.rw-pending__picture {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--color-fill-well);
+}
+.rw-redeem-picture { width: 96px; height: 96px; margin: 0 auto var(--space-3); border-radius: var(--radius-md); }
+.rw-redeem-picture:not(:has(.rw-picture:not([hidden]))) { display: none; }
+.rw-picture-editor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.rw-picture-editor__preview { width: 84px; height: 84px; flex: 0 0 auto; border-radius: var(--radius-md); }
 .rw-reward-card__body { flex: 1 1 auto; }
 .rw-reward-card__name { margin: 0; font-weight: 600; color: var(--color-text-primary); }
 .rw-reward-card__desc { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-text-secondary); }
@@ -808,6 +829,9 @@
     row-gap: var(--space-2);
   }
   .rw-pending__actions { grid-column: 2; }
+  /* Das Bild einer Praemie (#1755) steht unter dem Avatar, neben den Knoepfen. */
+  .rw-pending__picture { grid-column: 1; grid-row: 2; }
+  .rw-pending:has(> .rw-pending__picture) > :first-child { justify-self: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

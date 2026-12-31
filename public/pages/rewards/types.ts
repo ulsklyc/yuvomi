@@ -51,6 +51,7 @@ export interface RewardItem {
   name: string;
   cost: number;
   icon: string | null;
+  picture_id?: number | null;
   description: string | null;
   is_active: 0 | 1;
   sort_order: number;
@@ -73,6 +74,7 @@ export interface RewardInput {
   cost: number;
   quantity: number | null;
   icon: string | null;
+  picture_data?: string | null;
   description: string | null;
   is_active?: boolean;
 }
@@ -132,6 +134,7 @@ export interface Redemption extends AvatarFields {
   minor_unit?: number;
   reward_name: string;
   reward_icon: string | null;
+  picture_id?: number | null;
   cost: number;
   status: 'pending' | 'fulfilled' | 'rejected' | 'cancelled';
   note: string | null;

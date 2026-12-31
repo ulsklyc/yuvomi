@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { html } from 'lit-html';
+import { html, nothing } from 'lit-html';
 import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
@@ -15,7 +15,7 @@ import { isRedeemable } from '/utils/reward-goal.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { isGone } from '/utils/friendly-error.ts';
 import { state, rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, toast, isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, balanceOf, redeemVerb, enrolledMembers, dialogBody } from '../common.ts';
+import { rewardsErrorSentence, toast, isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, balanceOf, redeemVerb, enrolledMembers, dialogBody, withPicture } from '../common.ts';
 import { isMoneyRequest } from '../money/format.ts';
 import type { ApiErrorLike, Redemption } from '../types.ts';
 
@@ -79,6 +79,10 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
       const memberEl = panel.querySelector('#rw-redeem-member') as HTMLInputElement | HTMLSelectElement;
       const itemEl = panel.querySelector('#rw-redeem-item') as HTMLSelectElement;
       const summary = panel.querySelector('#rw-redeem-summary') as HTMLElement;
+      // Only a reward with a picture gets the box: without one the dialog stays as it was.
+      const picture = document.createElement('div');
+      picture.className = 'rw-redeem-picture';
+      picture.setAttribute('aria-hidden', 'true');
       const errEl = panel.querySelector('#rw-redeem-error') as HTMLElement;
       const submit = panel.querySelector('#rw-redeem-submit') as HTMLButtonElement;
 
@@ -86,6 +90,11 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
         const cost = Number(itemEl.selectedOptions[0]?.dataset.cost || 0);
         const mid = Number(memberEl.value);
         const bal = balanceOf(mid);
+        const chosen = affordable.find((c) => c.id === Number(itemEl.value));
+        if (chosen?.picture_id) {
+          summary.before(picture);
+          draw(picture, html`${withPicture(chosen.picture_id, nothing)}`);
+        } else picture.remove();
         // WAS NICHT REICHT, SAGT WAS FEHLT (#1503): der Eintrag ist nicht waehlbar
         // und nennt die fehlenden Punkte. `label` statt Text: den Text haelt lit.
         for (const option of itemEl.options) {

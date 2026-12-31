@@ -13,7 +13,7 @@ import { openModal, closeModal, captureModalContext, confirmOverModal, dialogIni
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, dialogBody } from '../common.ts';
+import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, dialogBody, rewardPictureUrl } from '../common.ts';
 import type { RewardInput, RewardItem } from '../types.ts';
 
 export function openRewardModal(item?: RewardItem | null) {
@@ -34,6 +34,17 @@ export function openRewardModal(item?: RewardItem | null) {
             <label class="label" for="rw-reward-name">${t('rewards.nameLabel')}${foreign(REQUIRED_MARK)}</label>
             <input class="input" id="rw-reward-name" required maxlength="120" ${fieldDefault(item?.name ?? '')} placeholder="${t('rewards.namePlaceholder')}">
           </div>
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-picture">${t('rewards.pictureLabel')}</label>
+          <div class="rw-picture-editor">
+            <span class="rw-picture-editor__preview" id="rw-reward-picture-preview" hidden></span>
+            <input class="sr-only" id="rw-reward-picture" type="file" accept="image/png,image/jpeg,image/webp" tabindex="-1">
+            <button type="button" class="btn btn--secondary btn--sm" id="rw-reward-picture-pick">${t('rewards.pictureChoose')}</button>
+            <button type="button" class="btn btn--ghost btn--sm" id="rw-reward-picture-remove">${t('rewards.pictureRemove')}</button>
+            <input type="hidden" id="rw-reward-picture-state">
+          </div>
+          <p class="rw-hint">${t('rewards.pictureHint')}</p>
         </div>
         <div class="form-group">
           <label class="label" for="rw-reward-cost">${t('rewards.costLabel')}${foreign(REQUIRED_MARK)}</label>
@@ -58,6 +69,49 @@ export function openRewardModal(item?: RewardItem | null) {
         </div>
       </form>`),
     onSave: (panel: HTMLElement) => {
+      // undefined: untouched (the field is not sent), null: removed, a data URL: this one.
+      let picture: string | null | undefined;
+      const preview = panel.querySelector('#rw-reward-picture-preview') as HTMLElement;
+      const fileInput = panel.querySelector('#rw-reward-picture') as HTMLInputElement;
+      const removeBtn = panel.querySelector('#rw-reward-picture-remove') as HTMLButtonElement;
+      const showPicture = () => {
+        const src = picture !== undefined ? picture : (item?.picture_id ? rewardPictureUrl(item.picture_id) : null);
+        preview.hidden = !src;
+        removeBtn.hidden = !src;
+        preview.replaceChildren();
+        if (!src) return;
+        // By property, not by template: the preview is a data URL, which safeUrl() refuses.
+        const img = document.createElement('img');
+        img.className = 'rw-picture';
+        img.alt = '';
+        img.src = src;
+        preview.appendChild(img);
+      };
+      // The hidden field carries the choice for the "discard changes?" question.
+      const setPicture = (next: string | null) => {
+        picture = next;
+        (panel.querySelector('#rw-reward-picture-state') as HTMLInputElement).value = next ?? 'none';
+        showPicture();
+      };
+      showPicture();
+      panel.querySelector('#rw-reward-picture-pick')?.addEventListener('click', () => fileInput.click());
+      removeBtn.addEventListener('click', () => {
+        setPicture(null);
+        (panel.querySelector('#rw-reward-picture-pick') as HTMLElement).focus();
+      });
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files?.[0];
+        fileInput.value = ''; // the same file fires again after a cancelled crop
+        let ImageProblemType = null;
+        try {
+          const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.ts');
+          ImageProblemType = ImageProblem;
+          const cropped = await pickCroppedImage(file, { messageKeys: { dataTooLarge: 'rewards.pictureTooLarge' } });
+          if (cropped !== undefined) setPicture(cropped);
+        } catch (err) {
+          toast(ImageProblemType && err instanceof ImageProblemType ? err.sentence : t('common.errorGeneric'), 'danger');
+        }
+      });
       panel.querySelector('#rw-reward-delete')?.addEventListener('click', async () => {
         // confirmOverModal statt confirmModal: „Abbrechen" gibt das Belohnungs-
         // Formular unverändert zurück; bestätigt schliesst es die Frage selbst.
@@ -99,6 +153,7 @@ export function openRewardModal(item?: RewardItem | null) {
           quantity,
           icon: (panel.querySelector('#rw-reward-icon') as HTMLInputElement).value.trim() || null,
           description: (panel.querySelector('#rw-reward-desc') as HTMLTextAreaElement).value.trim() || null,
+          ...(picture === undefined ? {} : { picture_data: picture }),
         };
         if (isEdit) body.is_active = (panel.querySelector('#rw-reward-active') as HTMLInputElement).checked;
         const modalContext = captureModalContext();

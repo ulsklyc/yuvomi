@@ -13,6 +13,7 @@ export type RewardCatalogItem = {
   name: string;
   cost: number;
   icon?: string | null;
+  picture_id?: number | null;
   is_active?: number;
   remaining?: number | null;
 };

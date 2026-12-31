@@ -25,6 +25,7 @@ import { taskReader, taskVisibleWhere } from '../authorize/index.ts';
 import { displayActingPerson, isDisplayRequest } from '../services/display-acting.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { REDEMPTION_KIND_FILTERS } from '../services/reward-fields.js';
+import { checkPictureDataUrl, sendPictureDataUrl } from '../utils/file-signature.js';
 
 const router = express.Router();
 
@@ -226,6 +227,28 @@ function readCatalogInput(body) {
 // 0 IST BEWUSST UNGUELTIG - "null Stueck" waere eine Praemie, die niemand je
 // bekommen kann, und dafuer steht `is_active` da.
 
+/** A new picture row; rows are never rewritten (migration 336). `null` stores none. */
+function storePicture(/** @type {any} */ d, /** @type {string | null | undefined} */ dataUrl) {
+  return dataUrl ? d.prepare('INSERT INTO reward_pictures (data) VALUES (?)').run(dataUrl).lastInsertRowid : null;
+}
+
+// --------------------------------------------------------
+// GET /pictures/:id - the picture of a reward or of a redemption (#1755).
+// Readable where the row pointing at it is: an offered reward for everyone in
+// the module, the own requests of a member, everything for an administrator
+// (who also lists inactive rewards and every request).
+// --------------------------------------------------------
+router.get('/pictures/:id', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const row = db.get().prepare(`
+    SELECT p.data FROM reward_pictures p
+    WHERE p.id = @id AND (@admin = 1
+      OR EXISTS (SELECT 1 FROM reward_catalog c WHERE c.picture_id = p.id AND c.is_active = 1)
+      OR EXISTS (SELECT 1 FROM reward_redemptions r WHERE r.picture_id = p.id AND r.user_id = @me))
+  `).get({ id: toInt(req.params.id), me: actingUser(req), admin: isAdminRequest(req) ? 1 : 0 });
+  if (!row) return res.status(404).json({ error: 'No image available.', code: 404 });
+  return sendPictureDataUrl(res, row.data);
+});
+
 // --------------------------------------------------------
 // POST /catalog — Prämie anlegen (Admin).
 // --------------------------------------------------------
@@ -234,11 +257,14 @@ router.post('/catalog', requireAdmin, validateRequest(), (req, res) => {
   if (!name) return res.status(400).json({ error: 'name is required.', code: 400 });
   // `cost` (1 to MAX_COST) and `quantity` (1 to MAX_QUANTITY or null) hold the schema.
   const quantity = req.body.quantity ?? null;
+  const picture = checkPictureDataUrl(req.body.picture_data);
+  if (picture.error) return res.status(400).json({ error: picture.error, code: 400 });
 
-  const result = db.get().prepare(`
-    INSERT INTO reward_catalog (name, cost, icon, description, sort_order, quantity, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(name, cost, icon, description, sort_order, quantity, actingUser(req));
+  const d = db.get();
+  const result = withTx(d, () => d.prepare(`
+    INSERT INTO reward_catalog (name, cost, icon, description, sort_order, quantity, picture_id, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(name, cost, icon, description, sort_order, quantity, storePicture(d, picture.value), actingUser(req)));
   res.status(201).json({ data: catalogRow(db.get(), result.lastInsertRowid) });
 });
 
@@ -272,13 +298,19 @@ router.patch('/catalog/:id', requireAdmin, validateRequest(), (req, res) => {
   // verlieren, und `remaining` klemmt bei 0. Die dann nicht mehr erfuellbaren
   // offenen Anfragen laufen in die Ablehnung mit Grund, nicht in eine 500.
   const quantity = req.body.quantity === undefined ? existing.quantity : req.body.quantity;
+  const picture = checkPictureDataUrl(req.body.picture_data);
+  if (picture.error) return res.status(400).json({ error: picture.error, code: 400 });
 
-  db.get().prepare(`
-    UPDATE reward_catalog SET name = ?, cost = ?, icon = ?, description = ?,
-      sort_order = ?, is_active = ?, quantity = ?,
-      updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-    WHERE id = ?
-  `).run(name, cost, icon, description, sort_order, is_active, quantity, id);
+  const d = db.get();
+  withTx(d, () => {
+    const pictureId = picture.value === undefined ? existing.picture_id : storePicture(d, picture.value);
+    d.prepare(`
+      UPDATE reward_catalog SET name = ?, cost = ?, icon = ?, description = ?,
+        sort_order = ?, is_active = ?, quantity = ?, picture_id = ?,
+        updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+      WHERE id = ?
+    `).run(name, cost, icon, description, sort_order, is_active, quantity, pictureId, id);
+  });
   res.json({ data: catalogRow(db.get(), id) });
 });
 
@@ -419,7 +451,7 @@ router.get('/redemptions', validateRequest(), (req, res) => {
   const me = actingUser(req);
   const reader = moneyReader(req);
   const rows = db.get().prepare(`
-    SELECT r.id, r.user_id, r.catalog_id, r.kind, r.currency, r.reward_name, r.reward_icon, r.cost, r.status,
+    SELECT r.id, r.user_id, r.catalog_id, r.kind, r.currency, r.reward_name, r.reward_icon, r.picture_id, r.cost, r.status,
            r.note, r.decision_reason, r.decided_at, r.created_at,
            u.display_name AS user_name, u.avatar_color AS user_color, u.avatar_data AS user_avatar,
            dec.display_name AS decided_by_name
@@ -519,13 +551,13 @@ router.post('/redemptions', validateRequest(), (req, res) => {
     if (soldOut(d, item)) return { soldOut: true };
     const r = autoFulfill
       ? d.prepare(`
-          INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, reward_icon, cost, note, requested_by, status, decided_by, decided_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'fulfilled', ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-        `).run(targetId, item.id, item.name, item.icon, item.cost, note, me, me)
+          INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, reward_icon, picture_id, cost, note, requested_by, status, decided_by, decided_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'fulfilled', ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        `).run(targetId, item.id, item.name, item.icon, item.picture_id, item.cost, note, me, me)
       : d.prepare(`
-          INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, reward_icon, cost, note, requested_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).run(targetId, item.id, item.name, item.icon, item.cost, note, me);
+          INSERT INTO reward_redemptions (user_id, catalog_id, reward_name, reward_icon, picture_id, cost, note, requested_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(targetId, item.id, item.name, item.icon, item.picture_id, item.cost, note, me);
     // Punkte sofort reservieren, damit sie nicht doppelt ausgegeben werden.
     postLedger(d, {
       userId: targetId, delta: -item.cost, type: 'redeem',

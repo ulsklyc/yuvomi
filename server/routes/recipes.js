@@ -15,7 +15,7 @@ import { normalizeRecipeMealTypes } from '../../public/shared/recipe-meal-types.
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
 import { computeRecipeCookability } from '../../public/shared/recipe-cookability.ts';
 import { getAdapter } from '../services/recipe-providers/index.js';
-import { dataUrlContentMatches } from '../utils/file-signature.js';
+import { checkPictureDataUrl, sendPictureDataUrl, MAX_PICTURE_LENGTH } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer, namesLeftOut, usualIngredientKeys } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
@@ -223,18 +223,7 @@ router.get('/', validateRequest(), (req, res) => {
  * weiter unten schon einmal hatte.
  */
 // Exportiert: das OpenAPI-Dokument nennt dieselbe Zahl, test:validate-recipes-pantry haelt beide gleich (#2810).
-export const MAX_RECIPE_IMAGE_LENGTH = 6_990_507; // ~5 MB Rohbild in base64, wie inventory/birthdays
-const RECIPE_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-
-function validateRecipeImage(val) {
-  if (val === undefined) return { value: undefined, error: null };
-  if (val === null || val === '') return { value: null, error: null };
-  const s = String(val).trim();
-  if (s.length > MAX_RECIPE_IMAGE_LENGTH) return { value: null, error: 'Image is too large.' };
-  if (!RECIPE_IMAGE_RE.test(s)) return { value: null, error: 'Image must be a valid image data URL.' };
-  if (!dataUrlContentMatches(s)) return { value: null, error: 'Image content does not match its image type.' };
-  return { value: s, error: null };
-}
+export const MAX_RECIPE_IMAGE_LENGTH = MAX_PICTURE_LENGTH;
 
 /* WAS DAS SCHEMA SCHON SAGT, PRUEFT DER HANDLER NICHT NOCH EINMAL (#2810).
  *
@@ -267,7 +256,7 @@ router.post('/', validateRequest(), (req, res) => {
   const vPreparation = str(body.preparation, 'preparation', { max: MAX_PREPARATION, required: false });
   const mealTypes = normalizeRecipeMealTypes(body.meal_types);
 
-  const vImage = validateRecipeImage(body.image_data);
+  const vImage = checkPictureDataUrl(body.image_data);
   const errors = collectErrors([vTitle, vNotes, vRecipeUrl, vPreparation, vImage]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
@@ -416,7 +405,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   const mealTypes = normalizeRecipeMealTypes(
     body.meal_types === undefined ? existing.meal_types : body.meal_types
   );
-  const vImage = validateRecipeImage(body.image_data);
+  const vImage = checkPictureDataUrl(body.image_data);
   const errors = collectErrors([vTitle, vNotes, vRecipeUrl, vPreparation, vImage]);
   if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
@@ -491,19 +480,7 @@ router.get('/:id/image', validateRequest(), (req, res) => {
   const row = db.get().prepare('SELECT image_data FROM recipes WHERE id = ?').get(id);
   if (!row?.image_data) return res.status(404).json({ error: 'No image available.', code: 404 });
 
-  const match = /^data:(image\/[a-z+]+);base64,(.+)$/i.exec(row.image_data);
-  if (!match) return res.status(415).json({ error: 'Stored image is not readable.', code: 415 });
-
-  const buffer = Buffer.from(match[2], 'base64');
-  res.setHeader('Content-Type', match[1]);
-  res.setHeader('Content-Length', String(buffer.length));
-  // Dieselben Kopfzeilen wie der Provider-Proxy: der Browser soll den Typ
-  // nicht raten, und ein Bild aus der eigenen Datenbank bleibt nicht als
-  // Kopie im Browser-Cache liegen - der ueberlebt das Abmelden.
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
-  res.end(buffer);
+  sendPictureDataUrl(res, row.image_data);
 });
 
 router.delete('/:id', validateRequest(), (req, res) => {

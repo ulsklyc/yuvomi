@@ -3,6 +3,7 @@
  * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
  */
 
+import { safeUrl } from '/utils/safe-url.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
@@ -246,6 +247,21 @@ export function nextRewardHint(member: { balance: number; goal_id?: number | nul
   const reward = goal.target ? (goal.target as RewardItem).name : '';
   if (goal.reached) return { pct: 100, label: chosen ? t('rewards.goalReady', { reward }) : t('rewards.canRedeemNow'), chosen, tiles };
   return { pct: goal.pct, label: t('rewards.remainingToReward', { points: fmtPoints(goal.missing), reward }), chosen, tiles };
+}
+
+/** The address of a stored reward picture; lists carry only the id (#1755). */
+export const rewardPictureUrl = (id: number) => `/api/v1/rewards/pictures/${id}`;
+
+/**
+ * The picture where the symbol would stand, the symbol behind it for a picture
+ * that does not load. Decorative: the name of the reward stands next to it.
+ * Without a picture this is the symbol alone, unchanged.
+ */
+export function withPicture(pictureId: number | null | undefined, symbol: unknown): unknown {
+  if (!pictureId) return symbol;
+  return html`<img class="rw-picture" src=${safeUrl(rewardPictureUrl(pictureId))} alt=""
+      @load=${(e: Event) => { (e.target as HTMLImageElement).hidden = false; }}
+      @error=${(e: Event) => { (e.target as HTMLImageElement).hidden = true; }}><span class="rw-picture__fallback">${symbol}</span>`;
 }
 
 /** The bar of one member: counting tiles for a small chosen goal (#1359), else the bar. */
