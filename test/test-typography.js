@@ -306,6 +306,7 @@ const SMALL_ON_DASHBOARD = {
   'health-widget__next-time': 'Uhrzeit als Pille', 'week-strip__weekday': 'Mikro-Label der Wochenleiste', 'week-strip__date': 'Ziffer im Tageskaestchen',
   'weather-forecast__label': 'Mikro-Label', 'weather-forecast__temps': 'Mikro-Label', 'dashboard-overview__date': 'Mikro-Label ueber dem Gruss',
   'quick-link-tile__name': 'Mikro-Label unter dem Symbol', 'fab-action__label': 'Bedienelement', 'widget-restore-chip': 'Bedienelement',
+  'toast': 'Rueckmeldung der Shell, keine Lesezeile der Uebersicht',
   'dashboard-customize-scope': 'Anpassen (Bedienflaeche)', 'dashboard-customize-footnote': 'Anpassen (Bedienflaeche)', 'widget-restore__title': 'Anpassen-Ablage (Bedienflaeche)', 'modal-panel': 'Dialog',
   'today-timeline__title': 'Blocklabel der Zeitleiste, der ganze Termin steht in der Zeile darunter',
 };

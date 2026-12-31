@@ -95,7 +95,7 @@ import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage, openAppPage } from './component-harness.js';
-import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_STABLE_MS, waitSettled, runningAnimations } from './page-golden.js';
+import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, mountToastSurfaces, TOAST_SURFACES, markModuleReadonly, ROUTER_COMPONENTS, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_STABLE_MS, waitSettled, runningAnimations } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
 import { PAGES, PAGE_DIR, parseShard, pagesOfShard } from './page-golden-pages.js';
 import { readFileSync } from './read-source.js';
@@ -345,6 +345,7 @@ export async function drawState(spec, state, { systemFonts, styled = false, extr
       ${machine}
       ${watch}
       const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js'], ${JSON.stringify([...ROUTER_COMPONENTS, ...(extraModule === undefined ? [] : [EXTRA_MODULE])])}, ${JSON.stringify(signedIn)});
+      (${mountToastSurfaces.toString()})(${JSON.stringify(TOAST_SURFACES)});
       const path = ${JSON.stringify(state.path ?? null)};
       if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
@@ -888,6 +889,90 @@ test('normaliser: a computed-style label reads a form id from the attribute, not
     assert.match(styles, /^ {2}form#worker-form\.worker-form$/m);
     assert.match(styles, /^ {2}form\.nameless-form$/m);
     assert.ok(!styles.includes('[object '), 'no clobbered DOM property appears in a label');
+  } finally {
+    await context.close();
+  }
+});
+
+test('toast regions: empty body-level regions stay out of masters, non-empty ones and nested shell regions stay in (#3354)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const out = /** @type {{ mounted: string[], emptyDoc: string, emptyStyles: string, toastDoc: string, toastStyles: string, textDoc: string, shellDoc: string }} */ (await page.evaluate(`(() => {
+      const mount = ${mountToastSurfaces.toString()};
+      const surfaces = ${JSON.stringify(TOAST_SURFACES)};
+      const serialize = ${serializeDocument.toString()};
+      const styles = () => (${serializeComputedStyle.toString()})(['display'], []);
+      const root = document.getElementById('component-root');
+      root.textContent = 'page';
+      mount(surfaces);
+      mount(surfaces);
+      const mounted = [...document.querySelectorAll('body > .toast-container')]
+        .map((el) => '<' + el.localName + [...el.attributes].map((a) => ' ' + a.name + '="' + a.value + '"').sort().join('') + '>');
+      const emptyDoc = serialize();
+      const emptyStyles = styles();
+
+      const assertive = document.getElementById(surfaces.assertive);
+      const toast = document.createElement('div');
+      toast.className = 'toast toast--warning';
+      toast.textContent = 'Taken';
+      assertive.append(toast);
+      const toastDoc = serialize();
+      const toastStyles = styles();
+      assertive.replaceChildren();
+
+      const polite = document.getElementById(surfaces.polite);
+      polite.textContent = 'Announced';
+      const textDoc = serialize();
+      polite.replaceChildren();
+
+      const stack = document.createElement('div');
+      stack.className = 'shell-bottom-stack';
+      const nested = document.createElement('div');
+      nested.className = 'toast-container';
+      nested.id = 'nested-toast-probe';
+      stack.append(nested);
+      document.body.append(stack);
+      const shellDoc = serialize();
+      return { mounted, emptyDoc, emptyStyles, toastDoc, toastStyles, textDoc, shellDoc };
+    })()`));
+    // The shell master is drawn by the real app (public/shell/router/app-shell.ts), so a
+    // region that changes there changes the master, and this fails until the harness follows.
+    const real = readFileSync(new URL('shell/admin-mobile.html', FIXTURE_DIR), 'utf8')
+      .split('\n').map((line) => line.trim()).filter((line) => line.includes('class="toast-container"'));
+    assert.equal(real.length, 2, 'the shell master holds both regions');
+    assert.deepEqual(out.mounted, real, 'the harness mounts the regions of the shell, each once');
+    assert.ok(!out.emptyDoc.includes('toast-container'), 'empty body-level regions are omitted from markup');
+    assert.ok(!out.emptyStyles.includes('toast-container'), 'empty body-level regions are omitted from computed styles');
+    assert.ok(out.toastDoc.includes(`id="${TOAST_SURFACES.assertive}"`), 'non-empty assertive region is serialized');
+    assert.ok(!out.toastDoc.includes(`id="${TOAST_SURFACES.polite}"`), 'empty sibling region stays omitted');
+    assert.ok(out.toastStyles.includes(`div#${TOAST_SURFACES.assertive}.toast-container`), 'non-empty region is in computed styles');
+    assert.ok(!out.toastStyles.includes(`div#${TOAST_SURFACES.polite}.toast-container`), 'empty sibling stays out of computed styles');
+    assert.ok(out.textDoc.includes(`id="${TOAST_SURFACES.polite}"`), 'text-only announcement is serialized');
+    assert.ok(out.shellDoc.includes('id="nested-toast-probe"'), 'nested shell toast region stays serialized when empty');
+  } finally {
+    await context.close();
+  }
+});
+
+test('toast regions: a toast stays past its deadline, so a slow machine draws the same master (#3354)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const stays = await page.evaluate(`(async () => {
+      (${mountToastSurfaces.toString()})(${JSON.stringify(TOAST_SURFACES)});
+      const { showToast } = await import('/utils/toast-show.js');
+      showToast('Taken', 'default', 50);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return document.querySelector('.toast-container > .toast:not(.toast--out)') !== null;
+    })()`);
+    assert.equal(stays, true);
   } finally {
     await context.close();
   }

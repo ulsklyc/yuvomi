@@ -183,10 +183,13 @@ export const spec = {
       actions: ['.recipe-row__toggle[data-id="22"]', `${PANE} [data-action="match-ingredients"]`],
     },
     // The desktop picks the mirrored curry: its source, its matches, the take button. The
-    // take itself is stubbed (the trail holds the POST); its receipt and the undo are a
-    // toast, which the harness does not draw: it has no toast region, toastSurface() gives
-    // null and showToast() draws nothing (#3354).
-    'admin-take': { role: 'admin', stubs: [...RICH, ...TAKE], actions: [`${PANE} [data-action="take-from-pantry"]`] },
+    // take itself is stubbed (the trail holds the POST); its receipt is the warning toast with
+    // the undo button, and the second state presses it (#3354).
+    'admin-take': { role: 'admin', stubs: [...RICH, ...TAKE], actions: [`${PANE} [data-action="take-from-pantry"]`], shows: '.toast__undo' },
+    'admin-take-undo': {
+      role: 'admin', stubs: [...RICH, ...TAKE, ['POST', '/api/v1/pantry/take/undo', { data: { restored: 2 } }, 200]],
+      actions: [`${PANE} [data-action="take-from-pantry"]`, '.toast__undo'], shows: '.toast--info',
+    },
     'admin-to-shopping': { role: 'admin', actions: [STEW, `${PANE} [data-action="to-shopping"]`] },
     'admin-plan': { role: 'admin', actions: [STEW, `${PANE} [data-action="add-to-meals"]`] },
   },

@@ -1767,3 +1767,52 @@ main#component-root
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
+div#toast-container-polite.toast-container
+  display: flex
+  box-sizing: border-box
+  flex-direction: column
+  row-gap: 8px
+  column-gap: 8px
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.toast
+    display: flex
+    box-sizing: border-box
+    min-width: auto
+    min-height: auto
+    padding-top: 12px
+    padding-right: 16px
+    padding-bottom: 12px
+    padding-left: 16px
+    border-top-width: 1px
+    border-right-width: 1px
+    border-bottom-width: 1px
+    border-left-width: 1px
+    border-top-style: solid
+    border-right-style: solid
+    border-bottom-style: solid
+    border-left-style: solid
+    border-top-color: rgba(255, 255, 255, 0.1)
+    border-right-color: rgba(255, 255, 255, 0.1)
+    border-bottom-color: rgba(255, 255, 255, 0.1)
+    border-left-color: rgba(255, 255, 255, 0.1)
+    border-top-left-radius: 26px
+    border-top-right-radius: 26px
+    border-bottom-right-radius: 26px
+    border-bottom-left-radius: 26px
+    background-color: color(srgb 0.176471 0.164706 0.145098 / 0.9)
+    box-shadow: rgba(0, 0, 0, 0.1) 0px 6px 24px 0px, rgba(255, 255, 255, 0.5) 0px 0px 0px 1px
+    backdrop-filter: blur(10px)
+    align-items: center
+    row-gap: 8px
+    column-gap: 8px
+    color: rgb(251, 250, 247)
+    font-size: 14px
+    line-height: 20.58px
+    span
+      display: block
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto

@@ -33,8 +33,10 @@
  *     render `html[data-module-readonly]` for a module the user only reads
  *     (`markModuleReadonly`).
  *     The shell slots (public/shell/) get a stand-in whose methods do nothing: counts
- *     and navigation are the shell's, not the page's markup. Toasts are the real
- *     showToast() of utils/toast-show.ts.
+ *     and navigation are the shell's, not the page's markup. The polite and assertive
+ *     toast regions of the shell (`mountToastSurfaces`, same IDs as
+ *     public/shell/router/app-shell.ts) are mounted on `body` so `toastSurface()`
+ *     finds them and `showToast()` draws receipts and undo actions (#3354).
  *   - Settled (`waitSettled`): after `render()` resolved, no request in flight, no view
  *     transition and no finite CSS animation or transition running (`runningAnimations`,
  *     #3447) and no DOM change for SETTLE_QUIET_MS, counted from the last request (#3213); a page that does not settle within
@@ -46,7 +48,9 @@
  *
  * WHAT THE MASTER HOLDS (`serializeDocument`, runs in the page)
  * The body of the document after the state settled: the page in the
- * container, and whatever the page put at body level (a dialog, a popover).
+ * container, and whatever the page put at body level (a dialog, a popover,
+ * and non-empty toast regions mounted by the harness). Empty body-level toast
+ * regions are omitted so states that raise no toast keep their masters unchanged.
  * One node per line, indented by depth, so a diff names the line. Normalised,
  * so that a change of renderer or of source layout keeps the same master:
  *   - comments are dropped (lit's part markers are comments);
@@ -269,6 +273,13 @@ export function serializeDocument() {
     const pad = '  '.repeat(depth);
     const tag = el.localName;
     if (tag === 'script') return;
+    // Empty harness toast regions (mountToastSurfaces) stay out of masters unless
+    // a toast or live announcement was rendered; shell masters keep theirs inside
+    // `.shell-bottom-stack`.
+    if (el.parentElement === document.body
+      && el.classList.contains('toast-container')
+      && el.children.length === 0
+      && !(el.textContent ?? '').trim()) return;
     const attrs = attributesOf(el).map(([n, v]) => (v === '' ? ` ${n}` : ` ${n}="${escAttr(v)}"`)).join('');
     lines.push(`${pad}<${tag}${attrs}>`);
     if (VOID.has(tag)) return;
@@ -306,6 +317,35 @@ export async function pinFont(regularUrl, boldUrl) {
 }
 
 export { ROUTER_COMPONENTS } from './router-components.js';
+export { TOAST_SURFACES } from '../public/utils/toast-surface.ts';
+
+/**
+ * Mounts the shell's polite and assertive toast regions on `document.body`
+ * (same class, IDs and `aria-live` as public/shell/router/app-shell.ts
+ * `bottomStackEl`) so `toastSurface()` finds them and `showToast()` draws
+ * receipts and undo actions. Empty body-level regions are omitted by
+ * `serializeDocument()` and `serializeComputedStyle()` so states that raise
+ * no toast keep their masters unchanged (#3354).
+ *
+ * A toast's deadline runs on a real timer (the frozen clock does not stop it),
+ * so on a loaded machine it could expire before the snapshot. Each new toast
+ * gets the app's own `toast:hold` (utils/toast-show.ts pausableDeadline) and
+ * stays: no state sees what happens after a toast's deadline. Runs in the page.
+ * @param {{ polite: string, assertive: string }} surfaces
+ */
+export function mountToastSurfaces(surfaces) {
+  for (const [urgency, id] of [['polite', surfaces.polite], ['assertive', surfaces.assertive]]) {
+    if (document.getElementById(id)) continue;
+    const el = document.createElement('div');
+    el.className = 'toast-container';
+    el.id = id;
+    el.setAttribute('aria-live', urgency);
+    document.body.append(el);
+    new MutationObserver((records) => {
+      for (const node of records.flatMap((r) => [...r.addedNodes])) node.dispatchEvent(new Event('toast:hold'));
+    }).observe(el, { childList: true });
+  }
+}
 
 /**
  * Sets in the page what the router sets before a page's first render and
@@ -521,7 +561,11 @@ export function serializeComputedStyle(props, inherited) {
     // Dialogs a state opens live outside the root, and so does the desktop detail view:
     // components/detail-view/index.ts puts its popover on the body, not in a dialog, and the
     // detail states drew the style master of the page without it (Codex on #3197).
-    for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
+    // Harness toast regions (mountToastSurfaces) are included only when non-empty.
+    for (const el of document.querySelectorAll('body > dialog, body > .detail-popover, body > .toast-container')) {
+      if (el.classList.contains('toast-container') && el.children.length === 0 && !(el.textContent ?? '').trim()) continue;
+      walk(el, null, 0);
+    }
   } else {
     walk(document.body, null, 0);
   }

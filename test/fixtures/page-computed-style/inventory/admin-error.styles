@@ -514,3 +514,55 @@ main#component-root
         min-height: auto
         pointer-events: none
         font-style: italic
+div#toast-container-assertive.toast-container
+  display: flex
+  box-sizing: border-box
+  flex-direction: column
+  row-gap: 8px
+  column-gap: 8px
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.toast.toast--danger
+    display: flex
+    box-sizing: border-box
+    min-width: auto
+    min-height: auto
+    padding-top: 12px
+    padding-right: 16px
+    padding-bottom: 12px
+    padding-left: 16px
+    border-top-left-radius: 26px
+    border-top-right-radius: 26px
+    border-bottom-right-radius: 26px
+    border-bottom-left-radius: 26px
+    background-color: rgb(215, 0, 21)
+    box-shadow: rgba(0, 0, 0, 0.1) 0px 6px 24px 0px, rgba(255, 255, 255, 0.5) 0px 0px 0px 1px, rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset
+    align-items: center
+    row-gap: 8px
+    column-gap: 8px
+    color: rgb(255, 255, 255)
+    font-size: 14px
+    line-height: 20.58px
+    svg.toast__icon
+      display: block
+      box-sizing: border-box
+      min-width: auto
+      max-width: 100%
+      min-height: auto
+      flex-shrink: 0
+      fill: none
+      stroke: rgb(255, 255, 255)
+      stroke-width: 2.5px
+      circle
+        box-sizing: border-box
+      line
+        box-sizing: border-box
+      line
+        box-sizing: border-box
+    span
+      display: block
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
