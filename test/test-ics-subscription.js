@@ -1,5 +1,6 @@
 import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
+import zlib from 'node:zlib';
 import { localToUTCOccurrence, shiftDateKey, todayKey, utcDateKey, utcToWall } from '../server/utils/timezone.js';
 import { matchesRRuleByday, nextOccurrence } from '../server/services/recurrence.js';
 import { writeDefaultAssignees } from '../server/services/default-assignees.js';
@@ -226,6 +227,68 @@ await (async () => {
       await new Promise((r) => server.close(r));
       delete process.env[ENV_FLAG];
     }
+  });
+
+  // #4232: a network chunk may end inside a multi-byte character. The server sends
+  // the body in two parts with a pause, so the client reads them as two chunks;
+  // compressed answers are flushed there, so the decompressed chunks split too.
+  const COMPRESSORS = { identity: null, gzip: zlib.createGzip, deflate: zlib.createDeflate, br: zlib.createBrotliCompress };
+  const TITLE = 'Würzburg 5 € 🎉';
+
+  /**
+   * @param {import('node:http').RequestListener} handler
+   * @param {(url: string) => Promise<void>} run
+   */
+  async function withFeed(handler, run) {
+    process.env[ENV_FLAG] = '1';
+    const server = http.createServer(handler);
+    await new Promise((r) => server.listen(0, '127.0.0.1', () => r(null)));
+    try {
+      const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+      await run(`http://127.0.0.1:${port}/cal.ics`);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((r) => server.close(() => r(null)));
+      delete process.env[ENV_FLAG];
+    }
+  }
+
+  for (const [encoding, createCompressor] of Object.entries(COMPRESSORS)) {
+    await atest(`fetchAndParse: a chunk ending inside a 2, 3 or 4 byte character keeps it (${encoding}, #4232)`, async () => {
+      const ics = Buffer.from(SAMPLE_ICS.replace('Zahnarzt für M(ä)ria', TITLE), 'utf8');
+      /** @type {string[]} */
+      const wrong = [];
+      for (const [char, width] of /** @type {[string, number][]} */ ([['ü', 2], ['€', 3], ['🎉', 4]])) {
+        const at = ics.indexOf(Buffer.from(char, 'utf8'));
+        for (let inside = 1; inside < width; inside++) {
+          await withFeed((req, res) => {
+            res.writeHead(200, createCompressor ? { 'Content-Encoding': encoding } : {});
+            const zip = createCompressor?.();
+            zip?.pipe(res);
+            const out = zip ?? res;
+            out.write(ics.subarray(0, at + inside));
+            zip?.flush();
+            setTimeout(() => out.end(ics.subarray(at + inside)), 20);
+          }, async (url) => {
+            const [event] = (await fetchAndParse(url, null, null)).events ?? [];
+            if (event?.summary !== TITLE) wrong.push(`${char} after byte ${inside}: ${event?.summary}`);
+          });
+        }
+      }
+      assert(wrong.length === 0, wrong.join(' | '));
+    });
+  }
+
+  await atest('fetchAndParse: the size limit counts bytes and stops while the feed is still being sent', async () => {
+    // 5 MB + 1 characters, 10 MB + 2 bytes, no Content-Length, never ended.
+    await withFeed((req, res) => {
+      res.writeHead(200);
+      res.write(Buffer.from('ü'.repeat(5 * 1024 * 1024 + 1), 'utf8'));
+    }, async (url) => {
+      let code = null;
+      try { await fetchAndParse(url, null, null); } catch (err) { code = /** @type {{ code?: string }} */ (err).code; }
+      assert(code === 'calendar_ics_too_large', `code: ${code}`);
+    });
   });
 })();
 
@@ -875,6 +938,34 @@ await (async () => {
       syncDb.exec(m.up);
       const row = syncDb.prepare('SELECT etag, last_modified FROM ics_subscriptions WHERE id = ?').get(id);
       assert(row.etag === null && row.last_modified === null, JSON.stringify(row));
+    });
+
+    await atest('Titles stored garbled are read again although the feed has not changed (#4232)', async () => {
+      const m = /** @type {any} */ (MIGRATIONS.find((/** @type {{description: string}} */ x) => x.description.includes('#4232')));
+      assert(m, 'the migration is missing');
+      const feed = http.createServer((req, res) => {
+        if (req.headers['if-none-match'] === '"same"') { res.writeHead(304); res.end(); return; }
+        res.writeHead(200, { ETag: '"same"' });
+        res.end(Buffer.from(icsWith('Würzburg'), 'utf8'));
+      });
+      await new Promise((r) => feed.listen(0, '127.0.0.1', () => r(null)));
+      const { port: feedPort } = /** @type {import('node:net').AddressInfo} */ (feed.address());
+      try {
+        const id = syncDb.prepare(`
+          INSERT INTO ics_subscriptions (name, url, color, created_by)
+          VALUES ('G', ?, '#000000', 1)
+        `).run(`http://127.0.0.1:${feedPort}/cal.ics`).lastInsertRowid;
+        const title = () => /** @type {{ title: string }} */ (syncDb.prepare('SELECT title FROM calendar_events WHERE subscription_id = ?').get(id)).title;
+        await sync(id);
+        syncDb.prepare("UPDATE calendar_events SET title = 'W\uFFFD\uFFFDrzburg' WHERE subscription_id = ?").run(id);
+        await sync(id);
+        assert(title() === 'W\uFFFD\uFFFDrzburg', `the 304 should have kept the row: ${title()}`);
+        syncDb.exec(m.up);
+        await sync(id);
+        assert(title() === 'Würzburg', title());
+      } finally {
+        await new Promise((r) => feed.close(() => r(null)));
+      }
     });
 
     // Migration 273: Altbestand bekommt ein leeres ETag und Last-Modified, damit
