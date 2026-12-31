@@ -74,6 +74,7 @@ const EXPECTED = [
   'GET /google/calendars',
   'PATCH /google/calendars',
   'PATCH /external-calendars',
+  'GET /rule-reminder-calendars',
   'GET /external-calendars/default-assignee-backfill',
   'POST /external-calendars/default-assignee-backfill',
   'DELETE /google/disconnect',

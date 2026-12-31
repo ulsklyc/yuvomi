@@ -1436,7 +1436,8 @@
         "localCalendarNew": "Calendari nou",
         "manageSubscriptionsLink": "Subscripcions i sincronització",
         "cancelled": "Cancel·lat",
-        "errorSeriesChanged": "La sèrie s'acaba de canviar en un altre lloc. Torna-ho a desar."
+        "errorSeriesChanged": "La sèrie s'acaba de canviar en un altre lloc. Torna-ho a desar.",
+        "ruleReminderLabel": "Regla del calendari"
     },
     "noteCategories": {
         "categories": "Categories",
@@ -3552,7 +3553,14 @@
             "backfillDescriptionMore": "Les cites sense assignar la reben directament. Les cites que encara porten la persona assignada per defecte d'un altre calendari es llisten una per una perquè triïs. Qualsevol altra assignació es manté tal com està.",
             "defaultAssignees": "Persones assignades per defecte",
             "defaultAssigneesHint": "Els esdeveniments acabats de sincronitzar s'assignen automàticament a aquestes persones. La primera determina el color.",
-            "defaultAssigneesRoutingHint": "Persones assignades per defecte: els esdeveniments d'un calendari reben les persones que s'hi hagin triat i, si un esdeveniment nou s'assigna exactament a aquestes persones, es crea en aquell calendari. Això s'aplica als calendaris de Google i de CalDAV, però no als d'Apple ni als de l'Outlook."
+            "defaultAssigneesRoutingHint": "Persones assignades per defecte: els esdeveniments d'un calendari reben les persones que s'hi hagin triat i, si un esdeveniment nou s'assigna exactament a aquestes persones, es crea en aquell calendari. Això s'aplica als calendaris de Google i de CalDAV, però no als d'Apple ni als de l'Outlook.",
+            "ruleReminders": "Recorda-ho a les persones assignades",
+            "ruleRemindersHint": "Només s'avisa les persones assignades. Els esdeveniments sense assignar no reben cap recordatori.",
+            "ruleRemindersNone": "Sense recordatori",
+            "ruleRemindersMax": "Com a màxim {{max}} recordatoris per calendari.",
+            "ruleRemindersMuteTitle": "Recordatoris de calendaris sincronitzats",
+            "ruleRemindersMuteDescription": "Silencia les regles automàtiques de recordatori de calendaris sincronitzats concrets.",
+            "ruleRemindersMuteLabel": "Sense recordatoris automàtics d'aquest calendari"
         },
         "calendarAssignMeLabel": "Assigna'm els esdeveniments nous",
         "calendarDefaultRemindersLabel": "Recordatoris per defecte",

@@ -41,6 +41,9 @@ export const CALENDAR_NAME_MAX = 80;
 /** The most reminder lead times one occurrence carries. */
 export const MAX_REMINDER_OFFSETS = 5;
 
+/** Allowed lead times in minutes for per-calendar reminder rules (matches VALID_REMINDER_OFFSETS). */
+export const REMINDER_RULE_OFFSETS = /** @type {number[]} */ (Object.freeze([0, 15, 60, 1440, 2880, 10080, 20160]));
+
 /** The longest name of an ICS subscription; longer or empty answers `calendar_subscription_name_invalid`. */
 export const ICS_SUBSCRIPTION_NAME_MAX = 100;
 

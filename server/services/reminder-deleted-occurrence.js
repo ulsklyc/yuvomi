@@ -175,7 +175,23 @@ export function withoutCancelledEvents(database, rows) {
   if (!hasProviderStatusColumn(database)) return rows;
   const cancelled = new Map();
   const stmt = database.prepare(`SELECT provider_status FROM calendar_events WHERE id = ?`);
+  const ruleStmt = database.prepare(`
+    SELECT ce.provider_status FROM calendar_rule_reminder_entries a
+    JOIN calendar_events ce ON ce.id = COALESCE(
+      (SELECT ov.id FROM calendar_events ov
+       WHERE ov.recurrence_parent_id = a.event_id AND ov.recurrence_id = a.occurrence_key
+       LIMIT 1),
+      a.event_id
+    )
+    WHERE a.id = ?
+  `);
   return rows.filter((row) => {
+    if (row.entity_type === 'event_rule') {
+      const id = Number(row.entity_id);
+      const key = `rule:${id}`;
+      if (!cancelled.has(key)) cancelled.set(key, ruleStmt.get(id)?.provider_status === 'CANCELLED');
+      return !cancelled.get(key);
+    }
     if (row.entity_type !== 'event') return true;
     const id = Number(row.entity_id);
     if (!cancelled.has(id)) cancelled.set(id, stmt.get(id)?.provider_status === 'CANCELLED');

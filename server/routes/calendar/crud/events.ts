@@ -185,6 +185,7 @@ function registerEventReadRoute(router: any) {
            -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
            COALESCE(ec.name, isub.name)   AS cal_name,
            COALESCE(ec.color, isub.color) AS cal_color,
+           COALESCE(ec.reminder_offsets, isub.reminder_offsets) AS cal_reminder_offsets,
            isub.shared AS subscription_shared,
            lc.id AS local_calendar_id,
            lc.name  AS local_calendar_name,
@@ -428,6 +429,7 @@ function registerEventCreateRoute(router: any) {
              -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
              COALESCE(ec.name, isub.name)   AS cal_name,
              COALESCE(ec.color, isub.color) AS cal_color,
+             COALESCE(ec.reminder_offsets, isub.reminder_offsets) AS cal_reminder_offsets,
              isub.shared AS subscription_shared,
              lc.id AS local_calendar_id,
              lc.name  AS local_calendar_name,
@@ -1182,6 +1184,7 @@ function loadUpdatedEvent(id: number) {
              -- angelegter oder geaenderter Termin kam ohne ihn zurueck.
              COALESCE(ec.name, isub.name)   AS cal_name,
              COALESCE(ec.color, isub.color) AS cal_color,
+             COALESCE(ec.reminder_offsets, isub.reminder_offsets) AS cal_reminder_offsets,
              isub.shared AS subscription_shared,
              lc.id AS local_calendar_id,
              lc.name  AS local_calendar_name,

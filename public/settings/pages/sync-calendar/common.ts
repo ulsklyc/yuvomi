@@ -15,6 +15,7 @@ import { dateTimeText } from '/utils/date-format.ts';
 import { confirmModal } from '/components/modal/index.ts';
 import { withBusy } from '/utils/tactile.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
+import { buildRuleReminderMenu } from '/settings/rule-reminder-menu.ts';
 import { createInlineError } from '/settings/components.ts';
 import { CASE_MESSAGES, errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 import type { SettingsUser } from '/settings/registry.ts';
@@ -157,6 +158,25 @@ export function buildCalendarAssigneeMenu({ source, externalId, currentIds, host
       default_assignee_user_ids: ids,
     }),
     onSaved: () => showToast(t('settings.ics.updatedToast'), 'success'),
+    onError: (err) => showToast(errorSentence(err), 'danger'),
+  });
+}
+
+/**
+ * Per-calendar reminder rule picker for a synced calendar row (Google/Apple/
+ * CalDAV, #1408). Saves immediately via PATCH /calendar/external-calendars
+ * without touching default assignees.
+ */
+export function buildCalendarRuleReminderMenu({ source, externalId, name, currentOffsets, host }: { source: string; externalId: string; name: string; currentOffsets: number[]; host: HTMLElement }) {
+  return buildRuleReminderMenu({
+    currentOffsets,
+    host,
+    save: (offsets) => api.patch('/calendar/external-calendars', {
+      source,
+      external_id: externalId,
+      reminder_offsets: offsets,
+    }),
+    onSaved: () => showToast(t('common.savedNamed', { name }), 'success'),
     onError: (err) => showToast(errorSentence(err), 'danger'),
   });
 }

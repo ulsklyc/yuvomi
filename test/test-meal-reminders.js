@@ -182,7 +182,8 @@ test('v334 keeps every reminder, delivery, index and trigger of an existing data
   ).run(user).lastInsertRowid);
   const mealId = makeMeal(database, user, { title: 'Beef stew' });
   // One row of every origin the old CHECK allowed, every column filled once.
-  const types = VALID_ENTITY_TYPES.filter((t) => t !== 'meal');
+  // 'event_rule' came after v334 (v336).
+  const types = VALID_ENTITY_TYPES.filter((t) => t !== 'meal' && t !== 'event_rule');
   const insert = database.prepare(`
     INSERT INTO reminders (entity_type, entity_id, remind_at, dismissed, created_by, pushed_at, assigned_from)
     VALUES (?, ?, '2026-12-20T09:00:00', ?, ?, ?, ?)

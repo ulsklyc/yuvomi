@@ -180,7 +180,7 @@ describe('CalDAV-Ziel an Events (Issue #241)', () => {
 
       assert.deepStrictEqual(
         data.caldav,
-        [{ accountId, accountName: 'mailbox', calendarUrl: calUrl, calendarName: 'Familie', defaultAssigneeUserIds: [], defaultAssigneeUserId: null, calendarRefId: null }],
+        [{ accountId, accountName: 'mailbox', calendarUrl: calUrl, calendarName: 'Familie', defaultAssigneeUserIds: [], defaultAssigneeUserId: null, calendarRefId: null, reminderOffsets: [] }],
         'Nicht-Admins müssen die aktivierten CalDAV-Ziele sehen'
       );
       // Ohne Google-Verbindung bleibt die Gruppe leer statt die Antwort zu kippen.

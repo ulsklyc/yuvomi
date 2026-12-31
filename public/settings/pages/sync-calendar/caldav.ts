@@ -16,7 +16,7 @@ import { withBusy } from '/utils/tactile.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { errorSentence, errorSentenceWithDetail, loadErrorSentence } from '/utils/friendly-error.ts';
 import {
-  askDeleteMirrored, buildCalendarAssigneeMenu, calendarListId, calendarNameId, calendarSwitched, colorDot, connectErrorSentence,
+  askDeleteMirrored, buildCalendarAssigneeMenu, buildCalendarRuleReminderMenu, calendarListId, calendarNameId, calendarSwitched, colorDot, connectErrorSentence,
   enabledCalendarCount, enabledOfTotal, hintLine, isAdmin, lastSyncDetail, type ApiError, type User,
 } from './common.ts';
 
@@ -39,6 +39,7 @@ type Calendar = {
   writable?: boolean | null;
   waitingUploads: number;
   default_assignee_user_ids: number[];
+  reminder_offsets?: number[];
   eventCount: number;
 };
 
@@ -124,10 +125,17 @@ function buildCalendarList(account: Account, calendars: Calendar[]) {
       currentIds: cal.default_assignee_user_ids,
       host: list,
     });
-    draw(list, html`<label class="caldav-calendar-item"
+    const ruleReminders = buildCalendarRuleReminderMenu({
+      source: 'caldav',
+      externalId: cal.calendarUrl,
+      name: cal.calendarName || cal.calendarUrl,
+      currentOffsets: cal.reminder_offsets ?? [],
+      host: list,
+    });
+    draw(list, html`<label class="caldav-calendar-item caldav-calendar-item--pickers"
       ><input type="checkbox" class="caldav-calendar-checkbox" aria-labelledby="${nameId}" .checked=${Boolean(cal.enabled)} @change=${switchCalendar(account, cal)}
       >${colorDot(cal.calendarColor)}<span class="caldav-calendar-name" id="${nameId}">${cal.calendarName || cal.calendarUrl}${readOnlyNote(cal)}</span
-      >${assignees}</label>`, 'beforeend');
+      >${assignees}${ruleReminders}</label>`, 'beforeend');
   }
 
   // Gleiche Aufklapp-Grammatik wie Kontakt-Sync und die Settings-Navigation:
@@ -230,6 +238,7 @@ function renderAccountCard(account: Account, calendars: Calendar[], refresh: () 
     >${summary}${buildCalendarList(account, calendars)
     }${/* Wie beim Google-Picker (#1060): die Standard-Zuweisung waehlt auch das Ziel neuer Termine. */
       calendars.length ? hintLine(t('settings.sync.defaultAssigneesRoutingHint')) : nothing
+    }${calendars.length ? hintLine(t('settings.sync.ruleRemindersHint')) : nothing
     }<div class="caldav-account-actions"
       ><button type="button" class="btn btn--ghost btn--sm" @click=${readAgain}>${t('settings.caldavRefreshCalendars')}</button>${isAdmin(user)
         ? html`<button type="button" class="btn btn--ghost btn--sm" @click=${edit}>${t('common.edit')}</button

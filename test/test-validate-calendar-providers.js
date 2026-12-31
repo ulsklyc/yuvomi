@@ -75,6 +75,7 @@ const SENTENCE = 'The request does not match the documented schema.';
 const MISSING_ASSIGNEES = [
   { path: 'body/default_assignee_user_ids', rule: 'required' },
   { path: 'body/default_assignee_user_id', rule: 'required' },
+  { path: 'body/reminder_offsets', rule: 'required' },
   { path: 'body', rule: 'anyOf' },
 ];
 
@@ -459,7 +460,7 @@ function storedAssignees(id) {
     .all(id).map((/** @type {any} */ r) => r.user_id);
 }
 
-test('full representation: PATCH /external-calendars requires one of the two assignee fields', async () => {
+test('PATCH /external-calendars requires one of its three fields and keeps what is left out', async () => {
   // Left out, the route wrote an empty set: `[2,3]` became `[]` with a 200.
   const cal = assignedCalendar('full-1', [ADMIN, MEM]);
   const target = { source: 'google', external_id: 'full-1' };
@@ -491,6 +492,12 @@ test('full representation: PATCH /external-calendars requires one of the two ass
   assert.equal(cleared.status, 200, JSON.stringify(cleared.body));
   assert.equal(cleared.body.data.default_assignee_user_id, null);
   assert.deepEqual(storedAssignees(cal), []);
+  // #1408: the reminder rule alone is a whole request and leaves the people alone.
+  await call('PATCH', '/calendar/external-calendars', { json: { ...target, default_assignee_user_ids: [MEM] } });
+  const rule = await call('PATCH', '/calendar/external-calendars', { json: { ...target, reminder_offsets: [15] } });
+  assert.equal(rule.status, 200, JSON.stringify(rule.body));
+  assert.deepEqual(rule.body.data.reminder_offsets, [15]);
+  assert.deepEqual(storedAssignees(cal), [MEM]);
 });
 
 test('the own caller: the body sync-calendar.ts builds sets exactly the people it sends', async () => {
@@ -538,9 +545,10 @@ function externalCalendarPatches(source) {
 test('the own caller: the PATCH of sync-calendar.ts sends a field of every anyOf branch it needs', () => {
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const schema = spec.components.schemas.ExternalCalendarAssigneesInput;
-  assert.deepEqual(schema.anyOf.map((/** @type {any} */ b) => b.required), [['default_assignee_user_ids'], ['default_assignee_user_id']]);
+  assert.deepEqual(schema.anyOf.map((/** @type {any} */ b) => b.required), [['default_assignee_user_ids'], ['default_assignee_user_id'], ['reminder_offsets']]);
   const calls = externalCalendarPatches(readFileSync(new URL('../public/settings/pages/sync-calendar/common.ts', import.meta.url), 'utf8'));
-  assert.equal(calls.length, 1, `the PATCHes found ${JSON.stringify(calls)}`);
+  // One for the default assignees, one for the reminder rule (#1408).
+  assert.equal(calls.length, 2, `the PATCHes found ${JSON.stringify(calls)}`);
   for (const keys of calls) {
     for (const key of schema.required) assert.ok(keys.includes(key), `sends ${key}: ${JSON.stringify(keys)}`);
     assert.ok(schema.anyOf.some((/** @type {any} */ branch) => branch.required.every((/** @type {string} */ k) => keys.includes(k))),
@@ -563,14 +571,15 @@ test('the document: 38 provider operations, each with its answers', () => {
     }
   }
   assert.ok(spec.paths['/api/v1/calendar/apple/disconnect'].delete.responses[204], 'apple disconnect 204');
-  assert.match(spec.paths['/api/v1/calendar/external-calendars'].patch.description, /One of the two is required/);
+  assert.match(spec.paths['/api/v1/calendar/external-calendars'].patch.description, /At least one of the three optional fields is required/);
   assert.doesNotMatch(spec.paths['/api/v1/calendar/external-calendars'].patch.description, /Omitting both clears the set/);
   assert.equal(spec.paths['/api/v1/calendar/external-calendars'].patch.requestBody.required, true);
-  // Step (c) of decision 17: one of the two assignee fields, the rest as before.
+  // Step (c) of decision 17: one of the fields, since #1408 also the reminder rule.
   assert.deepEqual(spec.components.schemas.ExternalCalendarAssigneesInput.required, ['source', 'external_id']);
   assert.deepEqual(spec.components.schemas.ExternalCalendarAssigneesInput.anyOf, [
     { properties: { default_assignee_user_ids: { type: 'array', maxItems: MAX_MEMBER_IDS } }, required: ['default_assignee_user_ids'] },
     { properties: { default_assignee_user_id: { type: ['integer', 'null'] } }, required: ['default_assignee_user_id'] },
+    { properties: { reminder_offsets: { type: ['array', 'null'], maxItems: fields.MAX_REMINDER_OFFSETS } }, required: ['reminder_offsets'] },
   ]);
 });
 

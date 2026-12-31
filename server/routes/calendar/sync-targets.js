@@ -73,6 +73,7 @@ async function listGoogleTargets(conn) {
       summary: cal.summary || cal.id,
       defaultAssigneeUserIds: cal.default_assignee_user_ids ?? [],
       defaultAssigneeUserId: soleAssignee(cal.default_assignee_user_ids),
+      reminderOffsets: /** @type {any} */ (cal).reminder_offsets ?? [],
       calendarRefId: refIds.get(cal.id) ?? null,
     }));
 }
@@ -103,6 +104,7 @@ async function listCaldavTargets() {
           calendarName: cal.calendarName || cal.calendarUrl,
           defaultAssigneeUserIds: cal.default_assignee_user_ids ?? [],
           defaultAssigneeUserId: soleAssignee(cal.default_assignee_user_ids),
+          reminderOffsets: cal.reminder_offsets ?? [],
           calendarRefId: refIds.get(cal.calendarUrl) ?? null,
         });
       }

@@ -23,6 +23,7 @@ import { isHouseholdMember } from './household-members.js';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
+import { syncAllEventRuleReminders } from './event-rule-reminders.js';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { todayKey } from '../utils/timezone.js';
 import { moveRoutinesOn } from './routines.ts';
@@ -128,6 +129,7 @@ export const REMINDER_ORIGINS = {
   // #1912: der Sprung geht auf die Liste, auf die der Artikel zurueckging
   // (reminderPayload), sonst auf den Einkauf.
   shopping_move_returned: { titleKey: 'nav.shopping',           url: '/shopping' },
+  event_rule:             { titleKey: 'nav.calendar',           url: '/calendar' },
   meal:                   { titleKey: 'nav.meals',              url: '/meals' },
 };
 
@@ -518,6 +520,16 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
           LEFT JOIN health_prevention_types t ON t.id = pr.type_id
           WHERE pr.id = r.entity_id
         )
+        WHEN 'event_rule' THEN (
+          SELECT ce.title FROM calendar_rule_reminder_entries a
+          JOIN calendar_events ce ON ce.id = COALESCE(
+            (SELECT ov.id FROM calendar_events ov
+             WHERE ov.recurrence_parent_id = a.event_id AND ov.recurrence_id = a.occurrence_key
+             LIMIT 1),
+            a.event_id
+          )
+          WHERE a.id = r.entity_id
+        )
         WHEN 'meal' THEN (SELECT title FROM meals WHERE id = r.entity_id)
       END AS entity_title,
       -- Unterscheidet die eigene Perioden-Erinnerung von der an eine
@@ -586,6 +598,11 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
       -- waehrend des Versands abgehakt wird.
       AND ${openTaskReminderSql('r')}
       AND (r.entity_type != 'event' OR EXISTS (SELECT 1 FROM calendar_events WHERE id = r.entity_id))
+      AND (r.entity_type != 'event_rule' OR EXISTS (
+        SELECT 1 FROM calendar_rule_reminder_entries a
+        JOIN calendar_events ce ON ce.id = a.event_id
+        WHERE a.id = r.entity_id
+      ))
       AND (r.entity_type != 'meal' OR EXISTS (SELECT 1 FROM meals WHERE id = r.entity_id))
       -- Kein Titel an jemanden, der die Zeile nicht sieht - dieselbe Klausel
       -- wie in routes/reminders.js#/pending (authorize/rows/reminders.ts).
@@ -807,6 +824,12 @@ export async function processDueNotifications(activeDb, {
     syncAllPreventionReminders(activeDb, now);
   } catch (err) {
     log.error('Prevention reminder sync failed:', err?.message || err);
+  }
+  // Per-synced-calendar reminder rules for assigned members (#1408).
+  try {
+    syncAllEventRuleReminders(activeDb, now);
+  } catch (err) {
+    log.error('Event rule reminder sync failed:', err instanceof Error ? err.message : err);
   }
 
   // A routine whose turn has passed takes its reminders along (#1713), with or
