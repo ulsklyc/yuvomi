@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from './read-source.js';
+import { manifestColorsFor } from '../server/utils/manifest-theme-colors.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATIC_PATH = path.join(HERE, '..', 'public', 'manifest.json');
@@ -24,6 +25,9 @@ const SERVER_PATH = path.join(HERE, '..', 'server', 'index.js');
 
 const staticManifest = JSON.parse(readFileSync(STATIC_PATH, 'utf8'));
 const serverSource = readFileSync(SERVER_PATH, 'utf8');
+
+/** Weder Cookie noch Client-Hint: derselbe Rueckfall wie beim allerersten Aufruf. */
+const NO_SIGNAL_REQUEST = { headers: {} };
 
 /**
  * Das Objektliteral der `/manifest.webmanifest`-Route als Text.
@@ -47,14 +51,22 @@ function serverManifestSource() {
  * ueber drei Zeilen verteiltes Ternaer haette `orientation` klaglos wieder
  * eingefuehrt. Der Wert wird ausgerechnet, nicht erraten; `appName` ist die
  * einzige Laufzeit-Groesse und bekommt einen festen Platzhalter.
+ *
+ * `colors` (#3571, #3573): die Route setzt `theme_color`/`background_color` jetzt aus
+ * `manifestColorsFor(req)` zusammen (server/utils/manifest-theme-colors.js) statt aus einem
+ * Literal - echte HTTP-Anfragen gegen die Route brauchen einen gebauten `dist/` (server/utils/
+ * require-frontend.js bricht sonst beim Start ab), den diese Suite nicht voraussetzt. Der Aufruf
+ * wird hier deshalb selbst ausgewertet (dieselbe Funktion wie die Route importiert) und das
+ * Ergebnis als zweites Argument gereicht; ein `req` ohne Signal liefert das bisherige helle Paar.
  */
-function serverManifest() {
+function serverManifest({ req = NO_SIGNAL_REQUEST } = {}) {
   const src = serverManifestSource();
   const objStart = src.indexOf('res.json({');
   assert.notEqual(objStart, -1, 'res.json({...}) nicht gefunden');
   const literal = src.slice(objStart + 'res.json('.length).trimEnd().replace(/\);?$/, '');
+  const colors = manifestColorsFor(req);
   // eslint-disable-next-line no-new-func
-  return new Function('appName', `return ${literal};`)('TEST_APP_NAME');
+  return new Function('appName', 'colors', `return ${literal};`)('TEST_APP_NAME', colors);
 }
 
 // --------------------------------------------------------
@@ -165,4 +177,52 @@ test('die Route wird wirklich ausgelesen', () => {
   assert.equal(server.display, 'standalone');
   assert.ok(Object.keys(server).length >= 10, 'die Route liefert auffaellig wenige Schluessel');
   assert.ok(server.icons.length >= 4, 'die Route fuehrt keine Icons');
+});
+
+// --------------------------------------------------------
+// Farbpaar fuer das aktive Theme (#3571, #3573): der weisse Streifen unter der
+// Geste-/Navigationsleiste und der weisse Blitz hinter der Tastatur einer
+// installierten Android-App. Echte Anfragen mit Cookie oder Client-Hint deckt
+// test-manifest-theme-colors.js ab; hier nur, dass die Route diese Funktion
+// wirklich ruft und nicht wieder ein festes helles Paar schreibt.
+// --------------------------------------------------------
+
+test('die Route setzt ihr Farbpaar ueber manifestColorsFor(req), nicht als Literal', () => {
+  const code = serverManifestSource();
+  assert.match(code, /manifestColorsFor\(req\)/, 'die Route berechnet colors nicht aus req');
+  assert.match(code, /theme_color:\s*colors\.theme_color/, 'theme_color ist wieder ein festes Literal');
+  assert.match(code, /background_color:\s*colors\.background_color/, 'background_color ist wieder ein festes Literal');
+});
+
+test('ohne Cookie und ohne Client-Hint liefert die Route dasselbe helle Paar wie bisher', () => {
+  const server = serverManifest();
+  assert.equal(server.theme_color, '#F5F3ED');
+  assert.equal(server.background_color, '#F5F3ED');
+});
+
+test('mit einem dunklen Cookie liefert die Route das dunkle Paar', () => {
+  const server = serverManifest({ req: { headers: { cookie: 'yuvomi-theme=dark' } } });
+  assert.equal(server.theme_color, '#191816');
+  assert.equal(server.background_color, '#191816');
+});
+
+test('die Antwort traegt Vary auf Sec-CH-Prefers-Color-Scheme und Cookie', () => {
+  const src = serverSource;
+  const start = src.indexOf("app.get('/manifest.webmanifest'");
+  const end = src.indexOf('\n});', start);
+  const route = src.slice(start, end);
+  assert.match(route, /setHeader\(\s*['"]Vary['"]\s*,\s*['"][^'"]*Sec-CH-Prefers-Color-Scheme[^'"]*Cookie[^'"]*['"]\s*\)/,
+    'die Route setzt kein Vary (oder nicht auf beide Signale) - ein zwischengespeichertes '
+    + 'Manifest aus dem jeweils anderen Zustand liesse den weissen Streifen bzw. Blitz zurueckkommen');
+});
+
+test('HTML-Antworten kuendigen den Sec-CH-Prefers-Color-Scheme-Hint per Accept-CH an', () => {
+  // Ohne diesen Header auf irgendeiner HTML-Antwort schickt der Browser den Hint nie mit -
+  // auch nicht auf den Manifest-Abruf, den index.html's <link rel="manifest"> ausloest.
+  const occurrences = serverSource.match(/setHeader\(\s*['"]Accept-CH['"]/g) || [];
+  assert.ok(occurrences.length >= 2,
+    `Accept-CH steht an weniger als zwei Stellen (statische HTML-Dateien ueber express.static, `
+    + `und die SPA-Fallback-Route, die index.html per sendFile ausliefert): ${occurrences.length}`);
+  assert.match(serverSource, /PREFERS_COLOR_SCHEME_CLIENT_HINT\s*=\s*['"]Sec-CH-Prefers-Color-Scheme['"]/,
+    'der angekuendigte Hint-Name ist nicht (mehr) Sec-CH-Prefers-Color-Scheme');
 });
