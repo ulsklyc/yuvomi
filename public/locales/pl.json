@@ -1213,6 +1213,8 @@
         "importPlanNone": "Mealie nie ma posiłków na ten tydzień.",
         "importPlanOccupied": "Już zaplanowane tutaj i pozostawione bez zmian: {{number}}.",
         "importPlanUnsupported": "Pominięte dodatki, desery i napoje: {{number}}.",
+        "importPlanHidden": "Rodzaje posiłków, które nie są tu wyświetlane: {{number}}.",
+        "importPlanWeekly": "Zaplanowane na cały tydzień bez dnia, pominięte: {{number}}.",
         "importPlanUnlinked": "Bez odnośnika do przepisu: {{number}}.",
         "errorImportNoConnection": "Żadne połączenie z Mealie nie jest aktywne.",
         "ingredientCount": "{{count}} składników",

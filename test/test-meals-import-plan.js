@@ -16,6 +16,7 @@ import { createContactsMealsApp } from './contacts-meals-app.js';
 
 const dbmod = await import('../server/db.js');
 const { _setAdapterFactory } = await import('../server/services/recipe-providers/index.js');
+const { REFRESH_WAIT_MS } = await import('../server/services/meal-plan-import.ts');
 const db = dbmod.get();
 
 const USER = db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('u','U','x','member')").run().lastInsertRowid;
@@ -43,12 +44,12 @@ async function importPlan(body = WEEK) {
 
 /** @type {string[]} */
 let steps = [];
-const entry = (over = {}) => ({ date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: null, recipeName: '', ...over });
+const entry = (over = {}) => ({ date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: null, recipeName: '', wholeWeek: false, ...over });
 const ramen = { id: 'r-1', ref: 'miso-ramen', slug: 'miso-ramen', updatedAt: '1', title: 'Miso ramen', notes: 'Slurp', hasImage: false, servings: 2,
   ingredients: [{ name: 'Noodles', quantity: '200 g', category: 'Sonstiges' }, { name: 'Miso', quantity: null, category: 'Sonstiges' }] };
 
-/** @param {{ plan?: any[], planError?: Error, listError?: Error, recipes?: any[], provider?: string, enabled?: number }} [options] */
-function connect({ plan = [], planError, listError, recipes = [ramen], provider = 'mealie', enabled = 1 } = {}) {
+/** @param {{ plan?: any[], planError?: Error, listError?: Error, onList?: () => unknown, recipes?: any[], provider?: string, enabled?: number }} [options] */
+function connect({ plan = [], planError, listError, onList, recipes = [ramen], provider = 'mealie', enabled = 1 } = {}) {
   steps = [];
   for (const table of ['meals', 'recipes', 'recipe_provider_accounts', 'meal_recurrence_templates']) db.prepare(`DELETE FROM ${table}`).run();
   db.prepare("INSERT INTO recipe_provider_accounts (provider, name, base_url, api_token, enabled, created_by) VALUES (?, 'M', 'http://m.example', 't', ?, ?)").run(provider, enabled, USER);
@@ -57,6 +58,7 @@ function connect({ plan = [], planError, listError, recipes = [ramen], provider 
     testConnection: async () => ({ ok: true, status: 200, linkContext: { groupSlug: 'home' } }),
     listRecipeSummaries: async () => {
       steps.push('recipes');
+      await onList?.();
       if (listError) throw listError;
       return recipes.map((r) => ({ id: r.id, ref: r.ref, updatedAt: r.updatedAt }));
     },
@@ -82,7 +84,7 @@ test('a recipe new in Mealie arrives linked, with its ingredients: the mirror is
   assert.equal(meal.recipe_id, db.prepare("SELECT id FROM recipes WHERE provider_recipe_id = 'r-1'").get().id);
   assert.equal(meal.created_by, USER);
   assert.deepEqual(meal.ingredients.map((/** @type {any} */ i) => [i.name, i.quantity]), [['Noodles', '200 g'], ['Miso', null]]);
-  assert.deepEqual([r.body.skipped, r.body.unlinked, r.body.refreshed], [{ occupied: 0, unsupported: 0, empty: 0 }, 0, true]);
+  assert.deepEqual([r.body.skipped, r.body.unlinked, r.body.refreshed], [{ occupied: 0, unsupported: 0, hidden: 0, weekly: 0, empty: 0 }, 0, true]);
 });
 
 test('entries without a recipe take their title, else the first line of the text; nothing at all is skipped', async () => {
@@ -163,4 +165,51 @@ test('a title longer than Yuvomi keeps is cut, not refused', async () => {
   connect({ plan: [entry({ title: 'x'.repeat(5000) })] });
   assert.equal((await importPlan()).status, 201);
   assert.ok(stored()[0].title.length < 5000);
+});
+
+test('a meal type the household has switched off is counted, not written where nobody sees it', async () => {
+  connect({ plan: [entry({ entryType: 'breakfast', title: 'Porridge' }), entry({ title: 'Soup' })] });
+  db.prepare("INSERT INTO sync_config (key, value) VALUES ('visible_meal_types', 'lunch,dinner')").run();
+  try {
+    const { body } = await importPlan();
+    assert.deepEqual(stored().map((/** @type {any} */ m) => m.title), ['Soup']);
+    assert.equal(body.skipped.hidden, 1);
+  } finally {
+    db.prepare("DELETE FROM sync_config WHERE key = 'visible_meal_types'").run();
+  }
+});
+
+test('an entry planned for a whole week has no day: it is counted, not put on the first one', async () => {
+  connect({ plan: [entry({ title: 'Some day', wholeWeek: true }), entry({ date: '2026-12-27', title: 'Overlaps', wholeWeek: true })] });
+  const { body } = await importPlan();
+  assert.deepEqual(stored(), []);
+  assert.equal(body.skipped.weekly, 2);
+});
+
+test('a connection removed while the recipes are refreshed is not used any more: 409, nothing written', async () => {
+  connect({ plan: [entry({ title: 'Soup' })], onList: () => db.prepare('DELETE FROM recipe_provider_accounts').run() });
+  const { status, body } = await importPlan();
+  assert.deepEqual([status, body.reason], [409, 'meals_import_no_connection']);
+  assert.deepEqual(steps, ['recipes']);
+  assert.deepEqual(stored(), []);
+});
+
+test('a refresh that takes too long is not waited for: the import goes on and says so', async (t) => {
+  /** @type {() => void} */
+  let finish = () => {};
+  /** @type {() => void} */
+  let begun = () => {};
+  const listing = new Promise((r) => { begun = () => r(undefined); });
+  connect({ plan: [entry({ title: 'Soup' })], onList: () => { begun(); return new Promise((r) => { finish = () => r(undefined); }); } });
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const running = importPlan();
+  await listing;
+  t.mock.timers.tick(REFRESH_WAIT_MS);
+  t.mock.timers.reset();
+  try {
+    const { status, body } = await running;
+    assert.deepEqual([status, body.refreshed, body.data.length], [201, false, 1]);
+  } finally {
+    finish();
+  }
 });

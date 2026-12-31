@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie no tiene comidas para esta semana.",
         "importPlanOccupied": "Ya planificadas aquí y sin cambios: {{number}}.",
         "importPlanUnsupported": "Guarniciones, postres y bebidas omitidos: {{number}}.",
+        "importPlanHidden": "De tipos de comida que no se muestran aquí: {{number}}.",
+        "importPlanWeekly": "Para toda la semana sin día, omitidas: {{number}}.",
         "importPlanUnlinked": "Sin enlace a una receta: {{number}}.",
         "errorImportNoConnection": "No hay ninguna conexión activa con Mealie.",
         "ingredientCount": "{{count}} ingredientes",

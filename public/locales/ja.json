@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie にはこの週の食事がありません。",
         "importPlanOccupied": "すでに計画済みのためそのまま: {{number}} 件。",
         "importPlanUnsupported": "除外した副菜・デザート・飲み物: {{number}} 件。",
+        "importPlanHidden": "ここに表示されない食事の種類: {{number}} 件。",
+        "importPlanWeekly": "曜日指定のない週単位の予定のため除外: {{number}} 件。",
         "importPlanUnlinked": "レシピへのリンクなし: {{number}} 件。",
         "errorImportNoConnection": "有効な Mealie 接続がありません。",
         "ingredientCount": "{{count}} 品の材料",

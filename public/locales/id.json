@@ -1054,6 +1054,8 @@
         "importPlanNone": "Mealie tidak memiliki hidangan untuk minggu ini.",
         "importPlanOccupied": "Sudah direncanakan di sini dan tidak diubah: {{number}}.",
         "importPlanUnsupported": "Lauk pendamping, hidangan penutup, dan minuman yang dilewati: {{number}}.",
+        "importPlanHidden": "Jenis makan yang tidak ditampilkan di sini: {{number}}.",
+        "importPlanWeekly": "Direncanakan untuk seluruh minggu tanpa hari, dilewati: {{number}}.",
         "importPlanUnlinked": "Tanpa tautan ke resep: {{number}}.",
         "errorImportNoConnection": "Tidak ada koneksi Mealie yang aktif.",
         "ingredientCount": "{{count}} bahan",

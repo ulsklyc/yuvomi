@@ -1035,6 +1035,8 @@
         "importPlanNone": "इस सप्ताह के लिए Mealie में कोई भोजन नहीं है।",
         "importPlanOccupied": "यहाँ पहले से नियोजित और अपरिवर्तित: {{number}}।",
         "importPlanUnsupported": "छोड़े गए साइड डिश, मिठाइयाँ और पेय: {{number}}।",
+        "importPlanHidden": "यहाँ न दिखाए जाने वाले भोजन प्रकार: {{number}}।",
+        "importPlanWeekly": "बिना दिन के पूरे सप्ताह के लिए नियोजित, छोड़े गए: {{number}}।",
         "importPlanUnlinked": "रेसिपी के लिंक के बिना: {{number}}।",
         "errorImportNoConnection": "कोई Mealie कनेक्शन सक्रिय नहीं है।",
         "ingredientCount": "{{count}} सामग्री",

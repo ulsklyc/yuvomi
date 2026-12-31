@@ -1054,6 +1054,8 @@
         "importPlanNone": "‏Mealie برای این هفته وعده‌ای ندارد.",
         "importPlanOccupied": "از قبل در اینجا برنامه‌ریزی شده و بدون تغییر: {{number}}.",
         "importPlanUnsupported": "مخلفات، دسرها و نوشیدنی‌های کنار گذاشته‌شده: {{number}}.",
+        "importPlanHidden": "از وعده‌هایی که اینجا نمایش داده نمی‌شوند: {{number}}.",
+        "importPlanWeekly": "برای کل هفته بدون روز مشخص، کنار گذاشته‌شده: {{number}}.",
         "importPlanUnlinked": "بدون پیوند به دستور پخت: {{number}}.",
         "errorImportNoConnection": "هیچ اتصال فعالی به Mealie وجود ندارد.",
         "ingredientCount": "{{count}} مادهٔ لازم",

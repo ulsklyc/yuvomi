@@ -1054,6 +1054,8 @@
         "importPlanNone": "Walang pagkain ang Mealie para sa linggong ito.",
         "importPlanOccupied": "Nakaplano na rito at hindi binago: {{number}}.",
         "importPlanUnsupported": "Mga side dish, panghimagas at inumin na hindi isinama: {{number}}.",
+        "importPlanHidden": "Mga uri ng pagkain na hindi ipinapakita rito: {{number}}.",
+        "importPlanWeekly": "Nakaplano sa buong linggo nang walang araw, hindi isinama: {{number}}.",
         "importPlanUnlinked": "Walang link sa recipe: {{number}}.",
         "errorImportNoConnection": "Walang aktibong koneksyon sa Mealie.",
         "ingredientCount": "{{count}} sangkap",

@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie heeft geen maaltijden voor deze week.",
         "importPlanOccupied": "Hier al gepland en ongewijzigd gelaten: {{number}}.",
         "importPlanUnsupported": "Bijgerechten, desserts en dranken overgeslagen: {{number}}.",
+        "importPlanHidden": "Maaltijdtypen die hier niet worden getoond: {{number}}.",
+        "importPlanWeekly": "Voor de hele week zonder dag gepland, overgeslagen: {{number}}.",
         "importPlanUnlinked": "Zonder koppeling naar een recept: {{number}}.",
         "errorImportNoConnection": "Er is geen Mealie-verbinding actief.",
         "ingredientCount": "{{count}} ingrediënten",

@@ -1194,6 +1194,8 @@
         "importPlanNone": "У Mealie немає страв на цей тиждень.",
         "importPlanOccupied": "Уже заплановано тут і залишено без змін: {{number}}.",
         "importPlanUnsupported": "Пропущено гарнірів, десертів і напоїв: {{number}}.",
+        "importPlanHidden": "Типи прийомів їжі, які тут не показано: {{number}}.",
+        "importPlanWeekly": "Заплановано на весь тиждень без дня, пропущено: {{number}}.",
         "importPlanUnlinked": "Без посилання на рецепт: {{number}}.",
         "errorImportNoConnection": "Немає активного з’єднання з Mealie.",
         "ingredientCount": "{{count}} інгредієнтів",

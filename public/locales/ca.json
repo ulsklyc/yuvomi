@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie no té cap àpat per a aquesta setmana.",
         "importPlanOccupied": "Ja planificats aquí i sense canvis: {{number}}.",
         "importPlanUnsupported": "Acompanyaments, postres i begudes omesos: {{number}}.",
+        "importPlanHidden": "De tipus d'àpat que aquí no es mostren: {{number}}.",
+        "importPlanWeekly": "Per a tota la setmana, sense dia, omesos: {{number}}.",
         "importPlanUnlinked": "Sense enllaç a una recepta: {{number}}.",
         "errorImportNoConnection": "No hi ha cap connexió activa amb Mealie.",
         "ingredientCount": "{{count}} ingredients",

@@ -7,12 +7,13 @@
  *
  *          An import, not a sync: nothing goes back to the provider, and a meal
  *          that was imported is the household's own from then on.
- * Dependencies: server/api/formats.ts, server/services/meals-fields.js
+ * Dependencies: server/api/formats.ts, server/services/meals-fields.js, server/services/meals-slices.ts
  */
 
 import type { get } from '../db.js';
 import { MAX_TEXT, MAX_TITLE } from '../api/formats.ts';
 import { MEAL_TYPES } from './meals-fields.js';
+import { visibleMealTypes } from './meals-slices.ts';
 
 type Connection = ReturnType<typeof get>;
 
@@ -24,6 +25,8 @@ export type PlanEntry = {
   text: string;
   recipeId: string | null;
   recipeName: string;
+  /** Planned for a week, without a day of its own. */
+  wholeWeek: boolean;
 };
 
 type RecipeRow = { id: number; title: string; notes: string | null; recipe_url: string | null };
@@ -44,6 +47,13 @@ type PlanAssignment = {
 /** The longest range one import reads. */
 export const MAX_IMPORT_DAYS = 31;
 
+/**
+ * How long an import waits for the recipes. A first or a full refresh fetches
+ * every recipe one by one; a reverse proxy gives up on the request after a
+ * minute, and the page would show an error for meals that did arrive.
+ */
+export const REFRESH_WAIT_MS = 20_000;
+
 /** The enabled connections whose provider keeps a meal plan Yuvomi can read. */
 export function planAccounts(db: Connection) {
   return db.prepare(
@@ -57,7 +67,8 @@ function firstLine(text: string) {
 
 /**
  * The entries as assignments for the plan. A type Yuvomi has no slot for (side,
- * dessert, drink) is counted, never guessed; so is an entry that names nothing.
+ * dessert, drink) is counted, never guessed; so are a type the household does not
+ * show, an entry for a whole week and one that names nothing.
  */
 export function planAssignments(
   db: Connection,
@@ -72,12 +83,22 @@ export function planAssignments(
     'SELECT name, quantity, category FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC',
   );
   const assignments: PlanAssignment[] = [];
-  const skipped = { unsupported: 0, empty: 0 };
+  const skipped = { unsupported: 0, hidden: 0, weekly: 0, empty: 0 };
+  const visible = visibleMealTypes(db);
 
   for (const entry of entries) {
+    if (entry.wholeWeek) {
+      skipped.weekly += 1;
+      continue;
+    }
     if (entry.date < from || entry.date > to) continue;
     if (!(MEAL_TYPES as readonly string[]).includes(entry.entryType)) {
       skipped.unsupported += 1;
+      continue;
+    }
+    // A type the household switched off is drawn nowhere: the meal would be there unseen.
+    if (!visible.includes(entry.entryType)) {
+      skipped.hidden += 1;
       continue;
     }
     const recipe = entry.recipeId

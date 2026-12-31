@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie 中没有这一周的餐食。",
         "importPlanOccupied": "此处已有计划，保持不变：{{number}}。",
         "importPlanUnsupported": "已跳过的配菜、甜点和饮品：{{number}}。",
+        "importPlanHidden": "此处未显示的餐别：{{number}}。",
+        "importPlanWeekly": "计划为整周而未指定日期，已跳过：{{number}}。",
         "importPlanUnlinked": "没有食谱链接：{{number}}。",
         "errorImportNoConnection": "没有启用的 Mealie 连接。",
         "ingredientCount": "{{count}} 种食材",

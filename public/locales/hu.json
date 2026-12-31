@@ -1035,6 +1035,8 @@
         "importPlanNone": "A Mealie-ben nincs étkezés erre a hétre.",
         "importPlanOccupied": "Itt már megtervezve, változatlanul hagyva: {{number}}.",
         "importPlanUnsupported": "Kihagyott köretek, desszertek és italok: {{number}}.",
+        "importPlanHidden": "Itt nem megjelenített étkezéstípusok: {{number}}.",
+        "importPlanWeekly": "Az egész hétre, nap nélkül tervezve, kihagyva: {{number}}.",
         "importPlanUnlinked": "Recepthivatkozás nélkül: {{number}}.",
         "errorImportNoConnection": "Nincs aktív Mealie-kapcsolat.",
         "ingredientCount": "{{count}} hozzávaló",

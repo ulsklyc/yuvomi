@@ -702,15 +702,18 @@ test('listMealPlan: asks for the range and returns normalized entries over all p
     const page = Number(new URL(String(req.url), account.base_url).searchParams.get('page'));
     sendJson(res, page === 1
       ? { total_pages: 2, items: [{ date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: 'r-1', recipe: { name: 'Miso ramen' } }] }
-      : { total_pages: 2, items: [{ date: '2026-12-30', entryType: 'side', title: 'Eating out', text: null, recipeId: null, recipe: null }] });
+      : { total_pages: 2, items: [{ date: '2026-12-30', entryType: 'side', title: 'Eating out', text: null, recipeId: null, recipe: null },
+        { date: '2026-12-28', endDate: '2027-01-03', entryType: 'dinner', title: 'Any day', text: '', recipeId: null, recipe: null }] });
   });
   const entries = await new MealieAdapter(account).listMealPlan('2026-12-28', '2027-01-03');
     assert.deepEqual(asked.map((u) => u.pathname), ['/api/households/mealplans', '/api/households/mealplans']);
   assert.deepEqual(asked.map((u) => [u.searchParams.get('start_date'), u.searchParams.get('end_date'), u.searchParams.get('page')]),
     [['2026-12-28', '2027-01-03', '1'], ['2026-12-28', '2027-01-03', '2']]);
+  assert.ok(asked.every((u) => u.searchParams.get('include_week_entries') === 'true'), 'Mealie leaves week entries out unless asked');
   assert.deepEqual(entries, [
-    { date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: 'r-1', recipeName: 'Miso ramen' },
-    { date: '2026-12-30', entryType: 'side', title: 'Eating out', text: '', recipeId: null, recipeName: '' },
+    { date: '2026-12-28', entryType: 'dinner', title: '', text: '', recipeId: 'r-1', recipeName: 'Miso ramen', wholeWeek: false },
+    { date: '2026-12-30', entryType: 'side', title: 'Eating out', text: '', recipeId: null, recipeName: '', wholeWeek: false },
+    { date: '2026-12-28', entryType: 'dinner', title: 'Any day', text: '', recipeId: null, recipeName: '', wholeWeek: true },
   ]);
 });
 

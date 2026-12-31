@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie'de bu hafta için öğün yok.",
         "importPlanOccupied": "Burada zaten planlı ve değiştirilmedi: {{number}}.",
         "importPlanUnsupported": "Atlanan garnitür, tatlı ve içecekler: {{number}}.",
+        "importPlanHidden": "Burada gösterilmeyen öğün türleri: {{number}}.",
+        "importPlanWeekly": "Gün belirtilmeden tüm hafta için planlanan, atlanan: {{number}}.",
         "importPlanUnlinked": "Tarif bağlantısı olmayan: {{number}}.",
         "errorImportNoConnection": "Etkin bir Mealie bağlantısı yok.",
         "ingredientCount": "{{count}} malzeme",

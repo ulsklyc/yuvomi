@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie har ingen måltider for denne uken.",
         "importPlanOccupied": "Allerede planlagt her og uendret: {{number}}.",
         "importPlanUnsupported": "Tilbehør, desserter og drikke utelatt: {{number}}.",
+        "importPlanHidden": "Måltidstyper som ikke vises her: {{number}}.",
+        "importPlanWeekly": "Planlagt for hele uken uten dag, utelatt: {{number}}.",
         "importPlanUnlinked": "Uten lenke til en oppskrift: {{number}}.",
         "errorImportNoConnection": "Ingen Mealie-tilkobling er aktiv.",
         "ingredientCount": "{{count}} ingredienser",

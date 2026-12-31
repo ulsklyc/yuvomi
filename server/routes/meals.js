@@ -33,7 +33,7 @@ import { createLogger } from '../logger.js';
 import { getAdapter } from '../services/recipe-providers/index.js';
 import { classifyProviderFailure } from '../services/recipe-providers/failure.js';
 import { syncOne } from '../services/recipe-provider-sync.js';
-import { MAX_IMPORT_DAYS, planAccounts, planAssignments } from '../services/meal-plan-import.ts';
+import { MAX_IMPORT_DAYS, REFRESH_WAIT_MS, planAccounts, planAssignments } from '../services/meal-plan-import.ts';
 
 const log = createLogger('Meals');
 
@@ -678,10 +678,33 @@ async function refreshMirrors(accounts) {
 }
 
 /**
+ * refreshMirrors(), waited for at most REFRESH_WAIT_MS. A longer refresh runs on
+ * by itself; the import goes ahead with the recipes that are there.
+ * @param {{ id: number }[]} accounts
+ * @returns {Promise<boolean>}
+ */
+async function refreshMirrorsInTime(accounts) {
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer;
+  /** @type {Promise<boolean>} */
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(false), REFRESH_WAIT_MS); });
+  try {
+    return await Promise.race([refreshMirrors(accounts), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** @param {any} res */
+function noMealieConnection(res) {
+  return res.status(409).json({ error: 'No Mealie connection is active.', code: 409, reason: 'meals_import_no_connection' });
+}
+
+/**
  * POST /api/v1/meals/import-plan
  * Body: { from, to } - both ends included, at most MAX_IMPORT_DAYS days
  * Reads the Mealie plan of the range and fills the slots that are empty (#1411).
- * Response: 201 { data: Meal[], skipped: { occupied, unsupported, empty }, unlinked, refreshed }
+ * Response: 201 { data: Meal[], skipped: { occupied, unsupported, hidden, weekly, empty }, unlinked, refreshed }
  */
 router.post('/import-plan', validateRequest(), async (/** @type {any} */ req, /** @type {any} */ res) => {
   const vFrom = date(req.body.from, 'from', true);
@@ -692,16 +715,18 @@ router.post('/import-plan', validateRequest(), async (/** @type {any} */ req, /*
   if (range.to < range.from || range.to > addDays(range.from, MAX_IMPORT_DAYS - 1)) {
     return res.status(400).json({ error: `The range must be 1 to ${MAX_IMPORT_DAYS} days.`, code: 400 });
   }
-  const accounts = planAccounts(db.get());
-  if (!accounts.length) {
-    return res.status(409).json({ error: 'No Mealie connection is active.', code: 409, reason: 'meals_import_no_connection' });
-  }
+  const known = planAccounts(db.get());
+  if (!known.length) return noMealieConnection(res);
   const actorId = req.authUserId || req.session.userId;
-  const refreshed = await refreshMirrors(accounts);
+  const refreshed = await refreshMirrorsInTime(known);
 
   // As a job: a restore waits for it instead of being written into. Every plan is
   // read before the first meal is written, so a refusal leaves nothing behind.
   const outcome = await runDbJob(async (database) => {
+    // Read again: the refresh takes a while, and a connection switched off, removed
+    // or changed meanwhile must not be asked with its old address and token.
+    const accounts = planAccounts(database);
+    if (!accounts.length) return { disconnected: true };
     /** @type {{ account: { id: number }, entries: import('../services/meal-plan-import.ts').PlanEntry[] }[]} */
     const plans = [];
     try {
@@ -713,11 +738,13 @@ router.post('/import-plan', validateRequest(), async (/** @type {any} */ req, /*
       return { failure: classifyProviderFailure(err) ?? {} };
     }
     return withTx(database, () => {
-      const skipped = { occupied: 0, unsupported: 0, empty: 0 };
+      const skipped = { occupied: 0, unsupported: 0, hidden: 0, weekly: 0, empty: 0 };
       const planned = [];
       for (const { account, entries } of plans) {
         const plan = planAssignments(database, account.id, entries, range);
         skipped.unsupported += plan.skipped.unsupported;
+        skipped.hidden += plan.skipped.hidden;
+        skipped.weekly += plan.skipped.weekly;
         skipped.empty += plan.skipped.empty;
         planned.push(...plan.assignments);
       }
@@ -732,6 +759,7 @@ router.post('/import-plan', validateRequest(), async (/** @type {any} */ req, /*
   });
 
   if (outcome === SKIPPED_FOR_RESTORE) return res.status(503).json({ error: 'A restore is running.', code: 503, reason: 'restore_in_progress' });
+  if ('disconnected' in outcome) return noMealieConnection(res);
   if ('failure' in outcome) {
     return res.status(502).json({ error: 'Mealie refused the request or could not be reached.', code: 502, ...outcome.failure });
   }

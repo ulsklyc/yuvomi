@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie has no meals for this week.",
         "importPlanOccupied": "Already planned here and left as they are: {{number}}.",
         "importPlanUnsupported": "Side dishes, desserts and drinks left out: {{number}}.",
+        "importPlanHidden": "Of a meal type that is not shown here: {{number}}.",
+        "importPlanWeekly": "Planned for the whole week without a day, left out: {{number}}.",
         "importPlanUnlinked": "Without a link to a recipe: {{number}}.",
         "errorImportNoConnection": "No Mealie connection is active.",
         "ingredientCount": "{{count}} ingredients",

@@ -1035,6 +1035,8 @@
         "importPlanNone": "Mealie không có bữa ăn nào cho tuần này.",
         "importPlanOccupied": "Đã có kế hoạch ở đây và được giữ nguyên: {{number}}.",
         "importPlanUnsupported": "Món phụ, món tráng miệng và đồ uống bị bỏ qua: {{number}}.",
+        "importPlanHidden": "Loại bữa ăn không hiển thị ở đây: {{number}}.",
+        "importPlanWeekly": "Lên kế hoạch cho cả tuần không có ngày, bị bỏ qua: {{number}}.",
         "importPlanUnlinked": "Không có liên kết đến công thức: {{number}}.",
         "errorImportNoConnection": "Không có kết nối Mealie nào đang hoạt động.",
         "ingredientCount": "{{count}} nguyên liệu",

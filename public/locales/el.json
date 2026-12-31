@@ -1035,6 +1035,8 @@
         "importPlanNone": "Το Mealie δεν έχει γεύματα για αυτή την εβδομάδα.",
         "importPlanOccupied": "Ήδη προγραμματισμένα εδώ, χωρίς αλλαγή: {{number}}.",
         "importPlanUnsupported": "Συνοδευτικά, επιδόρπια και ποτά που παραλείφθηκαν: {{number}}.",
+        "importPlanHidden": "Τύποι γευμάτων που δεν εμφανίζονται εδώ: {{number}}.",
+        "importPlanWeekly": "Για όλη την εβδομάδα χωρίς ημέρα, παραλείφθηκαν: {{number}}.",
         "importPlanUnlinked": "Χωρίς σύνδεση με συνταγή: {{number}}.",
         "errorImportNoConnection": "Δεν υπάρχει ενεργή σύνδεση με το Mealie.",
         "ingredientCount": "{{count}} υλικά",

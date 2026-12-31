@@ -1054,6 +1054,8 @@
         "importPlanNone": "Mealie hat für diese Woche keine Mahlzeiten.",
         "importPlanOccupied": "Hier schon geplant und unverändert: {{number}}.",
         "importPlanUnsupported": "Beilagen, Desserts und Getränke ausgelassen: {{number}}.",
+        "importPlanHidden": "Mahlzeitentypen, die hier ausgeblendet sind: {{number}}.",
+        "importPlanWeekly": "Für die ganze Woche ohne Tag geplant, ausgelassen: {{number}}.",
         "importPlanUnlinked": "Ohne Verknüpfung zum Rezept: {{number}}.",
         "errorImportNoConnection": "Es ist keine Mealie-Verbindung aktiv.",
         "ingredientCount": "{{count}} Zutaten",

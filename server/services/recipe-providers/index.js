@@ -28,7 +28,7 @@
  *                                                     beginnt (#2822)
  *          recipeUrl(linkContext, { id, slug })   -> string | null   (Deep-Link zum Quell-Rezept)
  *          async fetchThumbnail({ id, slug })     -> { buffer: Buffer, mime: string }
- *          async listMealPlan(from, to) (optional) -> Array<{ date, entryType, title, text, recipeId, recipeName }>
+ *          async listMealPlan(from, to) (optional) -> Array<{ date, entryType, title, text, recipeId, recipeName, wholeWeek }>
  *                                                     der Essensplan des Zeitraums (#1411); nur Mealie,
  *                                                     services/meal-plan-import.ts
  *          mirrorFormat (optional, Zahl)          Stand der getRecipe()-Abbildung; hochzaehlen
