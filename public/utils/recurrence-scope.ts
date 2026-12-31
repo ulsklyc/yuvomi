@@ -9,8 +9,9 @@
  * Request-Auswahl bleiben DOM-frei testbar.
  */
 
+import { firstNthWeekdayFrom, nthWeekdayKey, parseNthWeekday } from './nth-weekday.ts';
 import { parseLocalDateKey, addLocalDays } from '../shared/date.ts';
-import { isValidTimeZone, zonedFields } from '../shared/timezone.ts';
+import { hasExplicitZone, isValidTimeZone, wallFromZone, wallInZone, wallTimeToInstantMs, zonedFields } from '../shared/timezone.ts';
 
 type CalendarOccurrenceEvent = {
   is_local_recurring_series?: boolean;
@@ -357,13 +358,6 @@ function dayDelta(fromKey: string, toKey: string): number {
   return Math.round(((parseLocalDateKey(toKey) as Date & number) - (parseLocalDateKey(fromKey) as Date & number)) / 86400000);
 }
 
-/** 'YYYY-MM-DDTHH:MM' aus einem lokalen Date-Objekt (Sekunden werden verworfen). */
-function formatLocalDateTime(date: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`
-       + `T${p(date.getHours())}:${p(date.getMinutes())}`;
-}
-
 /**
  * Endet die Regel vor dem Tag, an dem die Serie beginnt? (#1607)
  *
@@ -422,7 +416,10 @@ export function truncateRuleBefore(rule: string | null | undefined, occurrenceDa
   if (!freq) return null;
   keep.push(`FREQ=${freq}`);
   if (interval && interval !== '1') keep.push(`INTERVAL=${interval}`);
-  if (byday) keep.push(`BYDAY=${byday}`);
+  // "SU;BYSETPOS=3" is "3SU" (#2876): without its position the part left behind loses its days.
+  const nth = parseNthWeekday(raw);
+  if (nth) keep.push(`BYDAY=${nth.ordinal}${nth.weekday}`);
+  else if (byday) keep.push(`BYDAY=${byday}`);
   // Nur bei MONTHLY, wie ueberall sonst auch: der Validator nimmt die Angabe
   // unter keiner anderen Frequenz an.
   if (monthday && String(freq).toUpperCase() === 'MONTHLY') keep.push('BYMONTHDAY=-1');
@@ -440,16 +437,98 @@ export function truncateRuleBefore(rule: string | null | undefined, occurrenceDa
  * @param instanceStart Ursprünglicher Start der geöffneten Instanz
  * @param editedStart   Im Modal gewählter Start
  * @param allDay        Ganztägig (datums-genaue Verschiebung)
+ * @param rule          Die gespeichert werdende Regel
+ * @param previousRule  Die bisher gespeicherte Regel der Serie
+ * @param seriesZone    `tzid` of the series: the zone its weekday rule is counted in
  * @returns              Neuer Master-Start
  */
-export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean): string {
+export function shiftSeriesStart(masterStart: string, instanceStart: string, editedStart: string, allDay: boolean, rule?: string | null, previousRule?: string | null, seriesZone?: string | null): string {
+  // Everything counts on the clock of the series: that is where the server expands it, and the clock
+  // of the display can change on another date. Only the result goes back to the display.
+  const [firstStart, instance, edited] = [masterStart, instanceStart, editedStart]
+    .map((value) => (allDay ? value.slice(0, 10) : wallInZone(value, seriesZone))) as [string, string, string];
+  let shifted: string;
   if (allDay) {
-    const delta = dayDelta(instanceStart.slice(0, 10), editedStart.slice(0, 10));
-    return addLocalDays(masterStart.slice(0, 10), delta);
+    shifted = addLocalDays(firstStart, dayDelta(instance, edited));
+  } else {
+    // Wall time on both ends, read as UTC: no clock change gets in between (#3889).
+    const at = (wall: string) => Date.parse(`${wall}Z`);
+    shifted = new Date(at(firstStart) + at(edited) - at(instance)).toISOString().slice(0, 16);
   }
-  const deltaMs = new Date(editedStart).getTime() - new Date(instanceStart).getTime();
-  const shifted = new Date(new Date(masterStart).getTime() + deltaMs);
-  return formatLocalDateTime(shifted);
+  const shownStart = (start: string) => {
+    if (allDay) return start;
+    return start === firstStart ? wallInZone(masterStart, null) : wallFromZone(start, seriesZone);
+  };
+  // MONATLICH AM N-TEN WOCHENTAG ZAEHLT DER MONAT, NICHT DER TAGESVERSATZ
+  // (#2876): ein Versatz ueber die Monatsgrenze verschoebe bei INTERVAL > 1
+  // alle Monate der Serie. Der Master bleibt in seinem Monat (plus den, um den
+  // die Instanz selbst gewandert ist) und nimmt dort den Tag der Regel.
+  const nth = parseNthWeekday(rule);
+  const [from, to] = [instance.slice(0, 10), edited.slice(0, 10)];
+  // Only a monthly rule has a month to keep; a weekly or daily one would start weeks earlier.
+  if (!nth || (previousRule && !/(?:^|[;:])FREQ=MONTHLY(?:;|$)/i.test(previousRule))) return shownStart(shifted);
+  // The month that counts is the one of the FIRST occurrence: a start beside the rule may have none
+  // left in its own month, and the new day there would be an appointment the series never had.
+  const previous = parseNthWeekday(previousRule);
+  const intervalOf = (text?: string | null) => Number(/(?:^|[;:])INTERVAL=(\d+)/i.exec(text ?? '')?.[1]) || 1;
+  const masterDay = firstStart.slice(0, 10);
+  const master = (previous && firstNthWeekdayFrom(masterDay, previous, intervalOf(previousRule))) || masterDay;
+  if (from === to) {
+    // Another weekday or interval goes on from that first occurrence; anything else moves nothing.
+    const sameChoice = !previous || (previous.ordinal === nth.ordinal && previous.weekday === nth.weekday && intervalOf(previousRule) === intervalOf(rule));
+    return shownStart(sameChoice ? shifted : master + shifted.slice(10));
+  }
+  const monthsMoved = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+  return shownStart(nthWeekdayKey(Number(master.slice(0, 4)), Number(master.slice(5, 7)) - 1 + monthsMoved, nth) + shifted.slice(10));
+}
+
+type FormTimes = { allDay: boolean; start: string; end: string | null };
+
+/** The distance of two wall times, read off the clock face. */
+const wallLength = (from: string, to: string) => {
+  const at = (wall: string) => Date.parse(wall.includes('T') ? `${wall}Z` : wall);
+  return at(to) - at(from);
+};
+/** The time that really passes between them on the clock of the form. */
+const elapsedLength = (from: string, to: string) => (wallTimeToInstantMs(to) ?? NaN) - (wallTimeToInstantMs(from) ?? NaN);
+const crossesClockChange = (from: string, to: string) => elapsedLength(from, to) !== wallLength(from, to);
+
+/**
+ * The end the whole series gets (#3918). The server gives every occurrence of a
+ * series with a zone the elapsed length of the series, so in the night of a clock
+ * change the form can show an end an hour off. A length nobody changed is therefore the one of the
+ * series itself, not the one of that night; a typed one counts as it stands.
+ *
+ * Where the series itself begins in such a night, or is moved into one, its two
+ * wall times do not say how long an ordinary night is. There the elapsed length
+ * of the form counts.
+ *
+ * @param shown  The times as the form opened
+ * @param edited The times as they are saved
+ * @param master The stored start and end of the series
+ */
+export function shiftSeriesEnd(
+  newStart: string,
+  shown: FormTimes | null | undefined,
+  edited: FormTimes,
+  master: { start_datetime: string; end_datetime?: string | null; tzid?: string | null },
+): string | null {
+  const fromForm = shiftEndForStart(newStart, edited.start, edited.end, edited.allDay);
+  if (!fromForm || !edited.end || edited.allDay) return fromForm;
+  const [first, last] = [master.start_datetime, master.end_datetime ?? ''].map((value) => wallInZone(value, null)) as [string, string];
+  const timed = master.start_datetime.includes('T') && Number.isFinite(wallLength(first, last));
+  const untouched = timed && shown?.end && !shown.allDay
+    && wallLength(shown.start, shown.end) === wallLength(edited.start, edited.end);
+  // Neither the start nor the length changed: the stored end stays, whatever the night.
+  if (untouched && newStart === first) return last;
+  const end = untouched ? shiftEndForStart(newStart, first, last, false)! : fromForm;
+  // A series without a zone keeps its length on the clock in every night (#3970): no elapsed length there (#4051).
+  const onTheClock = !master.tzid && ![master.start_datetime, master.end_datetime].some((value) => hasExplicitZone(value));
+  if (onTheClock) return end;
+  if (!crossesClockChange(newStart, end) && !(timed && crossesClockChange(first, last))) return end;
+  const elapsed = wallInZone(new Date(wallTimeToInstantMs(newStart)! + elapsedLength(edited.start, edited.end)).toISOString(), null);
+  // In the hour the clock repeats, a later end can read earlier than the start: what was typed is in order (#4051).
+  return wallLength(newStart, elapsed) < 0 ? fromForm : elapsed;
 }
 
 /**
@@ -464,11 +543,13 @@ export function shiftSeriesStart(masterStart: string, instanceStart: string, edi
  */
 export function shiftEndForStart(newStart: string, editedStart: string, editedEnd: string | null | undefined, allDay: boolean): string | null {
   if (!editedEnd) return null;
-  if (allDay) {
+  // An end that is a day without a time stays one: as midnight it could lie before the start (#4051).
+  if (allDay || (editedStart.includes('T') && !editedEnd.includes('T'))) {
     const durationDays = dayDelta(editedStart.slice(0, 10), editedEnd.slice(0, 10));
     return addLocalDays(newStart.slice(0, 10), durationDays);
   }
-  const durationMs = new Date(editedEnd).getTime() - new Date(editedStart).getTime();
-  const shifted = new Date(new Date(newStart).getTime() + durationMs);
-  return formatLocalDateTime(shifted);
+  // Wall time on all three, read as UTC: the end keeps its days and time of day from the start on
+  // the form, also where a night is an hour longer or shorter (#3918).
+  const at = (wall: string) => Date.parse(wall.includes('T') ? `${wall}Z` : wall);
+  return new Date(at(newStart) + at(editedEnd) - at(editedStart)).toISOString().slice(0, 16);
 }

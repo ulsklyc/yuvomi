@@ -220,7 +220,7 @@ const sentence = (page, key, values) => page.evaluate(async (k, v) => (await imp
 /** Faengt die Toasts der Seite ab; die Sonde hat keinen Router, der sie zeigte. */
 const captureToasts = (page) => page.evaluate(() => {
   window.__toasts = [];
-  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => window.__toasts.push({ message, kind }) };
+  window.yuvomi = { ...(window.yuvomi ?? {}), showToast: (message, kind) => { window.__toasts.push({ message, kind }); } };
 });
 
 /** Zustand eines Feldes, wie ihn der Nutzer sieht: markiert, mit welchem Satz, Dialog noch offen. */

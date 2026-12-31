@@ -17,11 +17,13 @@
  * Ein Dialog oeffnet nicht von selbst: `opened` sammelt, was openModal()
  * bekam, `openDialog()` zeichnet ihn in ein Panel und ruft `onSave`.
  * Layout gibt es nicht (Breite nur fuer matchMedia).
+ * Der Haushalt steht in `timeZone` (Vorgabe Berlin), nie in der Zone des Rechners.
  *
  * Ausfuehren: keine eigene Suite - Helfer der Mahlzeiten-Suiten; sie
  * registrieren test/test-browser-loader.mjs selbst.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
+import { setDisplayTimeZone } from '../public/shared/timezone.ts';
 import { apiStub, installGlobals, settle, stage, frozenDate, PlainEvent, orCleanUp } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeElement */
@@ -42,6 +44,7 @@ export const mealRow = (over = {}) => ({
  *   access?: 'write' | 'read',
  *   now?: string,
  *   weekStart?: string,
+ *   timeZone?: string | null,
  *   meals?: Record<string, unknown>[],
  *   recipes?: Record<string, unknown>[],
  *   answers?: Record<string, unknown | ((path: string) => unknown)>,
@@ -61,10 +64,17 @@ let pageStart = null;
  * @param {MealsRenderOptions} [options]
  */
 export async function renderMeals({
-  access = 'write', now = '2026-10-08T12:00:00', weekStart = 'monday', meals = [], recipes = [], answers = {},
+  access = 'write', now = '2026-10-08T12:00:00', weekStart = 'monday', timeZone = 'Europe/Berlin', meals = [], recipes = [], answers = {},
   onFirstRequest, ...stageOptions
 } = {}) {
-  const s = stage({ ...stageOptions, globals: { Date: frozenDate(now), ...stageOptions.globals } });
+  /** @type {unknown[][]} */
+  const toasts = [];
+  const s = stage({
+    ...stageOptions,
+    yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); }, ...stageOptions.yuvomi },
+    globals: { Date: frozenDate(now), ...stageOptions.globals },
+  });
+  setDisplayTimeZone(timeZone);
   for (const loc of [s.window.location, globalThis.location]) {
     loc.pathname = '/meals';
     loc.search = '';
@@ -109,6 +119,7 @@ export async function renderMeals({
   const restore = () => {
     if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
     clearPermissions();
+    setDisplayTimeZone(null);
     restoreHooks();
     s.restore();
   };
@@ -121,7 +132,7 @@ export async function renderMeals({
     await settle(40);
   });
   return {
-    container, doc: s.doc, asked: api.asked, opened, stage: s, state: pageState,
+    container, doc: s.doc, asked: api.asked, opened, toasts, stage: s, state: pageState,
     /**
      * Tippt auf das erste Element, das `selector` in der Seite trifft (Pflicht), und laesst die Seite nachziehen.
      * @param {string} selector

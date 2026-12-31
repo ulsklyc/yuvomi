@@ -2,7 +2,8 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { openModal as openSharedModal, closeModal, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';

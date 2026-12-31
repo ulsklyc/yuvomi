@@ -25,7 +25,7 @@ import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { formatUnit, t } from '/i18n.js';
 import { draw, elementsOf, fieldDefault, type Markup } from '/utils/lit-draw.ts';
-import { beginModalOpen, confirmModal } from '/components/modal.js';
+import { beginModalOpen, confirmModal } from '/components/modal/index.ts';
 import { navigate } from '/shell/navigation.ts';
 import { refreshThirdPartyModules } from '/shell/modules.ts';
 import { moduleDisplayLabel } from '/utils/extension-i18n.ts';

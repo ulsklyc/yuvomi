@@ -44,6 +44,7 @@ export const ROUTES: ShellRoute[] = [
   { path: '/reset-password',  page: '/pages/reset-password/index.ts',  requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'resetPassword.title' },
   { path: '/join',     page: '/pages/join/index.ts',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
   { path: '/pair',     page: '/pages/pair-display/index.ts', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
+  { path: '/connect',  page: '/pages/connect/index.ts',  requiresAuth: true, module: null, style: '/styles/connect.css', titleKey: 'aiConnect.title' },
   { path: '/',         page: '/pages/dashboard/index.ts', requiresAuth: true, module: 'dashboard', titleKey: 'dashboard.title' },
   { path: '/tasks',    page: '/pages/tasks/index.ts', requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
   { path: '/shopping', page: '/pages/shopping/index.ts', requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },

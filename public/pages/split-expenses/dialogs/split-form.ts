@@ -4,7 +4,7 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-import { reportFieldError, reportFieldErrors } from '/components/modal.js';
+import { reportFieldError, reportFieldErrors } from '/components/form-feedback.ts';
 import { t, getNumberFormat } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';

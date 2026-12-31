@@ -1,6 +1,8 @@
 # GET /api/v1/auth/me 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/preferences 200
 # GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks/synced-lists 200
 # GET /api/v1/tasks?status=open 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--full app-page--list-detail is-reading-measure tasks-page" data-composition="full">
@@ -177,6 +179,8 @@
       </div>
     </div>
     <div class="tasks-body">
+      <div class="page-chip-row tasks-due-row" hidden id="tasks-due-row">
+      </div>
       <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
       </div>
       <div class="split-view tasks-split">

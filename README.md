@@ -26,7 +26,7 @@
     <a href="README.de.md" hreflang="de">Auf&nbsp;Deutsch</a>
   </p>
 
-  <p><b>20</b>&nbsp;modules&nbsp;&nbsp;·&nbsp; <b>27</b>&nbsp;languages&nbsp;&nbsp;·&nbsp; <b>0</b>&nbsp;trackers&nbsp;&nbsp;·&nbsp; <b>1</b>&nbsp;SQLite&nbsp;file&nbsp;&nbsp;·&nbsp; <b>256&nbsp;MB</b>&nbsp;RAM&nbsp;minimum</p>
+  <p><b>20</b>&nbsp;modules&nbsp;&nbsp;·&nbsp; <b>28</b>&nbsp;languages&nbsp;&nbsp;·&nbsp; <b>0</b>&nbsp;trackers&nbsp;&nbsp;·&nbsp; <b>1</b>&nbsp;SQLite&nbsp;file&nbsp;&nbsp;·&nbsp; <b>256&nbsp;MB</b>&nbsp;RAM&nbsp;minimum</p>
 
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/dashboard-dark-mobile.webp" width="200">
@@ -113,7 +113,7 @@ All 20 modules, one line each<br>
 | **Notes &amp; Contacts** | Markdown sticky notes with tappable checklists, plus contacts with CardDAV sync and vCard import/export. |
 | **Schedule** | Rotating shifts and fixed weekly timetables, shown as an overlay in the calendar. Off by default. |
 | **Meals** | Weekly drag-and-drop planner with a recipe sidebar and direct export to the shopping list. |
-| **Recipes** | Create and scale recipes, fill meal slots, or mirror a Mealie or Tandoor instance read-only. |
+| **Recipes** | Create and scale recipes, import one from a web page, fill meal slots, or mirror a Mealie or Tandoor instance read-only. |
 | **Shopping** | Shared lists sorted by aisle, with swipe gestures and an import from the meal plan. |
 | **Pantry** | Amounts, storage locations and best-before dates, with a reminder before something expires. |
 | **Housekeeping** | Household staff: schedules, check-in/out, billing, chores and supply requests. |
@@ -121,10 +121,10 @@ All 20 modules, one line each<br>
 | **Documents** | Searchable family files in folders, stored locally, on WebDAV or in Google Drive. |
 | **Inventory** | What you own, with purchase price, warranty, linked receipts, a service log and recurring deadline reminders. Off by default. |
 | **Health** | Per-member vitals, medications, preventive care, labs, activity, cycle tracking, a fasting journal and a nutrition log, with trend charts. |
-| **Birthdays** | Birthdays and optional name days, with calendar entries, ages and reminders. |
-| **Budget** | Income, expenses, accounts, loans, subscriptions and shared expenses with debt simplification. |
+| **Birthdays** | Birthdays, anniversaries and other yearly days, plus optional name days, with calendar entries, ages and reminders. |
+| **Budget** | Income, expenses, accounts, loans, subscriptions, bank export files (CSV) and shared expenses with debt simplification. |
 | **Family** | Member profiles with roles, and invite links where new members pick their own password. |
-| **Reminders** | For tasks, events, shifts, medications, warranties, best-before dates, expiring documents, subscription renewals and pickups - in-app, push, Gotify, ntfy, webhook or email. |
+| **Reminders** | For tasks, events, planned meals, shifts, medications, warranties, best-before dates, expiring documents, subscription renewals and pickups - in-app, push, Gotify, ntfy, webhook or email. |
 | **API Tokens** | Bearer tokens with an OpenAPI 3.1 spec and a built-in MCP endpoint for AI agents. |
 | **Backup** | Manual and scheduled backups with optional WebDAV upload and pre-restore rollback; a backup from another installation restores right in the browser. |
 

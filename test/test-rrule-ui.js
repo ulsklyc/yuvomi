@@ -27,7 +27,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 
 const {
   parseRRule, buildRRule, describeRRule, renderRRuleFields, getRRuleValues,
-  bindRRuleEvents, monthEndHintText,
+  bindRRuleEvents, monthEndHintText, recurrenceRow,
 } =
   await import('../public/rrule-ui.ts');
 
@@ -63,7 +63,8 @@ function formRoot(html) {
   return {
     querySelector(selector) {
       if (!values.has(selector)) return null;
-      return { value: values.get(selector), checked: false };
+      const tag = new RegExp(`<input\\b[^>]*id="${selector.slice(1)}"[^>]*>`).exec(html)?.[0] ?? '';
+      return { value: values.get(selector), checked: /\schecked\b/.test(tag) };
     },
     querySelectorAll(selector) {
       return selector.includes('rrule-day--active') ? activeDays : [];
@@ -102,6 +103,14 @@ test('describeRRule beschreibt auch die eingelesene Schreibweise', () => {
   // Die Detailansicht zeigte hier eine leere Zeile - das erste sichtbare
   // Symptom, noch vor dem Datenverlust.
   assert.notEqual(describeRRule('RRULE:FREQ=WEEKLY;BYDAY=WE'), '');
+});
+
+test('die Zeile der Leseansicht nennt Takt, Wochentage und Ende; ohne Regel hat sie keinen Wert', () => {
+  assert.deepEqual(recurrenceRow('FREQ=WEEKLY;BYDAY=WE'), { icon: 'repeat', label: 'rrule.labelRepeat', value: 'rrule.freqWeekly (rrule.dayWe)' });
+  for (const none of [null, undefined, '']) assert.equal(recurrenceRow(none).value, '');
+  assert.equal(describeRRule('FREQ=MONTHLY;BYDAY=WE'), 'rrule.freqMonthly', 'Wochentage nur bei WEEKLY');
+  assert.equal(describeRRule('FREQ=DAILY;COUNT=5'), 'rrule.freqDaily · rrule.summaryCount{"count":5}');
+  assert.match(describeRRule('FREQ=DAILY;UNTIL=20261010'), /^rrule\.freqDaily · rrule\.summaryUntil\{"date":"[^"]*10[^"]*"\}$/);
 });
 
 test('das Formular zeigt eine eingelesene Serie als Wiederholung an', () => {
@@ -841,6 +850,166 @@ test('jede Sprache hat den Satz fuer ein Serienende vor dem Start (#1607)', asyn
     const text = JSON.parse(readFileSync(new URL(datei, dir), 'utf8')).calendar?.recurrenceEndBeforeStart;
     assert.ok(typeof text === 'string' && text.length > 5, `${datei} hat keinen Text fuer das Serienende vor dem Start`);
   }
+});
+
+// --------------------------------------------------------
+// #2876: monatlich am n-ten Wochentag
+//
+// Der 18.01.2026 ist der dritte Sonntag, der 10.02.2026 der zweite Dienstag, der
+// 29.03.2026 der fuenfte Sonntag, der 22.02.2026 der vierte und zugleich letzte.
+// --------------------------------------------------------
+
+const EVENT_OPTS = { expandsFromStart: true, allowCount: true, allowNthWeekday: true };
+
+const nthSelects = (/** @type {string} */ html) => {
+  const pick = (/** @type {string} */ id) => new RegExp(`<select[^>]*id="event-rrule-${id}"[^>]*>([\\s\\S]*?)</select>`).exec(html)?.[1] ?? '';
+  const selected = (/** @type {string} */ body) => /<option value="([^"]*)"[^>]*\bselected\b/.exec(body)?.[1];
+  return [selected(pick('nth-ordinal')), selected(pick('nth-weekday'))];
+};
+const nthOn = (/** @type {string} */ html) => /id="event-rrule-nth"[^>]*\schecked/.test(html);
+const kept = (/** @type {string} */ rule, /** @type {any} */ opts) => getRRuleValues(/** @type {any} */ (formRoot(renderRRuleFields('event', rule, opts))), 'event').recurrence_rule;
+
+/** Das gebundene Formular mit einem Startdatum, das der Test verschieben kann. */
+function nthForm(/** @type {string|null} */ rule, /** @type {string} */ startDate) {
+  const state = { start: startDate };
+  const root = /** @type {any} */ (eventRoot(renderRRuleFields('event', rule, { ...EVENT_OPTS, startDate })));
+  const binding = bindRRuleEvents(root, 'event', { expandsFromStart: true, getStartDate: () => state.start });
+  return {
+    root,
+    move(/** @type {string} */ date) { state.start = date; binding.refreshStartDate(); },
+    toggle(/** @type {string} */ id, /** @type {boolean} */ on) { const el = /** @type {any} */ (root).get(`#event-rrule-${id}`); el.checked = on; el.fire('change'); },
+    pick(/** @type {string} */ id, /** @type {string} */ value) { const el = /** @type {any} */ (root).get(`#event-rrule-${id}`); el.value = value; el.fire('change'); },
+    rule: () => getRRuleValues(root, 'event').recurrence_rule,
+  };
+}
+
+test('#2876: der Schalter schreibt den Wochentag des Starts als ordinales BYDAY', () => {
+  const form = nthForm('FREQ=MONTHLY', '2026-01-18');
+  form.toggle('nth', true);
+  assert.equal(form.rule(), 'FREQ=MONTHLY;BYDAY=3SU');
+});
+
+test('#2876: ein Start in der fuenften Woche schlaegt "letzter" vor', () => {
+  const form = nthForm('FREQ=MONTHLY', '2026-03-29');
+  form.toggle('nth', true);
+  assert.equal(form.rule(), 'FREQ=MONTHLY;BYDAY=-1SU');
+});
+
+test('#2876: eine gespeicherte Regel steht beim Oeffnen wieder da, beide Schreibweisen', () => {
+  for (const rule of ['FREQ=MONTHLY;BYDAY=3SU', 'RRULE:FREQ=MONTHLY;BYDAY=+3SU', 'FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3;WKST=SU']) {
+    const html = renderRRuleFields('event', rule, { ...EVENT_OPTS, startDate: '2026-02-10' });
+    assert.ok(nthOn(html), rule);
+    assert.deepEqual(nthSelects(html), ['3', 'SU'], rule);
+    assert.equal(kept(rule, EVENT_OPTS), rule, `${rule} geht im Wortlaut zurueck`);
+  }
+});
+
+test('#2876: Intervall, Anzahl und Ende bleiben neben dem Wochentag stehen', () => {
+  for (const rule of ['FREQ=MONTHLY;INTERVAL=3;BYDAY=-1FR;COUNT=4', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=1MO;UNTIL=20270131']) {
+    const form = nthForm(rule, '2026-01-05');
+    /** @type {any} */ (form.root).get('#event-rrule-interval').value = '5';
+    assert.equal(form.rule(), rule.replace(/INTERVAL=\d/, 'INTERVAL=5'));
+  }
+});
+
+test('#2876: eine fremde Form wird beim Aendern des Intervalls nicht zum Monatstag', () => {
+  const form = nthForm('FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3', '2026-01-18');
+  /** @type {any} */ (form.root).get('#event-rrule-interval').value = '2';
+  assert.equal(form.rule(), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=3SU');
+});
+
+test('#2876: eine Regel, die die Auswahl nicht kennt, bleibt unveraendert', () => {
+  for (const rule of ['FREQ=MONTHLY;BYDAY=5SU', 'FREQ=MONTHLY;BYDAY=2MO,4MO', 'FREQ=YEARLY;BYMONTH=3;BYDAY=3SU']) {
+    assert.ok(!nthOn(renderRRuleFields('event', rule, EVENT_OPTS)), rule);
+    assert.equal(kept(rule, EVENT_OPTS), rule);
+  }
+});
+
+test('#2876: der Vorschlag folgt dem Startdatum, eine eigene Wahl bleibt', () => {
+  const follow = nthForm('FREQ=MONTHLY;BYDAY=3SU', '2026-01-18');
+  follow.move('2026-02-10');
+  assert.equal(follow.rule(), 'FREQ=MONTHLY;BYDAY=2TU');
+
+  const own = nthForm('FREQ=MONTHLY;BYDAY=1MO', '2026-01-18');
+  own.move('2026-02-10');
+  assert.equal(own.rule(), 'FREQ=MONTHLY;BYDAY=1MO');
+
+  const last = nthForm('FREQ=MONTHLY;BYDAY=-1SU', '2026-03-29');
+  last.move('2026-02-22');
+  assert.equal(last.rule(), 'FREQ=MONTHLY;BYDAY=-1SU', 'der 22.02. ist auch der letzte');
+
+  const fresh = nthForm(null, '2026-01-18');
+  fresh.move('2026-02-10');
+  fresh.pick('freq', 'MONTHLY');
+  fresh.toggle('nth', true);
+  assert.equal(fresh.rule(), 'FREQ=MONTHLY;BYDAY=2TU');
+});
+
+test('#2876: "letzter Tag" und "am Wochentag" schliessen sich aus', () => {
+  const form = nthForm('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-01-18');
+  form.toggle('nth', true);
+  assert.equal(form.rule(), 'FREQ=MONTHLY;BYDAY=3SU');
+  form.toggle('last-day', true);
+  assert.equal(form.rule(), 'FREQ=MONTHLY;BYMONTHDAY=-1');
+  assert.equal(/** @type {any} */ (form.root).get('#event-rrule-nth').checked, false);
+});
+
+test('#2876: passt der Start nicht zur Wahl, nennt der Hinweis den ersten Termin', () => {
+  const form = nthForm('FREQ=MONTHLY;INTERVAL=2', '2026-01-19');
+  const hint = () => /** @type {any} */ (form.root).get('#event-rrule-nth-hint');
+  form.toggle('nth', true);
+  assert.equal(hint().hidden, true, 'der Vorschlag passt zum Start');
+  form.pick('nth-weekday', 'SU');
+  assert.equal(hint().hidden, false);
+  assert.match(hint().textContent, /2026-03-15/, 'Januar ist vorbei, mit Intervall 2 folgt der Maerz');
+});
+
+test('#2876: a series with its own zone counts the weekday there, the hint speaks in the dates of the form', () => {
+  // 2026-02-16T04:30Z: third Sunday 23:30 in New York, Monday the 16th in the form in Berlin.
+  const state = { start: '2026-02-16', rule: '2026-02-15' };
+  const root = /** @type {any} */ (eventRoot(renderRRuleFields('event', 'FREQ=MONTHLY', { ...EVENT_OPTS, startDate: state.start, ruleDate: state.rule })));
+  const binding = bindRRuleEvents(root, 'event', { expandsFromStart: true, getStartDate: () => state.start, getRuleDate: () => state.rule });
+  const rule = () => getRRuleValues(root, 'event').recurrence_rule;
+  const hint = root.get('#event-rrule-nth-hint');
+  root.get('#event-rrule-nth').checked = true;
+  root.get('#event-rrule-nth').fire('change');
+  assert.equal(rule(), 'FREQ=MONTHLY;BYDAY=3SU');
+  assert.equal(hint.hidden, true);
+  Object.assign(state, { start: '2026-02-23', rule: '2026-02-22' });
+  binding.refreshStartDate();
+  assert.equal(rule(), 'FREQ=MONTHLY;BYDAY=4SU', 'the choice follows in that zone');
+  const ordinal = root.get('#event-rrule-nth-ordinal');
+  ordinal.value = '1';
+  ordinal.fire('change');
+  assert.match(hint.textContent, /"startDate":"2026-02-23","firstDate":"2026-03-02"/, 'Sunday 1 March there, Monday the 2nd in the form');
+});
+
+test('#2876: die Zusammenfassung nennt den Wochentag', () => {
+  assert.equal(describeRRule('FREQ=MONTHLY;BYDAY=3SU'), 'rrule.freqMonthly (rrule.nthSU3)');
+  assert.equal(describeRRule('FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1'), 'rrule.freqMonthly (rrule.nthFRlast)');
+});
+
+test('#2876: ohne das Angebot (Aufgaben) bleibt eine ordinale Regel unberuehrt', () => {
+  const opts = { expandsFromStart: false };
+  const rule = 'FREQ=MONTHLY;BYDAY=3SU';
+  assert.doesNotMatch(renderRRuleFields('event', rule, opts), /rrule-nth/);
+  assert.equal(kept(rule, opts), rule);
+});
+
+test('#2876: a form that does not offer the choice (tasks) keeps it when interval or end change', () => {
+  const opts = { expandsFromStart: false };
+  /** @param {string} rule @param {(form: any) => void} change */
+  const after = (rule, change) => {
+    const root = /** @type {any} */ (eventRoot(renderRRuleFields('event', rule, opts)));
+    change(root);
+    return getRRuleValues(root, 'event').recurrence_rule;
+  };
+  const interval = (/** @type {any} */ root) => { root.get('#event-rrule-interval').value = '2'; };
+  assert.equal(after('FREQ=MONTHLY;BYDAY=3SU', interval), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=3SU');
+  assert.equal(after('FREQ=MONTHLY;BYDAY=SU;BYSETPOS=3', interval), 'FREQ=MONTHLY;INTERVAL=2;BYDAY=3SU');
+  // Another answer to the same question replaces it.
+  assert.equal(after('FREQ=MONTHLY;BYDAY=3SU', (root) => { root.get('#event-rrule-freq').value = 'YEARLY'; }), 'FREQ=YEARLY');
+  assert.equal(after('FREQ=MONTHLY;BYDAY=3SU', (root) => { root.get('#event-rrule-last-day').checked = true; }), 'FREQ=MONTHLY;BYMONTHDAY=-1');
 });
 
 test('das Ende der Serie traegt den geteilten Datumswaehler, kein natives Feld (#442)', () => {

@@ -38,4 +38,5 @@ export const apiTags = [
       { name: 'Screensaver' },
       { name: 'Recipe providers' },
       { name: 'Permissions' },
+      { name: 'AI connections' },
 ];

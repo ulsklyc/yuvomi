@@ -27,6 +27,7 @@ import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { ARCHIVE_STATUS, MAX_ROTATION_POOL } from '../../services/task-fields.js';
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
+import { attachSyncedLists } from '../../services/task-synced-list.ts';
 import { ownReminderIds } from '../../services/reminder-flags.js';
 import {
   pushToCalDAV,
@@ -39,6 +40,8 @@ import {
   setAssignments,
   syncHousekeepingPaymentStatus,
   reopensSettledVisit,
+  movesVisitPayment,
+  VISIT_PAYMENT_ERROR,
   mayEditTaskDefinition,
   LOCKED_ERROR,
   FOREIGN_SERIES_ERROR,
@@ -68,7 +71,7 @@ import {
  * @returns {{ok: true, target: {accountId: number, listUrl: string}|null}
  *          |{ok: false, error: string}} target === null heißt "nur lokal".
  */
-function resolveTaskSyncTarget(value: any, current: any = null) {
+export function resolveTaskSyncTarget(value: any, current: any = null) {
   const parsed = parseSyncTargetValue(value);
   if (parsed === null) {
     return { ok: false, error: 'sync_target must be "caldav:<accountId>|<url>" or empty.' };
@@ -436,7 +439,7 @@ export function registerTaskReadRoutes(router: any) {
   // --------------------------------------------------------
   // GET /api/v1/tasks
   // Listet Top-Level-Aufgaben mit optionalen Filtern.
-  // Query-Parameter: status, priority, assigned_to, category, archived
+  // Query-Parameter: status, priority, assigned_to, category, archived, synced_list
   // Response: { data: Task[] }  (jede Task enthält subtask_progress)
   // --------------------------------------------------------
   router.get('/', validateRequest(), (req: any, res: any) => {
@@ -488,6 +491,7 @@ export function registerTaskReadRoutes(router: any) {
 
     const rows = db.get().prepare(sql).all(...filter.params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
     attachLastCompletion(rows.filter((row: any) => row.status !== 'done' && !row.archived_at), reader);
+    attachSyncedLists(db.get(), reader, rows);
     res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 
@@ -527,6 +531,7 @@ export function registerTaskReadRoutes(router: any) {
     attachTags([task]);
     attachRotation([task]);
     attachLastCompletion([task], reader);
+    attachSyncedLists(db.get(), reader, [task]);
     res.json({ data: task });
   });
 }
@@ -798,6 +803,7 @@ export function registerTaskUpdateRoute(router: any) {
     const status = (req.body.status === undefined || archiveRequested)
       ? task.status
       : req.body.status;
+    if (movesVisitPayment(db.get(), req, task.id, task.status, status)) return res.status(403).json(VISIT_PAYMENT_ERROR);
     // Gegen den Stand NACH dieser Anfrage: wer im selben Zug die Wiederholung
     // abschaltet, fuehrt die Serie hier nicht mehr weiter.
     if (completesForeignSeries({ ...task, is_recurring, recurrence_rule, due_date, due_time }, status)) {

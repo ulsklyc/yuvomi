@@ -79,7 +79,7 @@ A dialog drawn by lit opens with `openModal({ mount(body, lifecycle) { ... } })`
 - the draw function returns early once the signal fell;
 - on abort, each root part from `render()` is disconnected (`part.setConnected(false)`); the DOM stays for the exit animation and leaves with the overlay.
 
-A dialog that opens after an answer (save, then show the list again) takes `beginModalOpen()`, so a newer open wish wins over an older answer. The wish ends as soon as a navigation begins (`leaveModalRoute()`, called by the router before the next page's module has loaded), also for a soft navigation between settings sheets or tabs. `captureModalContext()` with `closeModal({ context })` and `isOwnModalOpen()` stay for "is this still my dialog" (#1997) until Phase 4 gives them a signal-based successor.
+A dialog that opens after an answer (save, then show the list again) takes `beginModalOpen()`, so a newer open wish wins over an older answer. The wish ends as soon as a navigation begins (`leaveModalRoute()`, called by the router before the next page's module has loaded), also for a soft navigation between settings sheets or tabs. "Is this still my dialog" (#1997) is `isOpen()`, on the handle `openModal()` returns and on the context `captureModalContext()` takes before the request; `closeModal({ context })` closes that dialog and no other.
 
 ## Focus and ARIA
 

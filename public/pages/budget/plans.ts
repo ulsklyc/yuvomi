@@ -7,7 +7,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { openModal, closeModal, captureModalContext, reportFieldError, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { vibrate, isImeComposing } from '/utils/tactile.ts';
 import { renderSkeletonList } from '/utils/skeleton.ts';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.ts';
@@ -287,6 +289,7 @@ function renderRows(plans: PlanRow[]): Markup | Markup[] {
         <div class="budget-plan-row__top">
           <span class="budget-plan-row__label">${view.ctx!.categoryLabel(p.category)}</span>
           <span class="budget-plan-row__amounts"><strong>${fmt(p.actual)}</strong> / ${fmt(p.planned)}</span>
+          ${ro ? nothing : html`<i data-lucide="pencil" class="budget-plan-row__edit icon-sm" aria-hidden="true"></i>`}
         </div>
         <div class="budget-plan-row__track">
           <div class="budget-plan-row__fill" style="--plan-scale:${pct / 100}"></div>

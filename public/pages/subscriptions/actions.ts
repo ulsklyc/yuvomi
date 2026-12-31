@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { refocusAfterRender } from '/components/modal.js';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t } from '/i18n.js';
 import { offerUndo, scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { dateText } from '/utils/date-format.ts';

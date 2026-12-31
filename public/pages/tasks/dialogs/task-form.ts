@@ -216,6 +216,9 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   return html`
     <form id="task-form" class="form-stack" novalidate>
       <input type="hidden" id="task-id" ${fieldDefault(String(task?.id ?? ''))}>
+      ${isEdit ? nothing : html`<button type="button" class="btn btn--ghost task-form__from-template" data-action="from-template">
+        <i data-lucide="copy" class="icon-md" aria-hidden="true"></i>${t('tasks.newFromTemplate')}
+      </button>`}
 
       <div class="form-group">
         <div class="form-field">
@@ -298,8 +301,8 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
       <div class="form-group">
         <label class="label" for="task-description">${t('tasks.descriptionLabel')}</label>
         ${foreign(renderMarkdownToolbar())}
-        <textarea class="input" id="task-description" name="description"
-                  rows="6" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
+        <textarea class="input input--grows" id="task-description" name="description"
+                  rows="3" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
         <small class="form-hint">${t('tasks.descriptionMarkdownHint')}</small>
       </div>
 

@@ -529,7 +529,7 @@ textarea.form-input {
  * stand beim Schliessen 400ms still (die Einfahrt war laengst durch) und
  * verschwand dann hart, weil `animationend` nie kam und der Timer in modal.js
  * abraeumte. Die Einfahrt gilt nur, solange die Tafel NICHT schliesst - dann
- * haengt der Ausgang an keiner Ladereihenfolge. Guard: test-motion.js. */
+ * haengt der Ausgang an keiner Ladereihenfolge. Guard: test:motion-computed. */
 @media (min-width: 768px) {
   .modal-panel:not(.modal-panel--closing) {
     animation: glass-modal-scale-in var(--duration-xl) var(--ease-glass) forwards;
@@ -746,10 +746,6 @@ textarea.form-input {
 /* Nur am echten Zeiger (R18): auf Touch klebte die Toenung nach dem Tipp an
  * der Zeile. Den Druck quittiert der Press-Baustein in list-row.css. */
 @media (hover: hover) {
-  .tasks-page .task-card:hover {
-    background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface-raised));
-  }
-
   .shopping-page .shopping-item:hover {
     background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), var(--color-surface-raised));
     border-radius: var(--radius-sm);

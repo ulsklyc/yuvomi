@@ -28,7 +28,7 @@ import { readOnlyBannerMarkup, wirePersonSwitcher } from '../ui-parts.ts';
 import { beginLoad, withoutPendingDeletes } from '../undo-delete.ts';
 import { openPreventionModal } from '../dialogs/prevention.ts';
 import { refreshHealthFab } from '../fab.ts';
-import { adoptSessionPerson, loadHealthMembers } from './vitals.ts';
+import { adoptSessionPerson, beginPersonRead, loadHealthMembers } from './vitals.ts';
 
 export function maybeMountPrevention(activeRoute: string) {
   if (activeRoute !== '/health/prevention') return;
@@ -46,7 +46,9 @@ async function mountPrevention() {
   try {
     await loadHealthMembers(prevention, healthState.healthUser);
     await loadPreventionTypes();
-    await loadPreventionData();
+    const current = await loadPreventionData();
+    prevention.loaded = true;
+    if (!current) return;
     prevention.error = false;
   } catch (err) {
     console.error('[Health] prevention mount error:', err);
@@ -56,20 +58,30 @@ async function mountPrevention() {
   renderPreventionShell();
 }
 
+/** @returns false when a newer read or another person came meanwhile; the newer read draws */
 async function loadPreventionData() {
   const query = prevention.personId ? `?user_id=${encodeURIComponent(prevention.personId)}` : '';
   const load = beginLoad('prevention');
-  const [records, due] = await Promise.all([
-    api.get(`/health/prevention/records${query}`),
-    api.get(`/health/prevention/due${query}`),
-  ]);
+  const isCurrent = beginPersonRead(prevention);
+  let records, due;
+  try {
+    [records, due] = await Promise.all([
+      api.get(`/health/prevention/records${query}`),
+      api.get(`/health/prevention/due${query}`),
+    ]);
+  } catch (err) {
+    if (!isCurrent()) return false;
+    throw err;
+  }
+  if (!isCurrent()) return false;
   prevention.records = withoutPendingDeletes('prevention', records.data || [], load);
   prevention.due = due.data || [];
+  return true;
 }
 
 async function switchPreventionPerson() {
   try {
-    await loadPreventionData();
+    if (!await loadPreventionData()) return;
     prevention.error = false;
   } catch (err) {
     console.error('[Health] prevention load error:', err);
@@ -80,7 +92,7 @@ async function switchPreventionPerson() {
 
 export async function reloadPrevention() {
   try {
-    await loadPreventionData();
+    if (!await loadPreventionData()) return;
     prevention.error = false;
   } catch (err) {
     console.error('[Health] prevention reload error:', err);

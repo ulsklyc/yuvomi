@@ -20,7 +20,9 @@ import { hintFoldMarkup } from '/utils/fold-markup.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
-import { confirmModal, refocusAfterRender, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
@@ -213,7 +215,7 @@ export function renderDisplay(display: Display) {
   const devices = display.devices || [];
   return html`
     <li class="settings-card" data-display="${display.id}">
-      <h3 class="settings-card__title">${display.display_name}</h3>
+      <h2 class="settings-card__title">${display.display_name}</h2>
       <p class="form-hint">${t(devices.some((d) => !d.revoked_at) ? 'settings.displayPaired' : 'settings.displayNotPaired')}</p>
       <ul class="settings-members row-divided">
         ${devices.map((device) => renderDevice(display, device))}
@@ -440,7 +442,7 @@ function bindEvents(container: HTMLElement) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearError(errorEl);
-    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+    // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
     if (reportFieldErrors(constraintErrors(form))) return;
     const input = container.querySelector<HTMLInputElement>('#display-name')!;
     const name = input.value.trim();

@@ -5,6 +5,7 @@
  */
 
 import { folderPath, MAX_FOLDER_DEPTH } from '../shared/folder-tree.ts';
+import { uploadType } from '../shared/opendocument.ts';
 import { nowDateTimeValue } from '../shared/timezone.ts';
 
 type FolderUploadFile = {
@@ -286,7 +287,7 @@ export function buildFolderUploadPlan(inputFiles: ArrayLike<FolderUploadFile>, o
     }
     if (originalName.length > 200) return reject('name-too-long');
     if (!Number.isFinite(Number(file?.size)) || Number(file.size) <= 0) return reject('empty-file');
-    const mime = String(file?.type || '').split(';')[0].trim().toLowerCase();
+    const mime = uploadType(file?.type, originalName);
     if (!mime || !allowedMimeTypes.has(mime)) return reject('unsupported-type');
     const maxFileSize = Number(options.maxFileSize);
     if (Number.isFinite(maxFileSize) && maxFileSize > 0 && Number(file.size) > maxFileSize) {

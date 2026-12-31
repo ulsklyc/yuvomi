@@ -3,7 +3,7 @@
  * Purpose: Takes the open dialog out of the one slot and keeps what it needs to come back.
  * Dependencies: ./dirty.ts, ./state.ts.
  */
-import type { FocusMemo } from '/components/dialog-focus.ts';
+import type { FocusMemo } from '../dialog-focus.ts';
 import { _takeDirtyBase } from './dirty.ts';
 import { modal, type DirtyBase, type ModalOverlay } from './state.ts';
 

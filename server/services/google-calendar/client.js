@@ -12,6 +12,7 @@ import { decodeHtmlEntities } from '../../utils/html-entities.js';
 import { assigneeFields, readAllDefaultAssignees } from '../default-assignees.js';
 import { countSourceEvents, deleteSourceEvents } from '../calendar-prune.js';
 import { readSyncOutcome } from '../sync-outcome.js';
+import { announceReauthNeeded } from '../calendar-reauth-notice.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -274,6 +275,8 @@ export async function withReauthGuard(conn, run) {
       throw err;
     }
     log.warn('Google refused the refresh token (invalid_grant). Sync paused until the account is reconnected.');
+    // Right away (#3663); not awaited, a slow push service must not hold the sync.
+    announceReauthNeeded(conn);
     throw new GoogleReauthRequiredError(err?.response?.data?.error_description || 'invalid_grant');
   }
 }

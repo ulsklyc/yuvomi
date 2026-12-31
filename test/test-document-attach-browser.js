@@ -80,14 +80,13 @@ async function mount(options = {}, binding = {}) {
       document.getElementById(id)?.remove();
       document.body.append(Object.assign(document.createElement('div'), { id, className: 'toast-container' }));
     }
-    w.yuvomi = { showToast: (await import(paths.toasts)).showToast };
     const panel = document.createElement('div');
     panel.style.cssText = 'position: relative; min-height: 600px';
     panel.onkeydown = (e) => { w.__outside.push(e.key); };
     root.append(panel);
     (await import(paths.draw)).draw(panel, mod.renderDocumentAttachField(opts));
     w.__field = mod.bindDocumentAttachField(panel, bind);
-  }, { toasts: '/utils/toast-show.js', draw: '/utils/lit-draw.js' }, options, binding);
+  }, { draw: '/utils/lit-draw.js' }, options, binding);
 }
 
 /** @param {string} key @param {Record<string, unknown>} [params] @returns {Promise<string>} */

@@ -12,6 +12,7 @@
 
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
+import { revokeConnections } from '../../oauth/revoke.ts';
 import { runExternalJob } from '../../utils/restore-state.js';
 import { createLogger } from '../../logger.js';
 import { memberEmail } from '../../services/member-email.js';
@@ -275,6 +276,9 @@ export function createResetRoutes({ passwordResetLimiter, accountLimits }: { pas
         if (!resetService.redeemToken(current, token)) return false;
         if (!accountAcceptsReset(current, userId)) return false;
         const removedPasskeys = passkeys.revokeAll(current, userId);
+        // AI app connections end with the old password or the new one is not set
+        // (#4197): what comes after the transaction may fail.
+        revokeConnections(current, { userId });
         renewFeedAddresses(current, userId);
         current.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
         // Lueckenlos (#3002): dass die Passkeys mit fielen, steht eigens im Verlauf.
@@ -287,9 +291,10 @@ export function createResetRoutes({ passwordResetLimiter, accountLimits }: { pas
       }
       const { username } = current.prepare('SELECT username FROM users WHERE id = ?').get(userId);
       accountLimits.clearSignInPassword(username);
-      // Best-effort: invalidate existing sessions for this user.
+      // Best-effort: invalidate existing sessions for this user. The new password
+      // stands, so the answer does too, but not without a line in the log.
       try { invalidateUserSessions(userId, null as any, current); }
-      catch { /* sessions table may not exist in tests */ }
+      catch (err) { log.error('Ending the sessions after a password reset failed:', (err as Error).message); }
       res.json({ data: { ok: true } });
       sendSignInChange(current, userId, 'password_changed', req.get('X-Push-Subscription-Fingerprint'));
     });

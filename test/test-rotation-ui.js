@@ -472,6 +472,15 @@ test('die Rotationszeile steht direkt unter der Wiederholungszeile der Leseansic
   }
 });
 
+test('the read view names the reminder list of a synced task, and only of one (#3800)', () => {
+  const listRow = (/** @type {unknown} */ synced_list) => detail.renderTaskDetail(/** @type {any} */ ({ id: 7, title: 'A', status: 'open', synced_list }),
+    [], /** @type {any} */ ({ ...LESEKONTEXT, categories: [], onChanged() {} }))
+    .find((row) => row && 'label' in row && row.label === 'tasks.syncTargetLabel');
+  assert.equal(/** @type {any} */ (listRow({ id: 4, name: 'Garten', account_name: null })).value, 'Garten');
+  assert.equal(/** @type {any} */ (listRow({ id: 7, name: 'Privat', account_name: 'Arbeit' })).value, 'Privat · Arbeit');
+  for (const none of [null, undefined]) assert.equal(/** @type {any} */ (listRow(none)).value, '', 'an empty value draws no row');
+});
+
 // --------------------------------------------------------
 // 5. Umsortieren: Klick trifft die Reihung, die Reihung trifft den Pool
 // --------------------------------------------------------

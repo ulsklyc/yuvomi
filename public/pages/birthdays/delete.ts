@@ -7,6 +7,7 @@ import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { collapseRow } from '/utils/list-motion.ts';
+import { isBirthdayKind, normalizeYearlyDayKind } from '/shared/yearly-day-kinds.ts';
 import { state } from './state.ts';
 import { mayChangeBirthday } from './common.ts';
 import { updateBirthdayBadge } from './data.ts';
@@ -38,7 +39,7 @@ export function deleteBirthday(id: number) {
   collapseRow(row).then(() => { if (state._container === owner) renderList({ motion: true }); });
 
   scheduleUndoableDelete({
-    message: t('birthdays.deletedToast'),
+    message: t(isBirthdayKind(normalizeYearlyDayKind(birthday.kind)) ? 'birthdays.deletedToast' : 'birthdays.yearlyDayDeletedToast'),
     commit: async ({ keepalive }) => {
       try {
         await api.delete(`/birthdays/${id}`, { keepalive });

@@ -64,6 +64,7 @@ test('`?open=` oeffnet am Telefon das Blatt des Gegenstands', async () => {
   await withInventory({ split: false, search: '?open=7' }, ({ sheets }) => {
     assert.deepEqual(sheets.map((s) => s.title), ['Auto'], 'das Blatt des verlinkten Gegenstands geht auf');
     assert.equal(sheets[0].pane, undefined, 'als Blatt, nicht in der Spalte');
+    assert.equal(sheets[0].rowLayout, 'inline', 'R19: Label und Wert in einer Zeile (die Regel dazu: test:control-cascade)');
   });
 });
 

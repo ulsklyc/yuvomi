@@ -203,7 +203,13 @@ test('die Route setzt no-store selbst, nicht erst der /api-Rahmen', async () => 
   const { default: express } = await import('express');
   const { default: backupRouter } = await import('../server/routes/backup.js');
   const bare = express();
-  bare.use((req, _res, next) => { req.authUserId = 99; req.authRole = 'admin'; next(); });
+  const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
+  bare.use((/** @type {any} */ req, _res, next) => {
+    Object.assign(req, { authUserId: 99, authRole: 'admin', authMethod: 'session', authScopes: null });
+    // As requireAuth does; the account is neither a guest nor a display.
+    req.sessionModuleAccess = resolveRequestModuleAccess(/** @type {any} */ ({ prepare: () => ({ get: () => undefined }) }), req);
+    next();
+  });
   // Der echte Praefix: validateRequest() liest die Operation aus `req.baseUrl` (#2810).
   bare.use('/api/v1/backup', backupRouter);
   const server = bare.listen(0, '127.0.0.1');

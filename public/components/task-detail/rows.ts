@@ -16,7 +16,7 @@ import { parseRemindAtAsUtc } from '/utils/reminder-offset.ts';
 import { isSoloHousehold } from '/utils/household.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import {
-  FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS,
+  syncedListLabel, FALLBACK_CATEGORY, PRIORITY_LABELS, STATUS_LABELS,
   isArchived, catLabel, normalizeTagList,
   docMime, docHref, docIcon, formatDueDate, routineDueText, repeatsElsewhere,
 } from '/utils/task-fields.ts';
@@ -185,6 +185,8 @@ export function renderTaskDetail(task: DetailTask, reminders: TaskReminders = []
     // Server (rotationDetailRow erklaert, warum nur dort als Name).
     rotationDetailRow(task, ctx),
     { icon: 'folder', label: t('tasks.categoryLabel'), value: task.category && task.category !== FALLBACK_CATEGORY ? catLabel(task.category, ctx.categories) : '' },
+    // Where a synced task comes from (#3800); empty, and thus no row, for every other task.
+    { icon: 'list', label: t('tasks.syncTargetLabel'), value: task.synced_list ? syncedListLabel(task.synced_list) : '' },
     { icon: 'award', label: t('tasks.pointsLabel'), value: task.points ? String(task.points) : '' },
     { icon: 'tag', label: t('tasks.tagsLabel'), node: tagChipsNode(task.tags) },
     { icon: 'list-checks', label: t('tasks.subtasksLabel'), node: subtaskListNode(task, ctx) },

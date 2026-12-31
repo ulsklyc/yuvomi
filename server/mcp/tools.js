@@ -9,9 +9,15 @@
  *      Standardpunkte, die eigenen Kategorien des Haushalts, der Listenstand
  *      und der Sofort-Sync entstehen dort, und eine zweite Fassung davon wich
  *      von der App ab, sobald eine von beiden sich bewegte.
+ *      Die Werkzeuge fuer alltaegliche Aenderungen (#4173) stehen in
+ *      everyday-tools.ts, auch ihre lesenden gehen durch die Route.
  *   2. EINE generische OpenAPI-Brücke (`list_api_operations`, `get_api_operation`,
- *      `call_api_operation`), die jede dokumentierte REST-Operation erreichbar
- *      macht - ein Mechanismus statt hunderter handgepflegter Wrapper.
+ *      `read_api_operation`, `call_api_operation`), die jede dokumentierte
+ *      REST-Operation erreichbar macht - ein Mechanismus statt hunderter
+ *      handgepflegter Wrapper. `read_api_operation` ist davon der Teil, der nur
+ *      liest: GET unter /api/v1, ohne die drei Klassen auf READ_DENIED_PATHS
+ *      (Anmelde- und Verbindungswege, Antworten mit Zugangsdaten, die ganze
+ *      Datenbank).
  *   Beide Schreibwege nutzen denselben authentifizierten Loopback
  *   (`internalApiRequest`: `fetch` → eigener HTTP-Server) und erben exakt die
  *   Rechte des aufrufenden Tokens; Rollen-, Scope- und CSRF-Prüfung greifen
@@ -30,8 +36,10 @@
 
 import * as v from '../api/formats.ts';
 import { readFileSync } from 'node:fs';
+import { posix } from 'node:path';
 import { buildOpenApiSpec } from '../openapi.js';
 import { authorize, visibleWhere } from '../authorize/index.ts';
+import { AI_SCOPE_MODULES, isAiScopeModule, tokenAllows } from '../scopes.js';
 import { todayKey } from '../utils/timezone.js';
 import { taskScopeNeedsToday, taskScopeWhere } from '../services/task-scope.js';
 import { getUpcomingEvents } from '../services/calendar-event-reader.js';
@@ -39,6 +47,7 @@ import { loadTagsFor, normalizeTags, tagKey } from '../utils/task-tags.js';
 import { TASK_PRIORITIES } from '../services/task-fields.js';
 import { readBindAddress, selfCallHost } from '../utils/bind-address.js';
 import { createLogger } from '../logger.js';
+import { createEverydayTools } from './everyday-tools.ts';
 
 const log = createLogger('MCP');
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
@@ -354,6 +363,13 @@ function listUpcomingEvents(db, actorId, args) {
     end_datetime: event.end_datetime,
     all_day: event.all_day,
     location: event.location,
+    // The marker of a series (#4173), with what the occurrence route needs. A
+    // moved occurrence carries its own `series_id` and `recurrence_id` below.
+    ...(event.is_occurrence_override || event.recurrence_rule ? {
+      is_recurring: true,
+      series_id: event.id,
+      recurrence_id: event.recurrence_identity,
+    } : {}),
     ...(event.is_occurrence_override ? {
       series_id: event.series_id,
       recurrence_id: event.recurrence_id,
@@ -542,6 +558,95 @@ function renderPath(path, pathParams = {}) {
   });
 }
 
+/**
+ * GET operations `read_api_operation` refuses. A named list, not "whatever has a
+ * side effect": the meal plan, birthdays and the budget derive rows while
+ * reading and are exactly what an assistant should read. Three classes are on
+ * it, because a tool with `readOnlyHint` may run without asking:
+ *   1. sign-in and connection flows, which belong into a browser (with the
+ *      status route of the SSO link),
+ *   2. answers that carry a credential (a masked or absent one does not count),
+ *   3. the whole database.
+ * An export of one module is none of them: module rights and scopes decide there.
+ * test:mcp-annotations holds every entry against the live OpenAPI spec, so a
+ * renamed route turns it red instead of silently opening.
+ * @type {ReadonlySet<string>}
+ */
+const READ_DENIED_PATHS = new Set([
+  // 1. Sign-in and connection flows.
+  '/api/v1/auth/oidc/start',
+  '/api/v1/auth/oidc/callback',
+  '/api/v1/auth/oidc/link',
+  '/api/v1/calendar/google/auth',
+  '/api/v1/calendar/google/callback',
+  '/api/v1/calendar/outlook/auth',
+  '/api/v1/calendar/outlook/callback',
+  '/api/v1/documents/storage/google-drive/auth',
+  '/api/v1/documents/storage/google-drive/callback',
+  // 2. Answers that carry a credential: the database key,
+  '/api/v1/backup/database-key',
+  // an ICS feed address: whoever has it reads the feed without signing in,
+  '/api/v1/calendar/feed',
+  '/api/v1/calendar/calendars',
+  '/api/v1/health/cycle/feed',
+  '/api/v1/birthdays/feed',
+  '/api/v1/inventory/deadlines-feed',
+  '/api/v1/meals/feed',
+  '/api/v1/schedule/feed',
+  '/api/v1/waste/feed',
+  // the address of someone else's service, with its secret often in the path: a
+  // subscribed calendar, a waste collection source, a Discord or Slack webhook.
+  '/api/v1/calendar/subscriptions',
+  '/api/v1/waste/sources',
+  '/api/v1/waste/sources/{id}',
+  '/api/v1/notifications/channels',
+  // 3. The whole database.
+  '/api/v1/backup/database',
+]);
+
+// The same list as patterns: a rendered path has a value where the entry has {id}.
+const READ_DENIED = [...READ_DENIED_PATHS]
+  .map((path) => new RegExp(`^${path.replace(/\{[^}]+\}/g, '[^/]+')}$`));
+
+/**
+ * Throws unless `read_api_operation` may read this path. Compared the way the
+ * request can arrive: Express ignores case and a trailing slash, and a reverse
+ * proxy behind MCP_INTERNAL_BASE_URL may decode the %2F of a parameter.
+ * @param {string} path template or rendered path
+ * @param {string} name operation as the message names it (never a parameter value)
+ */
+function assertReadablePath(path, name) {
+  const seen = posix.normalize(decodeURIComponent(path)).replace(/\/+$/, '').toLowerCase();
+  if (!seen.startsWith('/api/v1/')) {
+    throw new ToolError(`read_api_operation only reads operations under /api/v1, not ${name}.`);
+  }
+  if (READ_DENIED.some((denied) => denied.test(seen))) {
+    throw new ToolError(`${name} is not available through read_api_operation. Use the web interface.`);
+  }
+}
+
+/**
+ * The path `read_api_operation` requests; throws for everything it does not
+ * read, so nothing refused here ever reaches the loopback.
+ * @param {{ method: string, path: string }} operation
+ * @param {any} pathParams
+ * @returns {string}
+ */
+function readablePath(operation, pathParams) {
+  const name = `${operation.method} ${operation.path}`;
+  if (operation.method !== 'GET') {
+    throw new ToolError(`read_api_operation only runs GET operations, not ${name}. Use call_api_operation for it.`);
+  }
+  assertReadablePath(operation.path, name);
+  const path = renderPath(operation.path, pathParams);
+  // The request must go to exactly the route that was checked.
+  if (new URL(path, 'http://localhost').pathname !== path) {
+    throw new ToolError(`A path parameter of ${name} leads to a different route.`);
+  }
+  assertReadablePath(path, name);
+  return path;
+}
+
 function contentBytes(contentData) {
   let raw = String(contentData || '').trim();
   if (raw.startsWith('data:')) {
@@ -601,10 +706,26 @@ function jsonObjectArg(value, label) {
   return value;
 }
 
-function internalBaseUrl() {
+/**
+ * How a connected AI app signs an internal call in: headers for exactly this
+ * method and target (path and query), and `done` for when it is over.
+ * @typedef {(method: string, target: string) => { headers: Record<string, string>, done: () => void }} InternalPass
+ */
+
+/** Is this a connected AI app (#4197)? @param {any} actor */
+const isConnection = (actor) => actor?.connectionId != null;
+
+/**
+ * @param {{ direct?: boolean }} [options] `direct`: never by way of BASE_URL. For a
+ *   connected AI app that is always the public address, and its one-time pass has
+ *   no business in front of a proxy that may log it. An operator's own proxy for
+ *   Node (NODE_USE_ENV_PROXY) still applies, `fetch` follows it: NO_PROXY has to
+ *   name this address then.
+ */
+function internalBaseUrl({ direct = false } = {}) {
   return (
     process.env.MCP_INTERNAL_BASE_URL
-    || process.env.BASE_URL
+    || (direct ? '' : process.env.BASE_URL)
     // Dieselbe Adresse, auf der server/index.js lauscht: bindet der Server nur
     // an eine LAN-Adresse, ginge ein Aufruf an 127.0.0.1 ins Leere.
     || `http://${selfCallHost(readBindAddress(process.env.BIND_ADDRESS))}:${process.env.PORT || 3000}`
@@ -677,8 +798,21 @@ async function readCappedBinary(response, cap = MAX_BINARY_RESPONSE_BYTES) {
 const EXTRA_REQUEST_HEADERS = new Set(['idempotency-key']);
 
 /**
+ * The sign-in of one loopback call. A connected AI app gets its one-time pass and
+ * nothing that came in with its request; without a pass it signs in as nobody.
+ * @param {{ actor?: any, requestHeaders?: object, internalPass?: InternalPass }} ctx
+ * @param {string} method @param {URL} url
+ * @returns {{ headers: Record<string, string>, done: () => void }}
+ */
+function loopbackSignIn(ctx, method, url) {
+  if (!isConnection(ctx.actor)) return { headers: forwardedAuthHeaders(ctx), done: () => {} };
+  if (!ctx.internalPass) throw new Error('A connected AI app has no pass for an internal call.');
+  return ctx.internalPass(method, `${url.pathname}${url.search}`);
+}
+
+/**
  * Ein authentifizierter Loopback-Aufruf auf die eigene REST-API.
- * @param {{ requestHeaders?: object }} ctx
+ * @param {{ actor?: any, requestHeaders?: object, internalPass?: InternalPass }} ctx
  * @param {string} method
  * @param {string} path
  * @param {{ query?: object, payload?: any, contentData?: string, contentType?: string, headers?: object }} [options]
@@ -688,7 +822,8 @@ const EXTRA_REQUEST_HEADERS = new Set(['idempotency-key']);
 async function internalApiRequest(ctx, method, path, {
   query, payload, contentData, contentType, headers: extraHeaders,
 } = {}) {
-  const url = new URL(path, `${internalBaseUrl()}/`);
+  const direct = isConnection(ctx.actor);
+  const url = new URL(path, `${internalBaseUrl({ direct })}/`);
   for (const [key, value] of Object.entries(query || {})) {
     if (value === undefined || value === null) continue;
     if (Array.isArray(value)) {
@@ -706,8 +841,10 @@ async function internalApiRequest(ctx, method, path, {
   for (const [name, value] of Object.entries(extraHeaders || {})) {
     if (EXTRA_REQUEST_HEADERS.has(name.toLowerCase())) allowed[name] = value;
   }
-  const headers = { ...allowed, ...forwardedAuthHeaders(ctx) };
-  const options = { method, headers };
+  /** @type {Record<string, string>} */
+  const headers = { ...allowed };
+  /** @type {RequestInit} */
+  const options = { method, headers, ...(direct ? { redirect: 'error' } : {}) };
   if (contentData !== undefined && contentData !== null) {
     options.body = contentBytes(contentData);
     headers['Content-Type'] = contentType || 'application/octet-stream';
@@ -729,10 +866,12 @@ async function internalApiRequest(ctx, method, path, {
   // Zugangsdaten aus der URL, und keine Koepfe - die tragen das weitergereichte
   // Token oder den Session-Cookie. Pfad und Query der Anfrage bleiben draussen.
   let response;
+  const signIn = loopbackSignIn(ctx, method, url);
+  Object.assign(headers, signIn.headers);
   try {
     response = await fetch(url, options);
   } catch (cause) {
-    const base = new URL(`${internalBaseUrl()}/`);
+    const base = new URL(`${internalBaseUrl({ direct })}/`);
     base.username = '';
     base.password = '';
     base.search = '';
@@ -750,6 +889,12 @@ async function internalApiRequest(ctx, method, path, {
       + '(for example http://127.0.0.1:3000).',
       { cause },
     );
+  } finally {
+    signIn.done();
+  }
+  if (direct && response.status === 401) {
+    throw new ToolError('Yuvomi did not accept its own internal request. Either this connection has just ended, or '
+      + 'the request did not arrive as it was sent: then set MCP_INTERNAL_BASE_URL to an address without a proxy in between.');
   }
   const responseContentType = response.headers.get('content-type') || '';
   let data;
@@ -794,16 +939,28 @@ async function internalApiRequest(ctx, method, path, {
 // aus server/authorize/ (`actorFromRequest`), die Handler lesen `actor.userId`.
 // --------------------------------------------------------
 
-// One wording for all three write tools (#2616): the same promise, so a client
+// One wording for every creating tool (#2616): the same promise, so a client
 // that learned it on one tool can use it on the next.
 const IDEMPOTENCY_KEY_SCHEMA = {
   type: 'string',
   description: 'Optional retry safety: repeating the call with the same key does not create a second row but returns the first answer. Printable ASCII, at most 255 characters. Leave it out and every call creates its own row; reusing a key for different content is an error.',
 };
 
+// Hints for the client (MCP ToolAnnotations): may this run without asking? They
+// describe and never decide - scopes, module rights and roles do that. All four
+// are always set, because the defaults of the spec are the alarming ones
+// (destructive and open world). `openWorldHint` is true where a call can leave
+// the instance: a new event or shopping item may sync to a connected account,
+// and some GET routes ask an outside service (weather, geocoding).
+const READS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+// Not idempotent: `idempotency_key` is optional, without it a repeat adds a row.
+const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
 const CORE_TOOLS = [
   {
     name: 'list_tasks',
+    title: 'List tasks',
+    annotations: READS,
     description: 'List the family\'s current top-level tasks (open by default). Optionally filter by status and tags. Each task carries its tags; tags are free-form labels mirrored from CalDAV task lists and are distinct from the single category a task has. A task with is_routine true is a routine: with a due date in the past it waits to be done and is not overdue.',
     scope: { module: 'tasks', access: 'read' },
     inputSchema: {
@@ -822,6 +979,8 @@ const CORE_TOOLS = [
   },
   {
     name: 'create_task',
+    title: 'Create task',
+    annotations: ADDS,
     description: 'Create a new task on the family planner.',
     scope: { module: 'tasks', access: 'write' },
     inputSchema: {
@@ -849,6 +1008,8 @@ const CORE_TOOLS = [
   },
   {
     name: 'list_shopping_items',
+    title: 'List shopping items',
+    annotations: READS,
     description: 'List shopping items across all lists (unchecked by default).',
     scope: { module: 'shopping', access: 'read' },
     inputSchema: {
@@ -861,6 +1022,8 @@ const CORE_TOOLS = [
   },
   {
     name: 'add_shopping_item',
+    title: 'Add shopping item',
+    annotations: { ...ADDS, openWorldHint: true },
     description: 'Add an item to a shopping list. Uses the first list if none is named.',
     scope: { module: 'shopping', access: 'write' },
     inputSchema: {
@@ -878,7 +1041,9 @@ const CORE_TOOLS = [
   },
   {
     name: 'list_upcoming_events',
-    description: 'List upcoming calendar events from today onward.',
+    title: 'List upcoming events',
+    annotations: READS,
+    description: 'List upcoming calendar events from today onward. An event with is_recurring true is one occurrence of a series: every occurrence has its own recurrence_id, and series_id is shared by all of them. An event without is_recurring stands alone. Pass id and recurrence_id on to update_event to change just that occurrence. A synced series may refuse that: then tell the user, and never change the whole series instead.',
     scope: { module: 'calendar', access: 'read' },
     inputSchema: {
       type: 'object',
@@ -890,6 +1055,8 @@ const CORE_TOOLS = [
   },
   {
     name: 'create_event',
+    title: 'Create calendar event',
+    annotations: { ...ADDS, openWorldHint: true },
     description: 'Create a calendar event.',
     scope: { module: 'calendar', access: 'write' },
     inputSchema: {
@@ -914,7 +1081,9 @@ const CORE_TOOLS = [
 const OPENAPI_TOOLS = [
   {
     name: 'list_api_operations',
-    description: 'List Yuvomi REST API operations reachable through call_api_operation.',
+    title: 'List API operations',
+    annotations: READS,
+    description: 'List the Yuvomi REST API operations. Run a GET operation with read_api_operation, any other with call_api_operation.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -946,6 +1115,8 @@ const OPENAPI_TOOLS = [
   },
   {
     name: 'get_api_operation',
+    title: 'Get API operation details',
+    annotations: READS,
     description: 'Return OpenAPI metadata for one Yuvomi API operation key.',
     inputSchema: {
       type: 'object',
@@ -957,7 +1128,37 @@ const OPENAPI_TOOLS = [
     handler: (_ctx, args) => publicOperationView(resolveOpenApiOperation(args), true),
   },
   {
+    name: 'read_api_operation',
+    title: 'Read from the API',
+    annotations: { ...READS, openWorldHint: true },
+    description: 'Read from the Yuvomi REST API: runs a GET operation under /api/v1 from the live OpenAPI spec and never sends a request body. Runs with the permissions of the authenticated MCP token. Sign-in and account connection redirects are not available here, nor are routes that answer with a secret: calendar feed and subscription addresses, waste sources, notification channels, the database download and its key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        operation_key: { type: 'string', description: 'Operation key returned by list_api_operations.' },
+        method: { type: 'string', description: 'Always GET, used with path when operation_key is omitted.' },
+        path: { type: 'string', description: 'OpenAPI path, used with method when operation_key is omitted.' },
+        path_params: { type: 'object', description: 'Values for path template parameters.' },
+        query: { type: 'object', description: 'Query string parameters.' },
+      },
+    },
+    handler: (/** @type {{ requestHeaders?: object }} */ ctx, /** @type {any} */ args) => {
+      const path = readablePath(resolveOpenApiOperation(args), jsonObjectArg(args.path_params, 'path_params'));
+      const query = jsonObjectArg(args.query, 'query');
+      // The one switch that turns a GET into a write: `refresh` replaces the
+      // stored calendar selection of an account with what its server answers,
+      // and a calendar missing there for a moment loses its sync setting. The key is refused in
+      // every spelling, whatever its value.
+      if (Object.keys(query).some((key) => /^refresh(\[|$)/i.test(key))) {
+        throw new ToolError('read_api_operation does not take "refresh": it stores what the other server answers. Leave it out to read the stored list, or use call_api_operation.');
+      }
+      return internalApiRequest(ctx, 'GET', path, { query });
+    },
+  },
+  {
     name: 'call_api_operation',
+    title: 'Call any API operation',
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     description: 'Call any Yuvomi REST API operation from the live OpenAPI spec. Runs with the permissions of the authenticated MCP token — admin-only routes require an admin token.',
     inputSchema: {
       type: 'object',
@@ -1014,10 +1215,28 @@ const CALL_API_ARGUMENTS = new Set(Object.keys(
   OPENAPI_TOOLS.find((tool) => tool.name === 'call_api_operation').inputSchema.properties,
 ));
 
-const ALL_TOOLS = [...CORE_TOOLS, ...OPENAPI_TOOLS];
+// The tools for everyday changes (#4173) live in their own file and get what
+// they share with this one handed in: an import back would be a cycle.
+const EVERYDAY_TOOLS = createEverydayTools({
+  internalApiRequest, ToolError, pickFields, passedFields, asText, idempotencyHeader,
+  IDEMPOTENCY_KEY_SCHEMA, READS, ADDS, TASK_FIELDS, ITEM_FIELDS, EVENT_FIELDS,
+  mayFind: (actor, module) => !isConnection(actor) || authorize(actor, 'read', { module }).allowed,
+});
+
+const ALL_TOOLS = [...CORE_TOOLS, ...EVERYDAY_TOOLS, ...OPENAPI_TOOLS];
+
+/**
+ * What a client sees of a registry entry - the one place that decides it.
+ * `title` stands twice on purpose: on the tool since MCP 2025-06-18, in
+ * `annotations` for a client that negotiated 2025-03-26.
+ * @param {(typeof ALL_TOOLS)[number]} tool
+ */
+function toolDefinition({ name, title, description, inputSchema, annotations }) {
+  return { name, title, description, inputSchema, annotations: { title, ...annotations } };
+}
 
 // Abgeleitet aus der Registry — keine getrennt zu pflegende Struktur.
-const TOOL_DEFINITIONS = ALL_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+const TOOL_DEFINITIONS = ALL_TOOLS.map(toolDefinition);
 const TOOL_MAP = new Map(ALL_TOOLS.map((t) => [t.name, t]));
 
 /**
@@ -1059,21 +1278,22 @@ function toolAllowed(actor, tool) {
   // zentral steht.
   //
   // WARUM VOR der Abkuerzung darunter, der Gast-Riegel aber dahinter bleibt:
-  // ohne `scope` sind `list_api_operations`, `get_api_operation` und
-  // `call_api_operation`. Der letzte laeuft ueber `internalApiRequest` in die
-  // REST-Schicht zurueck und traegt damit deren Gates - fuer einen
-  // Ausgaben-Gast IST das sein Weg zu /split-expenses ueber MCP, und ihn
-  // zuzumachen naehme echten Zugang weg (test-mcp.js haelt genau diese drei
-  // Namen fuer ihn fest). Ein Display hat dort nichts zu holen: seine vier
+  // ohne `scope` sind `list_api_operations`, `get_api_operation`,
+  // `read_api_operation` und `call_api_operation`. Die letzten zwei laufen ueber
+  // `internalApiRequest` in die REST-Schicht zurueck und tragen damit deren
+  // Gates - fuer einen Ausgaben-Gast IST das sein Weg zu /split-expenses ueber
+  // MCP, und ihn zuzumachen naehme echten Zugang weg (test-mcp.js haelt genau
+  // diese vier Namen fuer ihn fest). Ein Display hat dort nichts zu holen: seine vier
   // Lesemodule erreicht es ueber REST, und einen Integrationskanal braucht ein
   // Geraet an der Wand nicht.
   //
-  // OFFEN UND NICHT HIER ENTSCHIEDEN: dass ein Gast ueber die beiden anderen
+  // OFFEN UND NICHT HIER ENTSCHIEDEN: dass ein Gast ueber die ersten beiden
   // den vollstaendigen OpenAPI-Katalog liest, obwohl `/openapi.json` ueber REST
   // administratorgesperrt ist. Das ist ein eigener Befund, aelter als #1208.
   // `unresolved`: a lookup that decides the kind failed or contradicts the other
   // (server/authorize/) - closed like a display, as the old lookups said true then.
   if (actor && (actor.kind === 'display' || actor.unresolved)) return false;
+  if (isConnection(actor)) return connectionMayUse(actor, tool);
   if (!tool.scope) return true;
   // Gast-Konten für geteilte Ausgaben erreichen unter /api/v1 nur
   // /split-expenses; kein Kern-Tool liegt dort, also alle gesperrt.
@@ -1088,20 +1308,48 @@ function toolAllowed(actor, tool) {
 }
 
 /**
+ * A connected AI app reaches the tools of the modules it can be given, each with
+ * its scope and the right of the person, and `search` as soon as one of these
+ * modules may be read. A tool without a scope is the bridge to the whole API: never.
+ * @param {any} actor @param {any} tool
+ */
+function connectionMayUse(actor, tool) {
+  if (actor.kind !== 'token' || !tool.scope) return false;
+  const { module, access } = tool.scope;
+  if (module === 'search') return AI_SCOPE_MODULES.some((key) => authorize(actor, 'read', { module: key }).allowed);
+  return isAiScopeModule(module) && authorize(actor, access, { module }).allowed;
+}
+
+/**
+ * The scope a connected AI app would have to ask for to use this tool. Null when
+ * it has it, and when asking would not help: the person may not do it either, or
+ * no app can be given it.
+ * @param {any} actor @param {unknown} name
+ * @returns {string|null}
+ */
+function missingToolScope(actor, name) {
+  const tool = /** @type {any} */ (typeof name === 'string' ? TOOL_MAP.get(name) : undefined);
+  const scope = tool?.scope;
+  if (!scope || !isAiScopeModule(scope.module) || tokenAllows(actor.scopes, scope.module, scope.access)) return null;
+  if (!authorize({ ...actor, scopes: null }, scope.access, { module: scope.module }).allowed) return null;
+  return `${scope.module}:${scope.access}`;
+}
+
+/**
  * Tool-Definitionen für `tools/list`, gefiltert auf das, was der Akteur wirklich
  * aufrufen darf — ein LLM sieht kein Tool, das ihm der nächste Aufruf verweigert.
  * @param {{ kind?: string, userId?: number|null, role?: string|null, familyRole?: string|null, scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean }|null} actor
- * @returns {Array<{ name: string, description: string, inputSchema: object }>}
+ * @returns {ReturnType<typeof toolDefinition>[]}
  */
 function listToolDefinitions(actor = null) {
   return ALL_TOOLS
     .filter((tool) => toolAllowed(actor, tool))
-    .map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+    .map(toolDefinition);
 }
 
 /**
  * Führt ein Tool aus.
- * @param {{ db: object, actor: { kind?: string, userId: number|null, role?: string|null, familyRole?: string|null, scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean }, requestHeaders?: object }} ctx
+ * @param {{ db: object, actor: { kind?: string, userId: number|null, role?: string|null, familyRole?: string|null, scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean, connectionId?: number }, requestHeaders?: object, internalPass?: InternalPass }} ctx
  * @param {string} name  - Tool-Name
  * @param {object} args  - Tool-Argumente
  * @returns {Promise<any>} rohes Ergebnis (wird vom Protokoll-Layer serialisiert)
@@ -1119,4 +1367,4 @@ async function callTool(ctx, name, args = {}) {
   return tool.handler(ctx, args || {});
 }
 
-export { TOOL_DEFINITIONS, listToolDefinitions, callTool, ToolError, MAX_IDEMPOTENCY_KEY_LENGTH };
+export { READ_DENIED_PATHS, TOOL_DEFINITIONS, listToolDefinitions, callTool, missingToolScope, ToolError, MAX_IDEMPOTENCY_KEY_LENGTH };

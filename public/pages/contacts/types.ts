@@ -33,6 +33,8 @@ export interface ContactAddress {
 export interface Contact {
   id: number;
   name: string;
+  /** The name as the household wants it shown (#3791); read it through shownName() (common.ts). */
+  display_name?: string;
   category: string;
   phone?: string | null;
   email?: string | null;

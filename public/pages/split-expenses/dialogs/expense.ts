@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.ts';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view/index.ts';
 import { t } from '/i18n.js';
@@ -20,7 +22,7 @@ import { idempotentHeaders } from '/utils/health-meds.ts';
 import { amountFieldHtml } from '/utils/amount-field.ts';
 import { keptConversion } from '/utils/split-conversion.ts';
 import { state, splitHooks, splitState } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly, subcategoryLabel, wireSubcategory } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, loadedGroupId, money, readOnly, reportFailure, subcategoryLabel, wireSubcategory } from '../common.ts';
 import { rememberGroup } from '../last-group.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, loadGroups, pendingExpenseDeletes, refreshDashboard, showGroup } from '../data.ts';
@@ -252,7 +254,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         if (reportSplitProblem(panel)) return;
         const form = panel.querySelector<HTMLFormElement>('#split-expense-form')!;
@@ -305,12 +307,12 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
           if (isEdit) throw err;
           save.disabled = false;
           if (groupSelect) groupSelect.disabled = false;
-          showToast(errorSentence(err), 'danger');
+          reportFailure(err);
           return;
         }
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         try {
           if (groupSelect) await pageToGroup(groupId, members);
@@ -347,7 +349,7 @@ function wireHandoverGroup(panel: HTMLElement, offered: SplitGroup[], redrawPart
     } catch (err) {
       // A later choice counts instead, and a closed dialog has nothing to say.
       if (own !== request || !select.isConnected) return;
-      showToast(errorSentence(err), 'danger');
+      reportFailure(err);
       select.value = shown;
       save.disabled = false;
       return;

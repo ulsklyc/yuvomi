@@ -9,6 +9,7 @@ import { hashPassword, normalizePassword } from '../../utils/password.js';
 import { collectErrors, date as validateDate, id as validateId, str, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { isAdminRequest, isScopedCredential, refuseScopedCredential, sendScopeRefused } from '../../middleware/require-admin.js';
 import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
+import { contactNamer } from '../../services/contact-names.ts';
 import { nextRunNotBefore } from '../../services/split-expenses-scheduler.js';
 import { usableBookingSql } from '../../services/split-expenses.js';
 import { CURRENCY_CODES } from '../../../public/shared/currency-codes.ts';
@@ -311,16 +312,22 @@ function registerGroupMemberRoutes(router: any) {
       // Nur Tag und Monat bekannt (#2095): birth_date traegt dann 2000.
       birth_year_unknown: readsBirthdays && row.birth_year_unknown === 1,
     }));
+    const names = contactNamer(db.get());
     const contacts = mayWriteModule(req, 'contacts') ? db.get().prepare(`
     SELECT 'contact' AS source, NULL AS user_id, c.id AS contact_id, c.name AS display_name,
            NULL AS username, '#2563EB' AS avatar_color, 'other' AS family_role,
            c.phone, c.email, c.birthday AS birth_date, c.birthday_year_unknown AS birth_year_unknown,
-           0 AS in_group, NULL AS group_role
+           0 AS in_group, NULL AS group_role,
+           c.first_name, c.middle_name, c.last_name
     FROM contacts c
     WHERE c.family_user_id IS NULL
     ORDER BY c.name COLLATE NOCASE ASC
-  `).all().map((row: any) => ({ ...row, birth_year_unknown: row.birth_year_unknown === 1 })) : [];
-    res.json({ data: [...visiblePeople, ...contacts] });
+  `).all().map(({ first_name, middle_name, last_name, ...row }: any) => ({
+      ...row,
+      display_name: names.shown({ name: row.display_name, first_name, middle_name, last_name }),
+      birth_year_unknown: row.birth_year_unknown === 1,
+    })) : [];
+    res.json({ data: [...visiblePeople, ...names.sorted(contacts, 'display_name')] });
   });
 
   router.post('/groups/:id/members', validateRequest(), async (req: any, res: any) => {

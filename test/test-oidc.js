@@ -192,6 +192,8 @@ function buildOidcTestDb({ withAdmin = false } = {}) {
     CREATE TABLE api_tokens (kind TEXT, subject_user_id INTEGER, revoked_at TEXT);
     CREATE TABLE device_pairing_codes (user_id INTEGER, used_at TEXT);
     CREATE TABLE password_resets (user_id INTEGER);
+    CREATE TABLE oauth_connections (id INTEGER PRIMARY KEY, user_id INTEGER, grant_hash TEXT, created_at TEXT, last_used_at TEXT, revoked_at TEXT);
+    CREATE TABLE oauth_records (connection_id INTEGER, grant_hash TEXT);
   `);
   // Der Verlauf der Anmeldemethoden (#3002): Verknuepfen und Loesen schreiben
   // dorthin. Aus der echten Migration, keine Handkopie.
@@ -845,32 +847,8 @@ test('nur der ausdrueckliche Wert "false" schaltet ab', () => {
   }
 });
 
-test('der abgewiesene Fall bekommt einen eigenen Grund, keine Sammelmeldung', () => {
-  // Regel ueber die Quelle: die Anmeldeseite warf bis #654 JEDEN oidc_-Fehler in
-  // dieselbe Meldung ("SSO-Anmeldung fehlgeschlagen"). Fuer diesen Fall ist die
-  // falsch - beim Anbieter hat alles funktioniert, hier fehlt das Konto - und
-  // wer sie liest, sucht den Fehler bei seinem Passwort statt bei seinem Admin.
-  // Dass der Callback diesen Grund nennt, prueft test-staff-sign-in.js am
-  // echten Callback ("SSO bei abgeschalteter Selbstanlage").
-  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
-
-  assert(login.includes('oidc_signup_disabled') && login.includes('ssoNoAccount'),
-    'die Anmeldeseite kennt den Grund nicht und zeigt weiter die Sammelmeldung');
-});
-
-test('die beiden Absagen der E-Mail-Verknuepfung haben eigene, uebersetzte Meldungen (GHSA-6pmj-w42g-g6qv)', () => {
-  // "SSO-Anmeldung fehlgeschlagen, bitte erneut versuchen" liesse den Nutzer
-  // einen Weg wiederholen, der genauso endet. Jede Absage nennt den Ausweg.
-  const login = readFileSync(new URL('../public/pages/login/index.ts', import.meta.url), 'utf8');
-  for (const [reason, key] of [['oidc_email_ambiguous', 'ssoEmailAmbiguous'], ['oidc_link_required', 'ssoLinkRequired']]) {
-    assert(new RegExp(`\\['${reason}', \\(\\) => t\\('login\\.${key}'\\)\\]`).test(login),
-      `die Anmeldeseite bildet ${reason} nicht auf login.${key} ab`);
-    for (const file of readdirSync(new URL('../public/locales/', import.meta.url)).filter((f) => f.endsWith('.json'))) {
-      const locale = JSON.parse(readFileSync(new URL(`../public/locales/${file}`, import.meta.url), 'utf8'));
-      assert(typeof locale.login?.[key] === 'string' && locale.login[key].length > 0, `${file}: login.${key} fehlt`);
-    }
-  }
-});
+// Was die Anmeldeseite zu den Absagen des Callbacks sagt (`?error=oidc_...`), misst
+// test-auth-pages-ui.js an der gezeichneten Seite.
 
 // ─── Verknuepfen und Loesen (#832) ────────────────────────────────────────────
 //

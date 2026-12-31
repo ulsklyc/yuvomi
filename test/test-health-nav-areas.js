@@ -249,6 +249,36 @@ const fastenSeite = ({ active = null, history = [FASTEN], canWrite = true } = {}
 /** Das "..." des Rings; jede Verlaufszeile hat ihr eigenes (#1800). */
 const menuePunkte = (/** @type {FakeEl} */ panel) => panel.querySelectorAll('#fasting-more-menu .popover-menu__item[data-action]').map((b) => b.getAttribute('data-action'));
 
+test('#1506: a list without rows speaks one form in every area - the quiet row of the card', async () => {
+  const report = (/** @type {number} */ id, /** @type {number} */ age, /** @type {unknown[]} */ results) => ({ id, user_id: 1, report_date: addLocalDays(heuteKey(), -age), results });
+  const one = { id: 5, analyte: 'Ferritin', value: 41, unit: 'ng/ml' };
+  /** @param {FakeEl} panel @param {string} text @param {string} where */
+  const quietRow = (panel, text, where) => {
+    const rows = panel.querySelectorAll('.card-empty-row').filter((el) => el.textContent.trim() === text);
+    assert.equal(rows.length, 1, `${where}: the quiet row says it`);
+    assert.equal(panel.querySelectorAll('.empty-state--compact, .empty-hint').length, 0, `${where}: no second form`);
+  };
+  await withHealth({ route: '/health/labs', width: 1280, answers: { '/health/labs': { data: [report(1, 3, [])] } } }, ({ container }) => {
+    quietRow(panelVon(container, '/health/labs'), 'health.labs.noAnalytes', 'a report without results');
+  });
+  await withHealth({ route: '/health/labs', width: 1280, answers: { '/health/labs': { data: [report(1, 3, [one])] } } }, ({ container }) => {
+    quietRow(panelVon(container, '/health/labs'), 'health.labs.trend.tooFew', 'a trend of one report');
+  });
+  // The filter of the history leaves no row: the history itself is there.
+  const seite = fastenSeite();
+  await withHealth(seite, async ({ container }) => {
+    await zug();
+    const panel = panelVon(container, '/health/fasting');
+    assert.equal(panel.querySelectorAll('.fasting-history__row').length, 1, 'reach: a history to filter');
+    seite.answers['/health/fasting/state'].data.history = [];
+    const from = /** @type {FakeEl} */ (panel.querySelector('[data-fasting-from]'));
+    from.value = '2026-07-01';
+    /** @type {FakeEl} */ (panel.querySelector('[data-fasting-filters]')).dispatchEvent({ type: 'change', bubbles: true });
+    await zug();
+    quietRow(panel, 'health.fasting.noHistory', 'a filter without a hit');
+  });
+});
+
 test('R23 D14 + R24 E9: Fasten - der FAB startet, der Ring traegt keinen Startknopf, Nachtragen steht an EINER Stelle', async () => {
   // Leer: der Nachtrag ist die Aktion des Leerzustands, nicht ein Menuepunkt.
   await withHealth(fastenSeite({ history: [] }), async ({ container }) => {
@@ -409,6 +439,14 @@ test('R24 G5 P2-4/P3-6: Pflichtfeld zuerst, Seltenes gefaltet und benannt, ein L
         await zug();
         assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', `${bereich}: Bearbeiten am Finger der Titel`);
       }
+      // Die Art der Aktivitaet ist eine Pflicht-AUSWAHL: der Dialog nennt sie, die Regel suchte Tippfelder.
+      health.openActivityModal(null);
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, '#activity-type');
+      assert.equal(formular(opened).panel.querySelector('#activity-type')?.tagName, 'SELECT', 'Reichweite: das genannte Feld steht im Dialog');
+      health.openActivityModal(/** @type {Parameters<typeof health.openActivityModal>[0]} */ (/** @type {unknown} */ ({ id: 5, user_id: 1, type: 'walk', performed_at: `${heuteKey()}T08:00` })));
+      await zug();
+      assert.equal(/** @type {ModalOpts} */ (opened.at(-1)).initialFocus, 'edit', 'Aktivitaet bearbeiten: am Finger der Titel');
     });
   }
   // Naehrwerte ohne Eintrag und ohne Ziel: nur der Leerzustand des Bereichs.
@@ -774,6 +812,29 @@ test('2c-6: formRowsTemplate/formRowTemplate/formCompositeTemplate zeichnen dass
     norm(formRowsHtml([formRowHtml(zeile)], { className: 'x-traeger' })), 'der Traeger');
 });
 
+test('R19: Aktivitaet und Naehrwerte stehen in Formularzeilen, hoechstens die Notiz als Feld; das Medikament schaltet mit Schaltern', async () => {
+  await withHealth({ route: '/health/meds', width: 1280 }, async ({ opened }) => {
+    const gezeichnet = async (/** @type {() => unknown} */ oeffne) => {
+      const vorher = opened.length;
+      oeffne();
+      await zug();
+      assert.equal(opened.length, vorher + 1, 'Reichweite: der Dialog oeffnet');
+      return formular([{ .../** @type {ModalOpts} */ (opened.at(-1)), onSave: undefined }]).panel;
+    };
+    for (const [name, oeffne] of /** @type {[string, () => unknown][]} */ ([
+      ['activity', () => health.openActivityModal(null)], ['nutrition', () => health.openNutritionModal(null)], ['nutrition-target', () => health.openNutritionTargetModal()],
+    ])) {
+      const panel = await gezeichnet(oeffne);
+      assert.ok(panel.querySelectorAll('.form-rows > .form-row').length >= 2, `${name}: Zeilen im Traeger`);
+      assert.equal(panel.querySelectorAll('.modal-grid').length, 0, `${name}: kein Raster gestapelter Felder`);
+      const felder = panel.querySelectorAll('.form-field').filter((el) => !el.closest('.form-rows'));
+      assert.ok(felder.length <= 1, `${name}: ${felder.length} Felder unter ihrem Etikett`);
+    }
+    const med = await gezeichnet(() => health.openMedModal(null));
+    assert.deepEqual(med.querySelectorAll('input[type="checkbox"]').map((el) => `${el.id} ${el.getAttribute('role')}`).sort(), ['med-active switch', 'med-prn switch']);
+  });
+});
+
 // #3501: the status lines of the area list are about the signed-in account
 // --------------------------------------------------------
 /**
@@ -868,4 +929,39 @@ test('#3501: without the own id the five lines stay empty instead of asking for 
       }
     });
   }
+});
+
+test('Zyklus: jedes Zeichnen ordnet die Tages-Logs genau einmal ihren Zyklen zu, und das naechste neu (#2361)', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-04-05T10:00:00Z') });
+  const { renderCycleShell } = await import('../public/pages/health/views/cycle.ts');
+  const perioden = ['2026-01-01', '2026-01-29', '2026-02-26', '2026-03-26'].map((start, i) => ({ id: i + 1, user_id: 1, start_date: start, end_date: addLocalDays(start, 4) }));
+  // Gezaehlt wird, nicht gestoppt: jede Rechnung liest die Symptome dieses Logs
+  // einmal, und der Aufrufstapel sagt, dass es die Zuordnung war.
+  let rechnungen = 0;
+  const logs = perioden.map((p, i) => ({
+    id: 90 + i, user_id: 1, log_date: addLocalDays(p.start_date, 1),
+    get symptoms() {
+      if (i === 0 && String(new Error().stack).includes('cycleHistory')) rechnungen += 1;
+      return [{ key: 'cramps', intensity: 2 }, { key: 'headache' }];
+    },
+  }));
+  await withHealth({ route: '/health/cycle', width: 1280, answers: { '/health/cycle/periods': { data: perioden }, '/health/cycle/logs': { data: [] }, '/health/cycle/settings': { data: { enabled: 1 } } } }, async ({ container }) => {
+    const zeichnen = async (/** @type {Record<string, unknown>} */ stand) => { health.setViewStateForTest('cycle', stand); rechnungen = 0; renderCycleShell(); await settle(); };
+    await zeichnen({ logs });
+    assert.ok(container.querySelector('[data-likelihood-symptom]'), 'Reichweite: die Auswahl unter dem Kalender steht');
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die Trends zeigen ein Muster');
+    assert.equal(rechnungen, 1, 'PMS-Fenster, Blase, Auswahl, Trends und Schmerzkachel lesen aus derselben Rechnung');
+    await zeichnen({ likelihoodSymptom: 'cramps' });
+    assert.ok(container.querySelector('.cycle-likelihood__sentence'), 'Reichweite: ein Symptom ist gewaehlt');
+    assert.equal(rechnungen, 1, 'auch mit gewaehltem Symptom, und wieder frisch gerechnet');
+    assert.ok(container.querySelector('[data-action="cycle-settings"]'), 'Reichweite: eigene Ansicht, PMS-Fenster und Blase rechnen mit');
+    await zeichnen({ settings: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2026-10-01' } });
+    assert.ok(container.querySelector('.cycle-preg__week'), 'Reichweite: die Schwangerschaft zeichnet ihren eigenen Zweig');
+    assert.equal(rechnungen, 1, 'der Zweig der Schwangerschaft reicht dieselbe Rechnung weiter');
+    await zeichnen({ settings: { enabled: 1 }, personId: 2 });
+    assert.ok(container.querySelector('.cycle-pattern'), 'Reichweite: die fremde Ansicht zeigt Muster');
+    assert.equal(rechnungen, 1, 'fremde Ansicht');
+    await zeichnen({ logs: [], likelihoodSymptom: null, personId: 1 });
+    assert.equal(container.querySelector('[data-likelihood-symptom]'), null, 'kein Rest vom vorigen Stand');
+  });
 });

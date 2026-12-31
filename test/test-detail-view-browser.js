@@ -22,7 +22,8 @@ import { appStylesheets } from './page-golden.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODULE = '/components/detail-view/index.js';
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.js';
+const FOCUS = '/components/dialog-focus.js';
 const MARKUP = '<img src=x onerror="window.__xss=1">&amp;';
 const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
@@ -429,7 +430,7 @@ test('popover: a click beside it only closes it, a click inside does not', async
   await components.page.click('#other');
   assert.deepEqual([await isOpen(), await log()], [false, [['closed']]]);
   assert.notEqual(await focused(), 'anchor', 'who clicks elsewhere is not pulled back');
-  await components.page.evaluate(async (path) => { (await import(path)).refocusAfterRender(); }, MODAL);
+  await components.page.evaluate(async (path) => { (await import(path)).refocusAfterRender(); }, FOCUS);
   assert.notEqual(await focused(), 'anchor', 'nor by the redraw after it');
   await components.page.click('#other');
   assert.deepEqual((await log()).at(-1), ['other'], 'the next click works again');
@@ -459,7 +460,7 @@ test('popover: a click on nothing drops the way back that an earlier close left'
   const spot = await components.page.evaluate(() => ({ x: innerWidth - 20, y: innerHeight - 20 }));
   await components.page.mouse.click(spot.x, spot.y);
   assert.deepEqual([await isOpen(), await components.page.evaluate(() => document.activeElement === document.body)], [false, true]);
-  await components.page.evaluate(async (path) => { (await import(path)).refocusAfterRender(); }, MODAL);
+  await components.page.evaluate(async (path) => { (await import(path)).refocusAfterRender(); }, FOCUS);
   assert.equal(await components.page.evaluate(() => document.activeElement === document.body), true, 'the redraw after it pulls nobody back');
 });
 

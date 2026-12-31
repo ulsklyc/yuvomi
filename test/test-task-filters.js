@@ -990,6 +990,7 @@ test('E13: die Aufgaben reichen ihren Filterknopf als Anker herein', async () =>
     try { panel = tasks.openTaskFilters(/** @type {any} */ (container)); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
     assert.equal(panel, env.pop, 'openTaskFilters oeffnet am Desktop das Popover');
     assert.equal(btn.attrs['aria-expanded'], 'true', 'am Knopf #tasks-filter-btn');
+    assert.match(env.pop.html, /data-filter-sheet-reset>common\.filtersResetDefault</, 'der eine Reset-Text aller Blaetter (D2)');
     assert.deepEqual(env.modals, []);
   });
 });
@@ -1304,4 +1305,50 @@ test('ein gesperrter Speicher bricht weder das Merken noch das Wiederherstellen'
     globalThis.localStorage = echt;
     tasks.state.groupMode = 'category';
   }
+});
+
+// ---------------------------------------------------------------------------
+// The reminder list a synced task comes from (#3800)
+// ---------------------------------------------------------------------------
+
+const LISTS = [{ id: 4, name: 'Garten', account_name: null }, { id: 7, name: 'Privat', account_name: 'Arbeit' }, { id: 9, name: 'Privat', account_name: 'Zuhause' }];
+/** The group of the reminder lists, or undefined. */
+const listGroup = () => tasks.filterSheetGroups().find((group) => group.heading === 'tasks.syncTargetLabel');
+
+test('the sheet offers the reminder lists, folded until one is chosen, and nothing without a sync (#3800)', () => {
+  baseState({ syncedLists: [] });
+  assert.equal(listGroup(), undefined, 'a household without a sync sees no new group');
+
+  tasks.state.syncedLists = LISTS;
+  assert.equal(listGroup().fold, 'closed');
+  const chips = select(parseHtml(listGroup().html), '[data-filter="synced_list"]');
+  assert.deepEqual(chips.map((chip) => [chip.getAttribute('data-value'), chip.textContent.trim()]),
+    [['4', 'Garten'], ['7', 'Privat · Arbeit'], ['9', 'Privat · Zuhause']]);
+
+  tasks.state.filters.synced_list = ['7'];
+  assert.equal(listGroup().fold, 'open', 'what filters is never hidden behind a fold');
+  assert.equal(tasks.activeFilterCount(), 1);
+  assert.deepEqual(new URLSearchParams(tasks.taskQuery().slice(1)).getAll('synced_list'), ['7']);
+});
+
+test('a saved set keeps its list, two lists of one name stay two sets, a list that is gone leaves it (#3800)', () => {
+  baseState({ syncedLists: LISTS });
+  tasks.saveRecentFilter({ ...emptySet, synced_list: ['7'] });
+  tasks.saveRecentFilter({ ...emptySet, synced_list: ['9'] });
+  assert.equal(raw().length, 2);
+  const [first] = tasks.filterSheetGroups();
+  assert.equal(first.heading, 'tasks.filterGroupRecent');
+  assert.match(first.html, /Privat · Zuhause/);
+
+  tasks.state.syncedLists = LISTS.slice(0, 2);
+  assert.deepEqual(tasks.getRecentFilters().map((set) => set.synced_list), [['7']]);
+  assert.equal(raw().length, 2, 'the storage stays as it is');
+  tasks.state.metaStale.syncedLists = true;
+  assert.equal(tasks.getRecentFilters().length, 2, 'an old copy of the lists takes nothing away');
+  put({ status: ['open'], synced_list: ['9'] });
+  assert.equal(tasks.filterSheetGroups().some((group) => group.heading === 'tasks.filterGroupRecent'), false,
+    'but a chip never sets a list it cannot name');
+  tasks.state.metaStale.syncedLists = false;
+  put({ status: ['open'] });
+  assert.deepEqual(tasks.getRecentFilters()[0].synced_list, [], 'a set saved before the axis existed');
 });

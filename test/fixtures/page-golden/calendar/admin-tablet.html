@@ -5,6 +5,7 @@
 # GET /api/v1/calendar/holidays?from=2026-02-23&to=2026-04-05 200
 # GET /api/v1/calendar?from=2026-01-25&to=2026-05-04 200
 # GET /api/v1/calendar?from=2026-02-22&to=2026-04-06 200
+# GET /api/v1/dashboard/versions 200
 # GET /api/v1/documents/meta/options 200
 # GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
@@ -54,6 +55,9 @@
               Woche
             </span>
             <span class="cal-toolbar__view-menu-sizer">
+              Blöcke
+            </span>
+            <span class="cal-toolbar__view-menu-sizer">
               Personen
             </span>
             <span class="cal-toolbar__view-menu-sizer">
@@ -81,6 +85,15 @@
             </i>
             <span>
               Woche
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" aria-keyshortcuts="b" class="popover-menu__item" data-cal-view="blocks" role="menuitemradio" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+            </i>
+            <span>
+              Blöcke
             </span>
             <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
             </i>
@@ -129,6 +142,9 @@
           </button>
           <button aria-keyshortcuts="w" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="week" id="cal-view-tab-week" role="tab" tabindex="-1">
             Woche
+          </button>
+          <button aria-keyshortcuts="b" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="blocks" id="cal-view-tab-blocks" role="tab" tabindex="-1">
+            Blöcke
           </button>
           <button aria-keyshortcuts="p" aria-selected="false" class="cal-toolbar__view-btn segmented__item" data-tab-id="people" id="cal-view-tab-people" role="tab" tabindex="-1">
             Personen
@@ -613,6 +629,10 @@
                     13
                   </div>
                   <div class="month-day__event" data-id="1" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.all mxevtadmin · Zugewiesen an: member">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #059669;">
+                      </span>
+                    </span>
                     <span>
                       event.admin.all mxevtadmin
                     </span>
@@ -623,16 +643,28 @@
                     </span>
                   </div>
                   <div class="month-day__event" data-id="3" data-occurrence="2026-03-13" style="--ev-color: #059669;" title="event.admin.assignees mxevtadmin · Zugewiesen an: member">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #059669;">
+                      </span>
+                    </span>
                     <span>
                       event.admin.assignees mxevtadmin
                     </span>
                   </div>
                   <div class="month-day__event" data-id="4" data-occurrence="2026-03-13" style="--ev-color: #D97706;" title="event.member.all mxevtmember · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       event.member.all mxevtmember
                     </span>
                   </div>
                   <div class="month-day__event" data-id="7" data-occurrence="2026-03-13" style="--ev-color: #7C3AED;" title="event.child.all mxevtchild · Zugewiesen an: caregiver">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #7C3AED;">
+                      </span>
+                    </span>
                     <span>
                       event.child.all mxevtchild
                     </span>
@@ -1178,6 +1210,10 @@
                     10
                   </div>
                   <div class="month-day__event" data-id="12" data-occurrence="2026-04-10" style="--ev-color: #D97706;" title="goldkiwi event a · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event a
                     </span>
@@ -1195,6 +1231,10 @@
                     11
                   </div>
                   <div class="month-day__event" data-id="13" data-occurrence="2026-04-11" style="--ev-color: #D97706;" title="goldkiwi event b · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event b
                     </span>
@@ -1212,6 +1252,10 @@
                     12
                   </div>
                   <div class="month-day__event" data-id="14" data-occurrence="2026-04-12" style="--ev-color: #D97706;" title="goldkiwi event c · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event c
                     </span>
@@ -1239,6 +1283,10 @@
                     13
                   </div>
                   <div class="month-day__event" data-id="15" data-occurrence="2026-04-13" style="--ev-color: #D97706;" title="goldkiwi event d · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event d
                     </span>
@@ -1256,6 +1304,10 @@
                     14
                   </div>
                   <div class="month-day__event" data-id="16" data-occurrence="2026-04-14" style="--ev-color: #D97706;" title="goldkiwi event e · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event e
                     </span>
@@ -1273,6 +1325,10 @@
                     15
                   </div>
                   <div class="month-day__event" data-id="17" data-occurrence="2026-04-15" style="--ev-color: #D97706;" title="goldkiwi event f · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event f
                     </span>
@@ -1301,6 +1357,10 @@
                     </span>
                   </div>
                   <div class="month-day__event" data-id="18" data-occurrence="2026-04-16" style="--ev-color: #D97706;" title="goldkiwi event g · Zugewiesen an: child">
+                    <span aria-hidden="true" class="cal-person-marks">
+                      <span class="cal-person-marks__seg" style="--mark-color: #D97706;">
+                      </span>
+                    </span>
                     <span>
                       goldkiwi event g
                     </span>

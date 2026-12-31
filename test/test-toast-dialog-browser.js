@@ -309,7 +309,7 @@ for (const device of ['desktop', 'mobile']) {
     try {
       await seedDueReminder(page);
       await page.evaluate(async () => {
-        const { confirmModal } = await import('/components/modal.js');
+        const { confirmModal } = await import('/components/modal/index.js');
         window.__toastProbeConfirm = confirmModal('Toast probe question?', { confirmLabel: 'Ja', cancelLabel: 'Nein' });
       });
       await page.waitForSelector('#confirm-modal-ok');
@@ -376,7 +376,7 @@ for (const device of ['mobile', 'desktop']) {
       // Die echten Bausteine: openModal mit dem Anhangsfeld, das die Aufgaben,
       // das Budget und das Inventar ebenso einbinden.
       await page.evaluate(async () => {
-        const { openModal } = await import('/components/modal.js');
+        const { openModal } = await import('/components/modal/index.js');
         const attach = await import('/components/document-attach.js');
         openModal({
           title: 'Toast probe attach',
@@ -628,7 +628,7 @@ test('#1160 568x320 - nach einem Fehler steht nur der juengste Toast, sichtbar u
     // Nach dem Schliessen bleibt er stehen und bedienbar: ohne `inert = false`
     // in untuck() bliebe ein einmal zurueckgenommener Toast sichtbar, aber sein
     // Knopf reagierte nicht mehr (Review an #1421).
-    await page.evaluate(async () => (await import('/components/modal.js')).closeModal({ force: true }));
+    await page.evaluate(async () => (await import('/components/modal/index.js')).closeModal({ force: true }));
     await page.waitForFunction(() => !document.querySelector('.modal-overlay'), { timeout: 5000 });
     await settleAnimations(page);
     const after = await page.evaluate(() => {

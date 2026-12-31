@@ -6,7 +6,8 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { openModal, closeModal, beginModalOpen, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, beginModalOpen, confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, readOnly, avatar, dialogBody } from '../common.ts';
 import type { RewardParticipant } from '../types.ts';

@@ -4,7 +4,9 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, beginModalOpen, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { t, dateInputPlaceholder, parseDateInput, isDateInputValid } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { html } from 'lit-html';
@@ -69,7 +71,7 @@ export async function openMemberModal() {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const data: Record<string, unknown> = Object.fromEntries(new FormData(panel.querySelector<HTMLFormElement>('#split-member-form')!));
         const [source, id] = String(data.member_ref || '').split(':');
@@ -80,7 +82,7 @@ export async function openMemberModal() {
         await api.post(`/split-expenses/groups/${groupId}/members`, data);
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         await loadGroups();
         await loadGroupData();
@@ -123,7 +125,7 @@ export function openGuestModal(groupId = loadedGroupId()) {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
-        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        // Markups melden sich am Feld (constraintErrors, components/form-feedback.ts).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const form = panel.querySelector<HTMLFormElement>('#split-guest-form')!;
         const birthDateRaw = form.querySelector<HTMLInputElement>('[name="birth_date"]')?.value || '';
@@ -134,7 +136,7 @@ export function openGuestModal(groupId = loadedGroupId()) {
         await api.post(`/split-expenses/groups/${groupId}/guests`, data);
         // Nur diesen Dialog schliessen, nicht einen, der waehrend der Anfrage
         // aufgegangen ist; den Fokus nur zurueck, wenn er es war (#1997).
-        const ownDialog = isOwnModalOpen(dialog);
+        const ownDialog = dialog.isOpen();
         closeModal({ force: true, context: dialog });
         const members = await api.get('/family/members');
         state.members = members.data || [];

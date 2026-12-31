@@ -217,6 +217,11 @@
   color: var(--color-text-secondary);
 }
 
+/* The purchase date is a fact about stock on the shelf (#2883). */
+.pantry-row--out .pantry-row__bought {
+  display: none;
+}
+
 .pantry-badge--danger  { color: var(--color-danger); }
 .pantry-badge--warning { color: var(--color-warning); }
 
@@ -534,6 +539,14 @@
  * the whole width like a field. */
 .pantry-form__take {
   align-self: flex-start;
+}
+
+/* "New storage location / category" (#3014) under its select, as wide as its
+ * word and never wider than its half of the pair: a long word wraps. */
+.pantry-form__new {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
 }
 
 @media (prefers-reduced-motion: reduce) {

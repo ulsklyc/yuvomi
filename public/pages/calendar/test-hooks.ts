@@ -12,7 +12,7 @@ import { EVENT_COLORS, UNASSIGNED, colorToSave, pickerColors, readOnly, sameColo
 import { attachmentUrls, calendarReminderIconHtml, calendarRepeatIconHtml, dayDeepLinkDate, deepLinkTargetDate, defaultCalendarView, setSavedCalendarView, defaultCalendarViewFromState, eventGlyphsHtml, findDeepLinkedOccurrence, getMonthRange, getRangeForView, getWeekRange, hasAttachment, monthDayTapAction, monthGridSpan, monthStepCursor, neighborCursor, newEventDate, newEventDefaultDate, normalizeCalendarView, openDeepLink, periodArrowLabels, periodStepOf, validDateParam } from './dates.ts';
 import { activeFilterCount, agendaSegmentKind, calendarSources, eventEndDate, eventLocalCalendarDisplayName, eventSourceKey, eventsOnDay, isAllDayLike, isMultiDayEvent, isVisibleLayer, localCalendarDisplayName, passesPersonFilters, passesSourceFilter, sidebarShown, wasteEnabled } from './filters-model.ts';
 import { chronological, clickedTime, eventTimeText, layoutOverlaps } from './time-text.ts';
-import { bandSegments, bandSpokenWhen, isBandEvent, multiDayPosition, multiDayPositionText, spokenDateSpan } from './bands.ts';
+import { bandSegments, bandSpokenWhen, isBandEvent, isMarkerEvent, markerBandSegments, multiDayPosition, multiDayPositionText, spokenDateSpan } from './bands.ts';
 import { passesWasteTypeFilter, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, restoreWasteTypeFilter, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleCrossesMidnight, scheduleEntriesOnDay, scheduleEntryTitle, scheduleTimeLabel, wasteOccurrencesOnDay, wasteTypeOptions } from './overlays.ts';
 import { AGENDA_SELECTED_ROW, agendaMdId, eventForChip, filterTasksForCalendar, occurrenceAttr, renderTaskChip, taskChipAriaLabel, tasksOnDay } from './day-items.ts';
 import { fetchWindow } from './data.ts';
@@ -25,15 +25,16 @@ import { saveEvent } from './event-save.ts';
 import { deleteEvent, deleteSingleOccurrence, deleteThisAndFollowing, requestDeleteEvent } from './event-delete.ts';
 import { buildEventModalContent, eventAdvancedTopics, hasCurrentAttachment, openEventModal, wireEventForm, wireVisibilityWarning } from './event-form.ts';
 import { agendaEventAriaLabel, attachmentNode, eventBlockAttrs, eventDetailHead, eventMapUrl, eventWhenRelative, eventWhenText, reminderSummary, remindersShownInDetail, renderAgendaEvent, renderEventDetail, unbreakable } from './detail.ts';
-import { fitPeriodLabel, getRowWeekNumber, periodLabelFallbacks, periodTitleParts, syncTodayButton } from './period-title.ts';
+import { fitPeriodLabel, getRowWeekNumber, periodLabelFallbacks, periodTitleParts, syncTodayButton, updateLabel } from './period-title.ts';
 import { addMonthsClamped, monthGridKeyTarget, monthRovingDate } from './views/month-keys.ts';
 import { agendaDayHeadHtml, eventForAgendaMdId, renderAgendaView } from './views/agenda.ts';
 import { closeCalendarSearch } from './search.ts';
 import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour } from './views/time-grid.ts';
 import { fitMonthDayCells, monthDayVisibleCap } from './views/month-fit.ts';
 import { monthCollapseStep, monthListHtml, renderMonthList } from './views/month-list.ts';
-import { monthBandsHtml, monthDayAriaLabel, monthDayClasses, monthViewClasses, renderMonthDay, renderMonthView } from './views/month.ts';
+import { monthBandsHtml, monthDayAriaLabel, monthDayClasses, monthMarkersHtml, monthViewClasses, renderMonthDay, renderMonthView } from './views/month.ts';
 import { renderWeekView } from './views/week.ts';
+import { fitDayBlock, renderBlocksView } from './views/blocks.ts';
 import { renderDayEvent, renderDayView } from './views/day.ts';
 import { renderPeopleView } from './views/people.ts';
 import { CAL_SWIPE_AXIS, _neighborData, alignPeriodGhost, buildPeriodGhost, periodSpan, prefetchNeighbors, stepFromSwipe } from './views/period-swipe.ts';
@@ -178,6 +179,8 @@ export const __test = {
   renderScheduleTimeBlock,
   scheduleBandLanes,
   renderWeekView,
+  renderBlocksView,
+  fitDayBlock,
   renderDayView,
   renderPeopleView,
   defaultCalendarView,
@@ -199,6 +202,7 @@ export const __test = {
   hourGutterLabel,
   compactHourLabel,
   syncTodayButton,
+  updateLabel,
   // Tastatur und Screenreader (Critique 2026-09-24, Schritt 3).
   renderMonthDay,
   monthRovingDate,
@@ -220,13 +224,16 @@ export const __test = {
   renderAllDayEvent,
   // Mehrtaegige Termine als Baender (Re-Kritik 2026-09-25).
   isBandEvent,
+  isMarkerEvent,
   bandSegments,
+  markerBandSegments,
   multiDayPosition,
   multiDayPositionText,
   spokenDateSpan,
   bandSpokenWhen,
   renderWeekBand,
   monthBandsHtml,
+  monthMarkersHtml,
   fitMonthDayCells,
   renderAgendaEvent,
   scheduleTimeLabel,

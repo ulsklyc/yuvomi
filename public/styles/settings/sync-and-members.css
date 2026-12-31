@@ -199,6 +199,11 @@
   margin-top: 1px;
 }
 
+/* The address of an app has no place to break, and it must stay readable to the end. */
+.ai-app {
+  overflow-wrap: anywhere;
+}
+
 /* DER TIPP AUF DIE ZEILE IST BEARBEITEN (R22, D13). Der Name ist der Knopf,
  * seine Trefferflaeche (`::after`) deckt die ganze Zeile; Mehr und Griff
  * liegen darueber (`z-index`) und bleiben ihr eigenes Ziel. Die Zeile toent

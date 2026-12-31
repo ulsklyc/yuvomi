@@ -95,6 +95,25 @@ const immichServer = http.createServer((req, res) => {
     return;
   }
   if (immich.mode === 'text') { answer(200, 'text/html', '<html></html>'); return; }
+  // #2968: GET /timeline/buckets then GET /timeline/bucket, the shape the
+  // shared-album path reads instead of /search/random. Only one asset has a
+  // photo id, so /photos always has exactly one entry: no shuffle order to
+  // pin down.
+  if (url.startsWith('/api/timeline/buckets')) {
+    answer(200, 'application/json', JSON.stringify([{ timeBucket: '2026-06-01T00:00:00.000Z', count: 3 }]));
+    return;
+  }
+  if (url.startsWith('/api/timeline/bucket')) {
+    answer(200, 'application/json', JSON.stringify({
+      id: [PHOTO, 'not-a-uuid-either', 'still-not-a-uuid'],
+      isImage: [true, true, true],
+      fileCreatedAt: Array(3).fill('2026-06-01T08:00:00.000'),
+      localOffsetHours: [2, 2, 2],
+      city: ['Berlin', null, null],
+      country: ['Germany', null, null],
+    }));
+    return;
+  }
   answer(200, 'image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
 });
 await new Promise((r) => { immichServer.listen(0, '127.0.0.1', () => r(undefined)); });
@@ -514,9 +533,9 @@ const EXPECTED = {
   "ss put empty": {"status":200,"body":{"data":{"enabled":false,"apiKeySet":false}}},
   "ss put all": {"status":200,"body":{"data":{"enabled":true,"apiKeySet":true}}},
   "ss config set": {"status":200,"body":{"data":{"url":"IMMICH_BASE","albumId":"1C5A6B3F-7A2B-4D4E-8F9A-2B3C4D5E6F70","apiKeySet":true,"enabled":true,"envControlled":{"url":false,"apiKey":false,"albumId":false}}}},
-  "ss test ok": {"status":200,"body":{"data":{"ok":true,"photoCount":3}}},
-  "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
-  "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00","city":"Berlin","country":"Germany"},{"id":"2d6b7c4a-8b3c-4e5f-a0b1-3c4d5e6f7081","takenAt":"2025-01-02T03:04:05Z","city":null,"country":null}]}}},
+  "ss test ok": {"status":200,"body":{"data":{"ok":true,"photoCount":1}}},
+  "ss photos": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00.000Z","takenOn":"2026-06-01","city":"Berlin","country":"Germany"}]}}},
+  "ss photos display": {"status":200,"body":{"data":{"enabled":true,"photos":[{"id":"0b4f5b2e-6f1a-4c3d-9e8f-1a2b3c4d5e6f","takenAt":"2026-06-01T10:00:00.000Z","takenOn":"2026-06-01","city":"Berlin","country":"Germany"}]}}},
   "ss photo": {"status":200,"body":{"type":"image/jpeg","length":4}},
   "ss photo upper": {"status":200,"body":{"type":"image/jpeg","length":4}},
   "ss photo bad id": {"status":400,"body":{"error":"The request does not match the documented schema.","code":400,"reason":"validation","fields":[{"path":"path/id","rule":"pattern"}]}},

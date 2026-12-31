@@ -5,7 +5,9 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { closeModal as closeSharedModal, reportFieldError, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { closeModal as closeSharedModal, captureModalContext } from '/components/modal/index.ts';
+import { reportFieldError } from '/components/form-feedback.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { parseAmountInput } from '/utils/money.ts';
 import { amountFieldError } from '/utils/amount-field.ts';

@@ -2,7 +2,7 @@
  * Part of the budget page; the entry and the order of the layers: budget/index.ts.
  */
 
-import { reportFieldError } from '/components/modal.js';
+import { reportFieldError } from '/components/form-feedback.ts';
 import { t } from '/i18n.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.ts';
 import { amountFieldError } from '/utils/amount-field.ts';

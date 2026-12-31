@@ -16,6 +16,7 @@ import { setDisplayTimeZone } from '/shared/timezone.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { adoptZone, zoneHintEl, zoneMismatch } from '/utils/household-zone-hint.ts';
 import { draw, type Markup } from '/utils/lit-draw.ts';
+import { afterNextPaint } from '/utils/row-fill.ts';
 import {
   CUSTOM_REGION,
   REGION_PRESETS,
@@ -109,7 +110,7 @@ export function regionSection(preferences: AppearancePreferences, isAdmin: boole
           descriptionId: 'timezone-hint',
           extra: html`<div id="timezone-error" class="form-error" role="alert" hidden></div>`,
           control: html`<select class="form-input" id="timezone-select" aria-describedby="timezone-hint timezone-error">
-            ${timeZoneOptions(preferences.timezone)}
+            ${timeZoneOptions(preferences.timezone, { short: true })}
           </select>`,
           id: 'timezone-card',
         })}
@@ -291,8 +292,27 @@ export function mountTimezoneMismatch(container: HTMLElement, preferences: Appea
   }));
 }
 
+/**
+ * THE 420 ZONES COME AFTER THE FIRST PICTURE (#2359): the closed select shows one of
+ * them, and all of them cost a quarter of the frame that opens the sheet. Whoever
+ * reaches for the select sooner (pointer, focus) gets them at once, so the opened list
+ * and the letters typed into it always know every zone. The value stays as it stands.
+ */
+function fillTimezones(select: HTMLSelectElement): void {
+  let filled = false;
+  const fill = () => {
+    if (filled) return;
+    filled = true;
+    draw(select, timeZoneOptions(select.value || null));
+  };
+  select.addEventListener('pointerdown', fill, { once: true });
+  select.addEventListener('focus', fill, { once: true });
+  afterNextPaint().then(fill);
+}
+
 function bindTimezone(container: HTMLElement): void {
   const timezoneSelect = container.querySelector<HTMLSelectElement>('#timezone-select')!;
+  if (timezoneSelect) fillTimezones(timezoneSelect);
   timezoneSelect?.addEventListener('change', async () => {
     const errorElement = container.querySelector<HTMLElement>('#timezone-error');
     clearError(errorElement);

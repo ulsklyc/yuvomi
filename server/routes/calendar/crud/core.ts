@@ -4,6 +4,7 @@
  *          plans, assignment checks and the visibility load of one event.
  */
 
+import { namedInForeignBirthday } from '../../../services/birthday-people.ts';
 import { createLogger } from '../../../logger.js';
 import { sqlInList } from '../../../utils/sql-in-list.ts';
 import * as db from '../../../db.js';
@@ -437,7 +438,10 @@ export function loadVisibleEvent(id: number, req: any): any {
 function ownsEvent(event: any, req: any) {
   const me = getUserId(req);
   if (me == null || !event) return false;
-  if (Number(event.created_by) === Number(me) || Number(event.assigned_to) === Number(me)) return true;
+  if (Number(event.created_by) === Number(me)) return true;
+  // Before both kinds of assignment: any PUT copies the first assignee into `assigned_to`.
+  if (namedInForeignBirthday(db.get(), event.id, me)) return false;
+  if (Number(event.assigned_to) === Number(me)) return true;
   return !!db.get().prepare('SELECT 1 FROM event_assignments WHERE event_id = ? AND user_id = ?').get(event.id, me);
 }
 

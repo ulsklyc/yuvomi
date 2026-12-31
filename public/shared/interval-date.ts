@@ -195,3 +195,36 @@ export function nextPaymentNotBefore(value: string, cycle: string, interval: num
   }
   return { date, skipped };
 }
+
+/**
+ * How many payments before `today` "book the missed ones" books (#3858): the due
+ * dates of the subscription within its end date, without those already paid
+ * (`paid`, the days with a row in `subscription_payments`: the run moves over
+ * them and counts them for nothing), and no more than the `left` payments of a
+ * limited one. A day that was counted while nothing was booked (`counted`, #3788)
+ * is booked too, but takes none of `left`.
+ */
+export function missedPaymentsToBook(value: string, cycle: string, interval: number, today: string,
+  { lastDay = null, left = null, paid = [], counted = [] }: { lastDay?: string | null, left?: number | null, paid?: string[], counted?: string[] } = {}): number {
+  if (left != null && counted.length) {
+    // Which day takes one of `left` depends on the order; the walk ends with the last of them.
+    let booked = 0;
+    let rest = left;
+    for (let day = value; rest > 0 && day < today && (!lastDay || day <= lastDay); day = addCycle(day, cycle, interval)) {
+      if (paid.includes(day)) continue;
+      booked += 1;
+      if (!counted.includes(day)) rest -= 1;
+    }
+    return booked;
+  }
+  let date = value;
+  const onGrid = (day: string) => {
+    const days = CYCLE_DAYS[cycle];
+    if (days) return (parseDateKey(day).getTime() - parseDateKey(value).getTime()) % (days * interval * 86_400_000) === 0;
+    while (date < day) date = addCycle(date, cycle, interval);
+    return date === day;
+  };
+  const paidBefore = [...paid].sort().filter((day) => day >= value && day < today && (!lastDay || day <= lastDay) && onGrid(day));
+  const open = nextPaymentNotBefore(value, cycle, interval, today, lastDay).skipped - paidBefore.length;
+  return Math.max(0, Math.min(open, left ?? Infinity));
+}

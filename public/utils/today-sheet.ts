@@ -37,6 +37,7 @@
 import { t, formatTime } from '/i18n.js';
 import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
+import { isBirthdayKind, yearlyDayIcon } from '/shared/yearly-day-kinds.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { pantryExpiryPhrase } from '/utils/pantry-status.ts';
@@ -65,6 +66,7 @@ interface TodaySheetRow {
   who: SheetPerson | null;
   priority: number;
   open: boolean;
+  namesInSub?: boolean;
 }
 
 interface ReminderSheetOrigin {
@@ -85,13 +87,23 @@ interface ShiftTypeData {
   end_time?: string | null;
 }
 
+/** Open doses of a person the viewer holds a care grant for (health-slices.ts). */
+interface CaredForDoses {
+  userId: number;
+  displayName: string;
+  openCount: number;
+  nextDose?: { name?: string | null; time?: string | null } | null;
+}
+
 interface TodaySheetData {
   health?: {
     dosesTotal?: number | string | null;
     dosesTaken?: number | string | null;
     dosesSkipped?: number | string | null;
     nextDose?: { name?: string | null; time?: string | null } | null;
+    caredFor?: CaredForDoses[];
   } | null;
+  users?: Array<Omit<SheetPerson, 'color'>> | null;
   rewards?: {
     view?: string | null;
     pending?: number | string | null;
@@ -133,6 +145,7 @@ interface TodaySheetContext {
   canSeeWidget: (widgetId: string) => boolean;
   widgetShown: (widgetId: string) => boolean;
   existing: TodaySheetExistingRow[];
+  healthScope?: string | null;
 }
 
 interface TodaySheetContextOptions {
@@ -146,6 +159,7 @@ interface TodaySheetContextOptions {
   canSeeWidget?: (widgetId: string) => boolean;
   existing?: TodaySheetExistingRow[];
   isDisplay?: boolean;
+  healthScope?: string | null;
 }
 
 interface TodaySheetSource {
@@ -191,12 +205,19 @@ const REMINDER_SHEET_ORIGINS: Record<string, ReminderSheetOrigin> = {
   inventory_tracked_date: { module: 'inventory',                     tone: 'inventory', icon: MODULE_ICON.inventory, route: '/inventory' },
   document_expiry:        { module: 'documents',                     tone: 'documents', icon: MODULE_ICON.documents, route: '/documents' },
   health_prevention_due:  { module: 'health',    widget: 'health',   tone: 'health',    icon: MODULE_ICON.health,    route: '/health' },
+  meal:                   { module: 'meals',     widget: 'meals',    tone: 'meals',     icon: MODULE_ICON.meals,     route: '/meals' },
 };
 
 function openDoseCount(health: TodaySheetData['health']): number {
   const total = Number(health?.dosesTotal) || 0;
   const done = (Number(health?.dosesTaken) || 0) + (Number(health?.dosesSkipped) || 0);
   return Math.max(0, total - done);
+}
+
+function visibleCaredForDoses(health: TodaySheetData['health'], ctx: TodaySheetContext | undefined): CaredForDoses[] {
+  if (ctx?.healthScope === 'mine') return [];
+  return (Array.isArray(health?.caredFor) ? health.caredFor : [])
+    .filter((entry) => Number(entry?.openCount) > 0);
 }
 
 function joinNames(names: Array<string | null | undefined>): string {
@@ -215,28 +236,58 @@ export const TODAY_SHEET_SOURCES: TodaySheetSource[] = [
     id: 'doses',
     module: 'health',
     widget: 'health',
-    settled: (data) => (Number(data?.health?.dosesTotal) || 0) > 0 && openDoseCount(data!.health) === 0,
+    settled: (data, ctx) => (Number(data?.health?.dosesTotal) || 0) > 0
+      && openDoseCount(data!.health) === 0
+      && visibleCaredForDoses(data?.health, ctx).length === 0,
     collect(data, ctx) {
+      const rows: TodaySheetRow[] = [];
       const open = openDoseCount(data?.health);
-      if (!open) return [];
-      const next = data!.health!.nextDose ?? null;
-      const time = next?.time ? String(next.time).slice(0, 5) : null;
-      return [{
-        kind: 'dose',
-        objectId: null,
-        sortKey: time ?? SORT_TODAY,
-        timeLabel: time ? formatTime(time) : '',
-        overdue: Boolean(time && time < ctx!.nowTime!),
-        title: open === 1 && next?.name ? next.name : t('dashboard.todayDosesOpen', { count: open }),
-        sub: open === 1 || !next?.name ? t('dashboard.todayDose') : t('dashboard.todayNextUp', { event: next.name }),
-        icon: MODULE_ICON.health,
-        tone: 'health',
-        // Der Bereich, in dem eingenommen wird - nicht die Wurzel (R22, D3).
-        route: '/health/meds',
-        who: null,
-        priority: 10,
-        open: true,
-      }];
+      if (open) {
+        const next = data!.health!.nextDose ?? null;
+        const time = next?.time ? String(next.time).slice(0, 5) : null;
+        rows.push({
+          kind: 'dose',
+          objectId: null,
+          sortKey: time ?? SORT_TODAY,
+          timeLabel: time ? formatTime(time) : '',
+          overdue: Boolean(time && time < ctx!.nowTime!),
+          title: open === 1 && next?.name ? next.name : t('dashboard.todayDosesOpen', { count: open }),
+          sub: open === 1 || !next?.name ? t('dashboard.todayDose') : t('dashboard.todayNextUp', { event: next.name }),
+          icon: MODULE_ICON.health,
+          tone: 'health',
+          // Der Bereich, in dem eingenommen wird - nicht die Wurzel (R22, D3).
+          route: '/health/meds',
+          who: null,
+          priority: 10,
+          open: true,
+        });
+      }
+      const users = Array.isArray(data?.users) ? data.users : [];
+      for (const entry of visibleCaredForDoses(data?.health, ctx)) {
+        const entryOpen = Number(entry.openCount) || 0;
+        const next = entry.nextDose ?? null;
+        const time = next?.time ? String(next.time).slice(0, 5) : null;
+        const member = users.find((u) => Number(u.id) === Number(entry.userId));
+        const person = member ?? (entry.displayName ? { id: entry.userId, display_name: entry.displayName } : null);
+        const who = person && { color: null, ...person };
+        rows.push({
+          kind: 'dose',
+          objectId: `care-${entry.userId}`,
+          sortKey: time ?? SORT_TODAY,
+          timeLabel: time ? formatTime(time) : '',
+          overdue: Boolean(time && time < ctx!.nowTime!),
+          title: entryOpen === 1 && next?.name ? next.name : t('dashboard.todayDosesOpen', { count: entryOpen }),
+          sub: `${entry.displayName} · ${next?.name && entryOpen > 1 ? next.name : t('dashboard.todayDose')}`,
+          namesInSub: true,
+          icon: MODULE_ICON.health,
+          tone: 'health',
+          route: `/health/meds?person=${encodeURIComponent(String(entry.userId))}`,
+          who,
+          priority: 10,
+          open: true,
+        });
+      }
+      return rows;
     },
   },
   {
@@ -331,21 +382,30 @@ export const TODAY_SHEET_SOURCES: TodaySheetSource[] = [
         .map((e) => e.birthday_name));
       return list
         .filter((b) => Number(b.days_until) === 0 && !asEvent.has(b.name))
-        .map((b) => ({
-          kind: 'birthday',
-          objectId: b.id ?? null,
-          sortKey: SORT_ALL_DAY,
-          timeLabel: '',
-          title: b.name,
-          sub: b.kind === 'name_day' ? t('birthdays.nameDay') : t('contacts.birthdayLabel'),
-          icon: MODULE_ICON.birthdays,
-          tone: 'birthdays',
-          // Der Geburtstag selbst (`?open=`, R22 D3), wie aus der Suche.
-          route: b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays',
-          who: null,
-          priority: 60,
-          open: false,
-        }));
+        .map((b) => {
+          const isNameDay = b.kind === 'name_day';
+          const isBirthday = !isNameDay && isBirthdayKind(b.kind);
+          const sub = isNameDay
+            ? t('birthdays.nameDay')
+            : isBirthday
+              ? t('contacts.birthdayLabel')
+              : t(b.kind === 'anniversary' ? 'birthdays.kindAnniversary' : b.kind === 'memorial' ? 'birthdays.kindMemorial' : 'birthdays.kindOther');
+          return {
+            kind: 'birthday',
+            objectId: b.id ?? null,
+            sortKey: SORT_ALL_DAY,
+            timeLabel: '',
+            title: b.name,
+            sub,
+            icon: isNameDay || isBirthday ? MODULE_ICON.birthdays : yearlyDayIcon(b.kind),
+            tone: 'birthdays',
+            // Der Geburtstag selbst (`?open=`, R22 D3), wie aus der Suche.
+            route: b.id != null ? `/birthdays?open=${encodeURIComponent(String(b.id))}` : '/birthdays',
+            who: null,
+            priority: 60,
+            open: false,
+          };
+        });
     },
   },
   {
@@ -514,6 +574,7 @@ export function todaySheetContext({
   canSeeWidget = canSeeWidgetDefault,
   existing = [],
   isDisplay = false,
+  healthScope = null,
 }: TodaySheetContextOptions = {}): TodaySheetContext {
   const widgetShown = (id: string): boolean => Array.isArray(cfg) && cfg.some((w) => w.id === id && w.visible);
   // Zwei Achsen, wie ueberall (#467): der Haushaltsschalter des Moduls und das
@@ -534,7 +595,7 @@ export function todaySheetContext({
   // `sourceSpeaks()`, obwohl die Daten ankommen (#2753). Die fuenf Widgets
   // heissen wie ihre Module. Das Cockpit des Displays fragt ohne `isDisplay`.
   const canSee = (widget: string): boolean => (isDisplay && WALL_DISPLAY_MODULES.has(widget)) || canSeeWidget(widget);
-  return { todayKey, tomorrowKey, nowTime, isAdmin, viewer, moduleOff, canSeeWidget: canSee, widgetShown, existing };
+  return { todayKey, tomorrowKey, nowTime, isAdmin, viewer, moduleOff, canSeeWidget: canSee, widgetShown, existing, healthScope };
 }
 
 /** Die Zeilen aller sprechenden Quellen, plus ob eine davon „heute erledigt" meldet. */

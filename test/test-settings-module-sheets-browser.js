@@ -53,6 +53,7 @@ const SWITCHES = /** @type {Array<{ id: string, path: string, off: object, on: o
   { id: 'housekeeping-payment-tasks', path: '/settings/modules/housekeeping', off: { housekeeping_payment_tasks: false }, on: { housekeeping_payment_tasks: true }, label: 'housekeepingPaymentTasksLabel', toast: 'housekeepingPaymentTasksSaved', hint: 'housekeepingPaymentTasksHint' },
   { id: 'tasks-subtasks-expanded', path: '/settings/modules/tasks', off: { tasks_subtasks_expanded: false }, on: { tasks_subtasks_expanded: true }, label: 'tasksSubtasksExpandedLabel', toast: 'tasksSubtasksExpandedSaved', hint: 'tasksSubtasksExpandedHint' },
   { id: 'tasks-show-creator', path: '/settings/modules/tasks', off: { tasks_show_creator: false }, on: { tasks_show_creator: true }, label: 'tasksShowCreatorLabel', toast: 'tasksShowCreatorSaved', hint: 'tasksShowCreatorHint' },
+  { id: 'contacts-family-name-first', path: '/settings/modules/contacts', off: { contact_name_order: 'given_first' }, on: { contact_name_order: 'family_first' }, label: 'contactsFamilyNameFirstLabel', toast: 'contactsFamilyNameFirstSaved', hint: 'contactsFamilyNameFirstHint' },
 ]);
 
 for (const { id, path, off, on, label, toast, hint } of SWITCHES) {

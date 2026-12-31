@@ -1,7 +1,7 @@
 /**
  * Module: the Apple card of the calendar synchronisation sheet (phase 4, R2)
  * Purpose: the older way to an iCloud calendar; new accounts are led to CalDAV.
- * Dependencies: lit-html, /api.js, /components/modal.js, /settings/components.ts
+ * Dependencies: lit-html, /api.js, /components/modal/index.ts, /settings/components.ts
  */
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
@@ -9,7 +9,8 @@ import { t } from '/i18n.js';
 import { elementsOf, foreign, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { REQUIRED_MARK } from '/utils/html.ts';
-import { confirmModal, constraintErrors, reportFieldErrors } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { constraintErrors, reportFieldErrors } from '/components/form-feedback.ts';
 import { createInlineError, settingRowTemplate } from '/settings/components.ts';
 import { errorSentence, errorSentenceWithDetail } from '/utils/friendly-error.ts';
 import {
@@ -105,7 +106,7 @@ function appleConnectForm(): HTMLElement {
   };
 
   // KEINE BROWSER-BLASEN (Critique R21): die Regeln des Markups melden sich
-  // am Feld (constraintErrors, components/modal.js).
+  // am Feld (constraintErrors, components/form-feedback.ts).
   // EIN FORMULAR-DIALEKT (R19, Einstellungen B7): die drei Felder als Zeilen
   // der Gruppe, der Passwort-Hinweis unter seiner Zeile.
   const [form] = elementsOf(html`<form class="settings-form settings-form--compact" novalidate @submit=${connect}>

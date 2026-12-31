@@ -464,6 +464,18 @@
               </div>
             </section>
           </div>
+          <div class="split-export">
+            <a class="btn btn--secondary btn--sm" download href="/api/v1/split-expenses/groups/2/export?format=csv">
+              <i aria-hidden="true" class="icon-md" data-lucide="download">
+              </i>
+              CSV exportieren
+            </a>
+            <a class="btn btn--secondary btn--sm" download href="/api/v1/split-expenses/groups/2/export?format=json">
+              <i aria-hidden="true" class="icon-md" data-lucide="download">
+              </i>
+              JSON exportieren
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -911,7 +923,7 @@
                   </span>
                 </button>
               </div>
-              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
+              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,.odt,.ods,.odp" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
               <p class="form-hint">
                 Kassenbon oder Rechnung zu dieser Ausgabe.
               </p>

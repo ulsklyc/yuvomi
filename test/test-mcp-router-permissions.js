@@ -158,7 +158,7 @@ test('Mitglied mit tasks=none bekommt über /mcp keine Aufgaben (#823)', async (
 test('Mitglied mit tasks=none sieht die Tasks-Tools nicht in tools/list (#823)', async () => {
   const names = await toolsFor(KID);
   assert.equal(names.includes('list_tasks'), false);
-  assert.equal(names.includes('create_task'), false);
+  for (const name of ['create_task', 'update_task', 'complete_task']) assert.equal(names.includes(name), false, name);
   // Gegenprobe: nur das gesperrte Modul fällt, der Rest bleibt bedienbar.
   assert.equal(names.includes('list_upcoming_events'), true);
   assert.equal(names.includes('call_api_operation'), true);
@@ -170,7 +170,7 @@ test('Split-Guest erreicht über /mcp kein Kern-Tool (#823)', async () => {
   const res = await callAs(GUEST, 'list_tasks');
   assert.equal(res.result.isError, true);
   assert.equal(JSON.stringify(res).includes('Heizung entlüften'), false);
-  assert.deepEqual(await toolsFor(GUEST), ['call_api_operation', 'get_api_operation', 'list_api_operations']);
+  assert.deepEqual(await toolsFor(GUEST), ['call_api_operation', 'get_api_operation', 'list_api_operations', 'read_api_operation']);
 });
 
 test('Der Guest-Status hängt am Konto, nicht am Endpoint', async () => {

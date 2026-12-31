@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createPasswordResetService } from '../server/services/password-reset.js';
 import passkeysMigration from '../server/migrations/0285.ts';
 import signInChangesMigration from '../server/migrations/0290.ts';
+import oauthMigration from '../server/migrations/0335.ts';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 
@@ -20,7 +21,7 @@ function makeDb() {
     CREATE TABLE users (deactivated_at TEXT, id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL DEFAULT 'x',
       calendar_feed_token TEXT, birthday_feed_token TEXT, inventory_deadlines_feed_token TEXT,
-      cycle_feed_token TEXT, schedule_feed_token TEXT, waste_feed_token TEXT);
+      cycle_feed_token TEXT, schedule_feed_token TEXT, waste_feed_token TEXT, meal_feed_token TEXT);
     CREATE TABLE password_resets (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -31,6 +32,7 @@ function makeDb() {
   `);
   db.exec(passkeysMigration.up);
   db.exec(signInChangesMigration.up);
+  db.exec(oauthMigration.up);
   db.prepare("INSERT INTO users (id, username) VALUES (1,'alice')").run();
   return db;
 }
@@ -491,6 +493,42 @@ test('reset-password beendet jede Sitzung des Kontos, auch eine abgelaufene Zeil
   assert.equal(status, 200);
   const left = db.prepare('SELECT sid FROM sessions ORDER BY sid').all().map(row => row.sid);
   assert.deepEqual(left, ['bob-1', 'broken']);
+});
+
+// The connection of an AI app (#4197) ends with the new password or not at all.
+/** @param {any} db @param {number} userId */
+function connectionOf(db, userId) {
+  return db.prepare("INSERT INTO oauth_connections (user_id, client_id, client_name, redirect_host, scopes, grant_hash) VALUES (?, 'c', 'App', 'app.example.net', '[]', ?)").run(userId, `g${userId}`).lastInsertRowid;
+}
+/** @param {any} db @param {number | bigint} id */
+const endedAt = (db, id) => db.prepare('SELECT revoked_at FROM oauth_connections WHERE id = ?').get(id).revoked_at;
+
+test('reset-password ends the AI connections of the account, also when ending the sessions fails', async (t) => {
+  const db = makeDb();
+  seedContactsAndEmail(db);
+  db.prepare("INSERT INTO users (id, username) VALUES (77, 'other')").run();
+  const mine = connectionOf(db, 1);
+  const theirs = connectionOf(db, 77);
+  // makeDb() has no `sessions`: invalidateUserSessions() throws at its first statement.
+  const { app, token } = await issuedToken(db);
+  const errors = t.mock.method(console, 'error', () => {});
+  const { status } = await callJson(app, 'POST', '/auth/reset-password', { token, password: 'brandnewpw' });
+  assert.equal(status, 200);
+  assert.ok(endedAt(db, mine), 'the connection is ended');
+  assert.match(errors.mock.calls.map((call) => call.arguments.join(' ')).join('\n'), /Ending the sessions after a password reset failed/);
+  assert.equal(endedAt(db, theirs), null);
+});
+
+test('reset-password: a connection that cannot be ended takes the new password back', async () => {
+  const db = makeDb();
+  seedContactsAndEmail(db);
+  const mine = connectionOf(db, 1);
+  db.exec("CREATE TRIGGER no_end BEFORE UPDATE ON oauth_connections BEGIN SELECT RAISE(ABORT, 'no'); END;");
+  const { app, token } = await issuedToken(db);
+  const { status } = await callJson(app, 'POST', '/auth/reset-password', { token, password: 'brandnewpw' });
+  assert.equal(status, 500);
+  assert.equal(passwordHashOf(db), 'x');
+  assert.equal(endedAt(db, mine), null);
 });
 
 // --- Vorabpruefung (Critique R22, D19) ------------------------------------

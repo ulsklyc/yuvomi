@@ -6,11 +6,12 @@ import { t } from '/i18n.js';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus, popoverMenuHtml } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup, wireWhoSees } from '/utils/health-person-switcher.ts';
-import { readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
+import { dropPersonFromAddress, readHealthPerson, writeHealthPerson } from '/utils/health-person.ts';
 import { fastingHistoryQuery, fastingSections, fastingStatsQuery, formatFastingDuration, shouldLoadFastingStats } from '/utils/health-fasting.ts';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.ts';
-import { emptyStateHTML } from '/utils/empty-state.ts';
-import { openModal, refocusAfterRender } from '/components/modal.js';
+import { cardEmptyRowHtml, emptyStateHTML } from '/utils/empty-state.ts';
+import { openModal } from '/components/modal/index.ts';
+import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { moduleAccess } from '/permissions.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { fastingEducationMarkup } from '/components/fasting-dial.ts';
@@ -145,6 +146,7 @@ async function onPersonPick(view: FastingView, el: HTMLElement, event: Event) {
   view.subject = id;
   view.subjectFromSession = false;
   writeHealthPerson(view.self, id);
+  dropPersonFromAddress();
   view.state = null; view.stats = undefined; view.statsError = false; view.generation++; view.stop?.(); view.stop = null;
   // Der FAB startet nur mein Fasten: solange die neue Person laedt, bietet er
   // nichts an (renderBody meldet danach, was gilt).
@@ -399,7 +401,7 @@ function renderHistory(view: FastingView, writable: boolean) {
   const list = view.root.querySelector('[data-fasting-history]');
   if (!list) return;
   const rows = view.rows!.filter((row) => !pendingDeletes.has(deleteKey(view.self, row.id)));
-  draw(list, rows.length ? html`<ul class="fasting-history">${rows.map((row) => html`<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${fastingStamp(row.start_at, row.start_tzid)}</strong><span>${fastingStamp(row.end_at, row.start_tzid)}</span>${row.note ? html`<p>${row.note}</p>` : nothing}</div><div class="fasting-history__summary"><strong>${formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000)}</strong>${row.rating ? html`<span aria-label="${t('health.fasting.ratingValue', { value: row.rating })}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : nothing}</div>${writable ? html`<div class="fasting-history__actions">${foreign(historyActionsHtml(row))}</div>` : nothing}</li>`)}</ul>` : html`<p class="empty-hint">${t('health.fasting.noHistory')}</p>`);
+  draw(list, rows.length ? html`<ul class="fasting-history">${rows.map((row) => html`<li class="fasting-history__row"><div class="fasting-history__dates"><strong>${fastingStamp(row.start_at, row.start_tzid)}</strong><span>${fastingStamp(row.end_at, row.start_tzid)}</span>${row.note ? html`<p>${row.note}</p>` : nothing}</div><div class="fasting-history__summary"><strong>${formatFastingDuration((Date.parse(row.end_at) - Date.parse(row.start_at)) / 60000)}</strong>${row.rating ? html`<span aria-label="${t('health.fasting.ratingValue', { value: row.rating })}">${'★'.repeat(row.rating)}${'☆'.repeat(5 - row.rating)}</span>` : nothing}</div>${writable ? html`<div class="fasting-history__actions">${foreign(historyActionsHtml(row))}</div>` : nothing}</li>`)}</ul>` : html`${foreign(cardEmptyRowHtml(t('health.fasting.noHistory')))}`);
   list.querySelectorAll<HTMLElement>('[data-fast-edit]').forEach((button) => button.addEventListener('click', () => openFastingEditor(view.rows!.find((row) => row.id === Number(button.dataset.fastEdit)) as FastingDraft, () => refresh(view, { refreshStats: true }))));
   list.querySelectorAll<HTMLElement>('[data-fast-delete]').forEach((button) => button.addEventListener('click', () => {
     try { requireFastingWrite(); } catch (error) { showToast(fastingError(error), 'danger'); return; }

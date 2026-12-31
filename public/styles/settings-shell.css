@@ -563,6 +563,10 @@
   background: var(--color-surface-raised);
 }
 
+@media (pointer: coarse) {
+  .settings-breadcrumb__link { min-height: var(--target-base); }
+}
+
 .settings-breadcrumb__list {
   display: flex;
   flex-wrap: wrap;
@@ -883,7 +887,7 @@
 .settings-page {
   container: settings-surface / inline-size;
   /* Die Listenspur der Einstellungen: schmaler als die des Bausteins
-   * (--layout-list-min 420px), weil sie nur Namen traegt, keine
+   * (--layout-list-min, 480px), weil sie nur Namen traegt, keine
    * zweizeiligen Datensaetze - Apples Systemeinstellungen fuehren ~320px. */
   --settings-list-width: var(--layout-nav-list);
 }

@@ -34,6 +34,7 @@ import { listVisibleCategories } from '../services/note-categories.js';
 import { syncPreventionRemindersForSubject } from '../services/prevention-reminders.js';
 import { syncAllFastingReminders } from '../services/fasting-reminders.js';
 import { isScreensaverEnabled } from './screensaver.js';
+import { seesAiApps } from '../oauth/connections.ts';
 import { rekeyForHouseholdZoneChange } from '../services/calendar-occurrence-overrides.js';
 import { readSetting, readSettings, resetMemberLayout, writeSettings } from '../settings/registry.ts';
 import { remoteFailure } from '../utils/http.js';
@@ -148,6 +149,8 @@ router.get('/', validateRequest(), (req, res) => {
   // A derived flag (#1766): true when Immich is configured and, for a
   // paired display, when an admin has switched the screensaver on for it.
   data.screensaver_enabled = isScreensaverEnabled() && (req.authMethod !== 'display' || req.displayShowsScreensaver === true);
+  // Derived like the flag above (#4201): does this person need the sheet "AI apps"?
+  data.ai_apps_visible = seesAiApps(db.get(), req.authUserId);
   // EIN WANDTABLETT BEKOMMT NUR DEN DARSTELLUNGSTEIL (#1208). Diese Antwort
   // ist die Sammelstelle des ganzen Haushalts - Wohnkoordinaten,
   // Budget-Betriebsart, Zyklus-Einstellungen, Sync-Ziele -, und sie steht dem

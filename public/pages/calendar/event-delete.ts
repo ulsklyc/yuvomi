@@ -4,7 +4,8 @@
  */
 
 import { api } from '/api.js';
-import { confirmModal, refocusAfterRender, renderKeepingFocus } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
+import { refocusAfterRender, renderKeepingFocus } from '/components/dialog-focus.ts';
 import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { t } from '/i18n.js';
 import { calendarOccurrenceDeleteTarget, canEditCalendarOccurrence, isExternalRecurringSeries, isLocalRecurringSeries, requestCalendarOccurrenceDelete } from '/utils/recurrence-scope.ts';
@@ -154,6 +155,13 @@ function confirmExternalSeriesDelete(event: DeletableEvent) {
     return confirmModal(t('calendar.deleteNameDayEventTitle'), {
       detail:       t('calendar.deleteNameDayEventDetail', { title }),
       confirmLabel: t('calendar.deleteNameDayEventConfirm'),
+      danger:       true,
+    } as Parameters<typeof confirmModal>[1]);
+  }
+  if (event.birthday_name && event.birthday_event_kind && event.birthday_event_kind !== 'birthday') {
+    return confirmModal(t('calendar.deleteYearlyDayEventTitle'), {
+      detail:       t('calendar.deleteYearlyDayEventDetail', { title }),
+      confirmLabel: t('calendar.deleteYearlyDayEventConfirm'),
       danger:       true,
     } as Parameters<typeof confirmModal>[1]);
   }

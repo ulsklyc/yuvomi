@@ -21,6 +21,7 @@ import {
   taskScopeNeedsToday,
   taskScopeWhere,
 } from '../../services/task-scope.js';
+import { taskIdsFromLists } from '../../services/task-synced-list.ts';
 import { normalizeTags, tagKey } from '../../utils/task-tags.js';
 
 export const log = createLogger('Tasks');
@@ -91,7 +92,7 @@ export function todayInHouseholdZone() {
  * The positional `params` go first, then `{ me: reader.userId }`.
  */
 export function taskListWhere(reader: TaskReader, query: any) {
-  const { status, priority, assigned_to, category, tag, include_future, archived } = query;
+  const { status, priority, assigned_to, category, tag, synced_list, include_future, archived } = query;
   let sql = taskScopeWhere('t', { includeFuture: !!include_future, indexParent: false });
   const params = [];
 
@@ -178,6 +179,15 @@ export function taskListWhere(reader: TaskReader, query: any) {
     params.push(tagKey(value));
   }
 
+  // The reminder list a task comes from (#3800), several values OR-ed. The match runs
+  // before this query (services/task-synced-list.ts): it compares addresses, SQL cannot.
+  const listIds = asList(synced_list).map(Number).filter(Number.isInteger);
+  if (listIds.length) {
+    const fromLists = sqlInList(taskIdsFromLists(db.get(), reader, listIds));
+    sql += ` AND t.id IN (${fromLists.sql})`;
+    params.push(fromLists.param);
+  }
+
   // Sichtbarkeit (#474): eigene + für alle sichtbare + zugewiesene-sichtbare;
   // for a paired display only what the whole household sees (the wall rule).
   sql += ` AND ${taskVisibleWhere(reader, 't')}`;
@@ -202,9 +212,15 @@ export function defaultTaskPoints() {
 }
 
 export function setAssignments(d: ReturnType<typeof db.get>, taskId: number | bigint, userIds: any[]) {
+  // Unchanged people keep their rows, so that no other page reloads (#3981). In a
+  // new order all are written again: the readers sort by rowid (#2569).
+  const before = (d.prepare('SELECT user_id FROM task_assignments WHERE task_id = ? ORDER BY rowid').all(taskId) as { user_id: number }[])
+    .map((row) => row.user_id);
+  const wanted = [...new Set(userIds.map(Number))];
+  if (before.length === wanted.length && before.every((id, i) => id === wanted[i])) return;
   d.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
   const ins = d.prepare('INSERT OR IGNORE INTO task_assignments (task_id, user_id) VALUES (?, ?)');
-  for (const uid of userIds) ins.run(taskId, uid);
+  for (const uid of wanted) ins.run(taskId, uid);
 }
 
 export function syncHousekeepingPaymentStatus(d: ReturnType<typeof db.get>, taskId: number | bigint, status: string) {
@@ -233,6 +249,29 @@ export function reopensSettledVisit(d: ReturnType<typeof db.get>, taskId: number
   return !!d.prepare(
     'SELECT 1 FROM housekeeping_work_sessions WHERE payment_task_id = ? AND paid_at IS NOT NULL'
   ).get(taskId);
+}
+
+/**
+ * A connected AI app (#4197) never gets the module housekeeping, whatever its
+ * person may do. The payment task of a visit is a way there: writing its status
+ * marks the visit as paid or as open again (syncHousekeepingPaymentStatus), and
+ * the app has no tool to take that back. So it may not write a status that
+ * would move the payment. Refused also when the status stays and only the visit
+ * would follow it. Asked before anything is written; members and API tokens keep
+ * their way.
+ */
+export const VISIT_PAYMENT_ERROR = {
+  error: 'This task pays a visit of the household help. A connected app cannot change its status; do it in Yuvomi.',
+  code: 403,
+  reason: 'cross_module_access',
+};
+
+export function movesVisitPayment(d: ReturnType<typeof db.get>, req: any, taskId: number | bigint, fromStatus: string, toStatus: string) {
+  if (!req.authConnection) return false;
+  return !!d.prepare(`
+    SELECT 1 FROM housekeeping_work_sessions
+     WHERE payment_task_id = ? AND (? = 1 OR (paid_at IS NOT NULL) <> ?)
+  `).get(taskId, fromStatus === toStatus ? 0 : 1, toStatus === 'done' ? 1 : 0);
 }
 
 /** Alle Subtasks einer Aufgabe laden (eine Ebene tief). */

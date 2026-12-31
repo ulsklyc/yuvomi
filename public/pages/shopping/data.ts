@@ -8,7 +8,7 @@ import { clearBulkPill } from '/utils/bulk-pill.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { shopState, shopHooks, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, _appliedLoad, beginLoad, endLoad, removalHides, clearItems, checkedOf, settleIntents } from './sync.ts';
-import { loadTickedOpen, loadCollapsedCategories } from './storage.ts';
+import { loadTickedOpen, loadCollapsedCategories, loadShopFilter, sanitizeShopFilter, loadGroupMode } from './storage.ts';
 import { renderTabs } from './views/tabs.ts';
 import { resetPillMachine } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
@@ -150,8 +150,13 @@ export async function loadCategories({ keepOnError = false } = {}) {
 // vor den Artikeln (400 ms Latenz: Artikel erst nach 2,1 s).
 export async function loadStores({ keepOnError = false } = {}) {
   const [stores, prefs] = await Promise.allSettled([api.get('/shopping/stores'), api.get('/preferences')]);
-  if (stores.status === 'fulfilled') state.stores = stores.value.data ?? [];
-  else if (!keepOnError) state.stores = [];
+  if (stores.status === 'fulfilled') {
+    state.stores = stores.value.data ?? [];
+    state.shopFilter = sanitizeShopFilter(state.shopFilter, state.stores);
+  } else if (!keepOnError) {
+    state.stores = [];
+    state.shopFilter = sanitizeShopFilter(state.shopFilter, state.stores);
+  }
   if (prefs.status === 'fulfilled') state.currency = prefs.value.data?.currency ?? 'EUR';
 }
 
@@ -202,7 +207,21 @@ function dropItemsPrefetch(prefetched: any) {
   prefetched.response.then(done, done);
 }
 
-export async function loadItems(listId: number | null, { prefetched = null }: { prefetched?: ReturnType<typeof prefetchItems> } = {}) {
+/**
+ * Holt die Laeden nach, wenn ein Artikel einen nennt, den dieses Geraet nicht
+ * kennt (#2825, auf einem anderen angelegt): ohne seine Zeile fehlten Label,
+ * Chip und Gruppe. Sagt, ob frische Laeden da sind.
+ */
+async function loadUnknownStores() {
+  const before = state.stores;
+  const known = new Set(before.map((st) => st.id));
+  if (!state.items.some((i) => i.planned_store_id != null && !known.has(i.planned_store_id))) return false;
+  await loadStores({ keepOnError: true });
+  return state.stores !== before;
+}
+
+/** `storesLater`: der Aufrufer zeichnet zuerst und holt unbekannte Laeden selbst nach. */
+export async function loadItems(listId: number | null, { prefetched = null, storesLater = false }: { prefetched?: ReturnType<typeof prefetchItems>; storesLater?: boolean } = {}) {
   const own = prefetched?.listId === listId ? prefetched : null;
   const startedAt = own ? own.startedAt : beginLoad();
   // try/finally um den ganzen Rundlauf: die Ladeordnung schliesst ihn ab, ob
@@ -278,6 +297,9 @@ export async function loadItems(listId: number | null, { prefetched = null }: { 
   } finally {
     endLoad(startedAt);
   }
+  // Hier, weil jeder Weg zu frischen Artikeln hier durchgeht. Nach `endLoad`:
+  // die Ladeordnung gehoert den Artikeln, nicht den Laeden.
+  if (!storesLater) await loadUnknownStores();
 }
 
 export async function switchList(listId: number, container: HTMLElement) {
@@ -292,15 +314,21 @@ export async function switchList(listId: number, container: HTMLElement) {
   shopState.laneBreak = { listId: null, key: null };
   state.activeListId = listId;
   state.collapsedCategories = loadCollapsedCategories(state.currentUserId, listId);
+  state.collapsedShops = new Set();
+  state.shopFilter = sanitizeShopFilter(loadShopFilter(state.currentUserId, listId), state.stores);
+  state.groupMode = loadGroupMode(state.currentUserId, listId);
   state.tickedOpen = loadTickedOpen(state.currentUserId, listId);
   renderTabs(container);
   // Lade-Feedback beim Listenwechsel: dimmt den alten Inhalt (CSS), meldet
   // Screenreadern „busy" — bis renderListContent den neuen Inhalt setzt.
   container.querySelector<HTMLElement>('#list-content')?.setAttribute('aria-busy', 'true');
+  // Inzwischen weitergewechselt: Fehlerstand und Zeichnen gehoeren dem juengeren Wechsel.
   try {
-    await loadItems(listId);
+    await loadItems(listId, { storesLater: true });
+    if (state.activeListId !== listId) return;
     state.itemsError = null;
   } catch (err) {
+    if (state.activeListId !== listId) return;
     console.error('[Shopping] loadItems Fehler:', err);
     clearItems();
     state.activeList = state.lists.find((l) => l.id === listId) ?? null;
@@ -308,6 +336,13 @@ export async function switchList(listId: number, container: HTMLElement) {
   }
   renderListContent(container);
   shopHooks.wireListContentEvents!(container);
+  // Erst die Zeilen, dann ein unbekannter Laden - und ohne darauf zu warten: das
+  // Loeschen einer Liste merkt sein DELETE erst nach diesem Wechsel vor.
+  loadUnknownStores().then((fresh) => {
+    if (fresh && container.isConnected && state.activeListId === listId && shopState._itemsListId === listId) {
+      shopHooks.updateItemsList!(container);
+    }
+  }).catch((err) => console.warn('[Shopping] Laeden nachladen fehlgeschlagen:', err));
 }
 /**
  * Die Daten des Seitenaufbaus: Kategorien, Laeden samt Waehrung und Listen
@@ -330,6 +365,9 @@ export async function loadPageData() {
       const target = listParam && state.lists.find((l) => l.id === listParam);
       state.activeListId = target ? target.id : state.lists[0].id;
       state.collapsedCategories = loadCollapsedCategories(state.currentUserId, state.activeListId);
+      state.collapsedShops = new Set();
+      state.shopFilter = sanitizeShopFilter(loadShopFilter(state.currentUserId, state.activeListId), state.stores);
+      state.groupMode = loadGroupMode(state.currentUserId, state.activeListId);
       state.tickedOpen = loadTickedOpen(state.currentUserId, state.activeListId);
       if (prefetched?.listId !== state.activeListId) dropItemsPrefetch(prefetched);
       try {

@@ -4,7 +4,7 @@
  */
 
 import { addLocalDays } from '../date.ts';
-import { sortPeriodsAsc, cycleStats, dayKey, daysBetween } from './stats.ts';
+import { sortPeriodsAsc, cycleStats, dayKey, dayNumber, daysBetween } from './stats.ts';
 import { PHASE } from './vocabulary.ts';
 import type { CyclePeriod, CycleSettingsInput } from './vocabulary.ts';
 
@@ -43,6 +43,18 @@ export function reconstructCycles(periods: readonly CyclePeriod[] | null | undef
   });
 }
 
+/** Die Grenzen eines Zyklus als Tagesnummern (dayNumber()); `next` gehoert nicht mehr dazu. */
+export interface CycleBounds {
+  start: number;
+  next: number;
+  mensEnd: number;
+  lutealStart: number;
+}
+
+export function cycleBounds(cyc: ReconstructedCycle): CycleBounds {
+  return { start: dayNumber(cyc.cycleStart), next: dayNumber(cyc.nextStart), mensEnd: dayNumber(cyc.mensEnd), lutealStart: dayNumber(cyc.lutealStart) };
+}
+
 /**
  * Ordnet EINEN Tag innerhalb EINES bekannten Zyklus einer von drei Phasen zu.
  *
@@ -58,12 +70,14 @@ export function reconstructCycles(periods: readonly CyclePeriod[] | null | undef
  * alles andere fällt in eine dritte "other"-Sammelkategorie - kein eigener
  * PHASE-Wert, weil sie bewusst KEIN fruchtbares Fenster behauptet.
  *
- * @param cyc - ein Eintrag aus reconstructCycles().
+ * Gerechnet wird auf Tagesnummern: wer viele Tage fragt, liest jedes Datum nur einmal.
+ *
+ * @param bounds - cycleBounds() eines Eintrags aus reconstructCycles().
  * @returns PHASE.MENSTRUATION | PHASE.LUTEAL | 'other'
  */
-export function classifyDayPhase(cyc: Omit<ReconstructedCycle, 'nextStart'>, dateKey: string): DayPhase {
-  if (daysBetween(cyc.cycleStart, dateKey) >= 0 && daysBetween(dateKey, cyc.mensEnd) >= 0) return PHASE.MENSTRUATION;
-  if (daysBetween(cyc.lutealStart, dateKey) >= 0) return PHASE.LUTEAL;
+export function phaseOnDay(bounds: CycleBounds, day: number): DayPhase {
+  if (day >= bounds.start && day <= bounds.mensEnd) return PHASE.MENSTRUATION;
+  if (day >= bounds.lutealStart) return PHASE.LUTEAL;
   return 'other';
 }
 

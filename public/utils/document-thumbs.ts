@@ -1,8 +1,10 @@
 /**
- * Modul: Vorschaubilder lokaler Dokumente (Critique 2026-09-25, Entscheidung 2)
+ * Modul: Vorschaubilder der Dokumentkacheln (Critique 2026-09-25, Entscheidung 2)
  * Zweck: Ein lokales Bild zeigt sich selbst, ein lokales PDF seine erste Seite -
  *        gerendert im Client, erst wenn die Kachel in den Blick kommt, hoechstens
- *        zwei gleichzeitig und nur bis 10 MB.
+ *        zwei je Speicherort gleichzeitig und nur bis 10 MB. Zu einem Bild oder PDF in Google
+ *        Drive kommt auf demselben Weg das Vorschaubild von Drive selbst, ohne
+ *        dass die Datei gelesen wird (#2061), ebenso das von Paperless (#4091).
  *
  *        DER CACHE LEBT NUR IM SPEICHER DER SEITE. Die Dateien sind Arztbriefe,
  *        Ausweise, Kontoauszuege; ihre einzige Heimat ist die verschluesselte
@@ -10,8 +12,7 @@
  *        laege unverschluesselt auf dem Geraet und ueberlebte die Abmeldung.
  *        Deshalb: eine Map, die mit dem Seiten-Signal faellt, und jeder Abruf
  *        mit `cache: 'no-store'` - so legt auch der HTTP-Cache des Browsers
- *        keine Kopie auf die Platte (die Vorschau-Route selbst antwortet mit
- *        `private, max-age=300`, das gilt fuer den Viewer, nicht fuer die Liste).
+ *        keine Kopie auf die Platte (beide Routen antworten selbst mit `no-store`).
  *        Der Service Worker reicht `/api/v1/documents` ohnehin nur durch
  *        (API_CACHE_WHITELIST in sw.js; Guard in test-documents-ux.js).
  *
@@ -40,6 +41,8 @@ type ThumbDocument = {
   file_size?: number | string | null;
   updated_at?: string | null;
   name?: string | null;
+  dms_account_id?: number | null;
+  dms_provider?: string | null;
 };
 
 type ThumbKind = 'image' | 'pdf';
@@ -81,7 +84,7 @@ type PdfjsModule = typeof import('/vendor/pdfjs/pdf.min.mjs');
 
 /** Obergrenze je Datei. Darueber bleibt die Glyphe - kein Abruf. */
 export const THUMB_MAX_BYTES = 10 * 1024 * 1024;
-/** Hoechstens so viele Vorschauen laden und rendern gleichzeitig. */
+/** Hoechstens so viele Vorschauen je Speicherort laden und rendern gleichzeitig. */
 export const THUMB_CONCURRENCY = 2;
 /** Breite des gespeicherten Rasters: die Rasterkarte ist bis ~360px breit, bei 2x DPR. */
 export const THUMB_RASTER_WIDTH = 640;
@@ -96,14 +99,20 @@ export function documentStorageBackend(doc: ThumbDocument | null | undefined): s
 
 /**
  * Welche Vorschau ein Dokument bekommt: `'image'`, `'pdf'` oder `null`.
- * Nur lokal gespeicherte Dateien (WebDAV/Drive/DMS kaemen ueber das Netz eines
- * Dritten; Paperless hat seinen eigenen Thumbnail-Pfad), nur Bild oder PDF und
- * nur mit bekannter Groesse bis THUMB_MAX_BYTES.
+ * Bild oder PDF, lokal gespeichert mit bekannter Groesse bis THUMB_MAX_BYTES
+ * oder in Google Drive: dort kommt ein Vorschaubild, also immer `'image'` und
+ * ohne Groessengrenze. Dasselbe gilt fuer jedes Dokument aus Paperless, dessen
+ * Konto noch besteht; Papra kennt kein Vorschaubild, ein Abruf endete immer mit
+ * 415. Eine WebDAV-Datei kaeme ganz ueber das Netz eines Dritten.
  */
 export function documentThumbKind(doc: ThumbDocument | null | undefined): ThumbKind | null {
-  if (!doc || documentStorageBackend(doc) !== 'local') return null;
+  if (!doc) return null;
+  const backend = documentStorageBackend(doc);
+  if (backend === 'dms') return doc.dms_account_id && doc.dms_provider === 'paperless' ? 'image' : null;
+  if (backend !== 'local' && backend !== 'google_drive') return null;
   const kind = previewKind(doc.mime_type);
   if (kind !== 'image' && kind !== 'pdf') return null;
+  if (backend === 'google_drive') return 'image';
   const size = Number(doc.file_size);
   if (!Number.isFinite(size) || size <= 0 || size > THUMB_MAX_BYTES) return null;
   return kind as ThumbKind;
@@ -114,9 +123,13 @@ export function documentThumbKey(doc: ThumbDocument): string {
   return `${doc.id}:${doc.updated_at || ''}`;
 }
 
-/** Die Datei, die eine Vorschau bekommt (dieselbe Route wie der Viewer). */
+/**
+ * Was fuer eine Vorschau geholt wird: die lokale Datei (dieselbe Route wie der
+ * Viewer) oder das Vorschaubild von Drive oder Paperless.
+ */
 export function documentThumbUrl(doc: ThumbDocument): string {
-  return `/api/v1/documents/${encodeURIComponent(doc.id)}/preview`;
+  const base = `/api/v1/documents/${encodeURIComponent(doc.id)}`;
+  return `${base}/${documentStorageBackend(doc) === 'local' ? 'preview' : 'thumbnail'}`;
 }
 
 /** Ein erwartbarer Grund, warum ein Dokument keine Vorschau hat. */
@@ -174,18 +187,26 @@ export function createDocumentThumbs({
 }: DocumentThumbsOptions = {}) {
   const store: Map<string, string | null> = new Map();
   const pending: Map<string, Promise<string | null>> = new Map();
-  const queue: ThumbJob[] = [];
-  let active = 0;
+  // Eine Warteschlange je Speicherort: antwortet Drive nicht, warten nur die
+  // Vorschauen aus Drive und nicht auch die der lokalen Dateien (#4088).
+  const lanes: Map<string, { queue: ThumbJob[]; active: number }> = new Map();
 
   const dead = () => Boolean(signal?.aborted);
 
-  function pump() {
-    while (active < limit && queue.length && !dead()) {
-      const job = queue.shift()!;
-      active += 1;
+  function enqueue(backend: string, job: ThumbJob) {
+    if (!lanes.has(backend)) lanes.set(backend, { queue: [], active: 0 });
+    lanes.get(backend)!.queue.push(job);
+    pump(backend);
+  }
+
+  function pump(backend: string) {
+    const lane = lanes.get(backend)!;
+    while (lane.active < limit && lane.queue.length && !dead()) {
+      const job = lane.queue.shift()!;
+      lane.active += 1;
       job.run().then(job.resolve, job.reject).finally(() => {
-        active -= 1;
-        pump();
+        lane.active -= 1;
+        pump(backend);
       });
     }
   }
@@ -234,8 +255,7 @@ export function createDocumentThumbs({
     if (store.has(key)) return Promise.resolve(store.get(key)!);
     if (pending.has(key)) return pending.get(key)!;
     const promise = new Promise<string | null>((resolve, reject) => {
-      queue.push({ run: () => produce(doc, kind), resolve, reject });
-      pump();
+      enqueue(documentStorageBackend(doc), { run: () => produce(doc, kind), resolve, reject });
     }).then((url) => {
       pending.delete(key);
       if (dead()) return null;
@@ -262,7 +282,7 @@ export function createDocumentThumbs({
 
   function clear(): void {
     // Wartende Auftraege loesen mit `null` auf, statt ewig zu haengen.
-    for (const job of queue.splice(0)) job.resolve(null);
+    for (const { queue } of lanes.values()) for (const job of queue.splice(0)) job.resolve(null);
     store.clear();
     pending.clear();
     renderers?.dispose?.();
@@ -275,8 +295,8 @@ export function createDocumentThumbs({
     peek,
     clear,
     get size() { return store.size; },
-    get active() { return active; },
-    get queued() { return queue.length; },
+    get active() { return [...lanes.values()].reduce((sum, lane) => sum + lane.active, 0); },
+    get queued() { return [...lanes.values()].reduce((sum, lane) => sum + lane.queue.length, 0); },
   };
 }
 
