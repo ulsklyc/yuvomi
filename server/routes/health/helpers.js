@@ -22,9 +22,11 @@
 
 import { createLogger } from '../../logger.js';
 import * as db from '../../db.js';
+import { withTx } from '../../db/tx.ts';
+import * as v from '../../api/formats.ts';
 import { householdTimeZone, utcToWall } from '../../utils/timezone.js';
 import { canWriteFor } from '../../authorize/index.ts';
-import { MAX_UNIT } from '../../services/health-fields.js';
+import { MAX_UNIT, MAX_EXTERNAL_SOURCE, MAX_EXTERNAL_ID } from '../../services/health-fields.js';
 
 export const log = createLogger('Health');
 
@@ -130,6 +132,53 @@ export function deriveFlag(value, refLow, refHigh, provided) {
 
 export function badRequest(res, errors) {
   return res.status(400).json({ error: errors.join(' '), code: 400 });
+}
+
+/**
+ * The batch import of vitals and activities (#4155): all records or none. A
+ * record whose (owner, external_source, external_id) is already stored is
+ * skipped and the stored row stays as it is. The schema has checked the shape.
+ *
+ * @param {any} req
+ * @param {any} res
+ * @param {object} kind
+ * @param {'health_vitals'|'health_activities'} kind.table
+ * @param {(record: any) => { values?: any, refusal?: { error: string, reason?: string } }} kind.prepare
+ * @param {(database: any, ownerId: number, values: any) => number} kind.insert - returns the new row id
+ */
+export function importRecords(req, res, { table, prepare, insert }) {
+  const owner = /** @type {{ ownerId: number, error?: string, status: number }} */ (resolveOwner(req, viewerId(req)));
+  if (owner.error) return res.status(owner.status).json({ error: owner.error, code: owner.status });
+
+  /** @type {Record<string, unknown>[]} */
+  const records = [];
+  for (const [index, record] of /** @type {any[]} */ (req.body.records).entries()) {
+    const source = v.str(record.external_source, 'external_source', { max: MAX_EXTERNAL_SOURCE });
+    const id = v.str(record.external_id, 'external_id', { max: MAX_EXTERNAL_ID });
+    const { values, refusal } = prepare(record);
+    const errors = v.collectErrors([source, id]);
+    let refused = refusal ?? (errors.length ? { error: errors.join(' ') } : null);
+    // An owner per record would be ignored, and the sample stored for somebody else.
+    if ((record.user_id ?? '') !== '') refused = { error: 'user_id belongs to the request, not to a record.' };
+    if (refused) {
+      return res.status(400).json({
+        ...refused, error: `records[${index}]: ${refused.error}`, code: 400, params: { index },
+      });
+    }
+    records.push({ ...values, external_source: source.value, external_id: id.value });
+  }
+
+  const database = db.get();
+  const find = database.prepare(`SELECT id FROM ${table} WHERE user_id = ? AND external_source = ? AND external_id = ?`);
+  // Nothing here yields, so no other request writes between the lookup and the insert.
+  const results = withTx(database, () => records.map((values, index) => {
+    const stored = find.get(owner.ownerId, values.external_source, values.external_id);
+    if (stored) return { index, status: 'skipped', id: stored.id };
+    return { index, status: 'created', id: insert(database, owner.ownerId, values) };
+  }));
+
+  const created = results.filter((r) => r.status === 'created').length;
+  res.status(created ? 201 : 200).json({ data: { created, skipped: results.length - created, results } });
 }
 
 /** Hängt die Analyt-Zeilen an einen Laborbefund an (geteilt von labs + export). */

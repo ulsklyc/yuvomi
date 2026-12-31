@@ -10,7 +10,7 @@ import { defaultVisibilityFor } from './visibility-defaults.js';
 import {
   MAX_UNIT,
   viewerId, pathId, applyUpdate, badRequest,
-  resolveOwner, wallClockInput,
+  resolveOwner, wallClockInput, importRecords,
 } from './helpers.js';
 import { answerFeed, wantsFeed } from './change-feed.js';
 import { careAwareClause, writableClause } from '../../authorize/index.ts';
@@ -18,6 +18,46 @@ import { validateRequest } from '../../api/validate-request.ts';
 import { MAX_TYPE } from '../../services/health-fields.js';
 
 const router = express.Router();
+
+/**
+ * The checks of one new activity, for the single create and the import.
+ * @param {any} b
+ */
+function prepareActivity(b) {
+  const type        = v.str(b.type, 'type', { max: MAX_TYPE });
+  const intensity   = v.str(b.intensity, 'intensity', { max: MAX_UNIT, required: false });
+  const performedAt = v.datetime(b.performed_at, 'performed_at', true, wallClockInput());
+  const note        = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
+
+  // Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810).
+  const errors = v.collectErrors([type, intensity, performedAt, note]);
+  if (errors.length) return { refusal: { error: errors.join(' ') } };
+
+  return {
+    values: {
+      type: type.value, duration_min: b.duration_min ?? null, distance_km: b.distance_km ?? null,
+      intensity: intensity.value, calories: b.calories ?? null, performed_at: performedAt.value,
+      note: note.value, visibility: b.visibility,
+    },
+  };
+}
+
+/**
+ * @param {any} database
+ * @param {number} ownerId
+ * @param {any} a - `values` of prepareActivity(), from the import with its external identity
+ * @returns {number} the new row id
+ */
+function insertActivity(database, ownerId, a) {
+  return Number(database.prepare(`
+    INSERT INTO health_activities (user_id, type, duration_min, distance_km, intensity, calories, performed_at, note, visibility,
+                                   external_source, external_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(ownerId, a.type, a.duration_min, a.distance_km, a.intensity, a.calories,
+         a.performed_at, a.note,
+         a.visibility || defaultVisibilityFor(database, ownerId, 'activities'),
+         a.external_source ?? null, a.external_id ?? null).lastInsertRowid);
+}
 
 // GET /activities?user_id=&type=&from=&to=
 /**
@@ -48,29 +88,21 @@ router.get('/activities', validateRequest(), (req, res) => {
 // POST /activities
 router.post('/activities', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
-  const b = req.body || {};
-  const type        = v.str(b.type, 'type', { max: MAX_TYPE });
-  const intensity   = v.str(b.intensity, 'intensity', { max: MAX_UNIT, required: false });
-  const performedAt = v.datetime(b.performed_at, 'performed_at', true, wallClockInput());
-  const note        = v.str(b.note, 'note', { max: v.MAX_TEXT, required: false });
-
-  // Zahlen und Sichtbarkeit prueft das Schema vor der Route (#2810).
-  const errors = v.collectErrors([type, intensity, performedAt, note]);
-  if (errors.length) return badRequest(res, errors);
+  const { values, refusal } = prepareActivity(req.body || {});
+  if (refusal) return badRequest(res, [refusal.error]);
 
   // Optionales user_id: eine betreuende Person trägt für die betreute ein (#584).
   const owner = resolveOwner(req, viewer);
   if (owner.error) return res.status(owner.status).json({ error: owner.error, code: owner.status });
 
-  const result = db.get().prepare(`
-    INSERT INTO health_activities (user_id, type, duration_min, distance_km, intensity, calories, performed_at, note, visibility)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(owner.ownerId, type.value, b.duration_min ?? null, b.distance_km ?? null, intensity.value, b.calories ?? null,
-         performedAt.value, note.value,
-         b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, 'activities'));
-
-  const row = db.get().prepare('SELECT * FROM health_activities WHERE id = ?').get(result.lastInsertRowid);
+  const id = insertActivity(db.get(), owner.ownerId, values);
+  const row = db.get().prepare('SELECT * FROM health_activities WHERE id = ?').get(id);
   res.status(201).json({ data: row });
+});
+
+// POST /activities/import (#4155)
+router.post('/activities/import', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  importRecords(req, res, { table: 'health_activities', prepare: prepareActivity, insert: insertActivity });
 });
 
 // PATCH /activities/:id
