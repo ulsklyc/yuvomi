@@ -161,6 +161,77 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'expense_group_members.user_id',
 ]);
 
+/**
+ * Builds the strict SQL predicate saying a `notes` row under `alias` belongs
+ * exclusively to `@id` and is neither shared nor linked to another user's
+ * assignment or personal category.
+ * @param {string} alias
+ */
+function privateNoteSql(alias) {
+  return `${alias}."visibility" = 'private' AND NOT EXISTS (
+    SELECT 1 FROM note_category_assignments a
+    LEFT JOIN note_categories nc ON nc.id = a.category_id
+    WHERE a.note_id = ${alias}.id
+      AND (
+        a.assigned_by IS NOT @id
+        OR (nc.owner_user_id IS NOT NULL AND nc.owner_user_id != @id)
+      )
+  )`;
+}
+
+/**
+ * Non-private FK columns whose rows may still go with the departing account
+ * when the row itself is strictly private to `@id` (no share/grant for another
+ * user and no reference from another user's row or personal category).
+ *
+ * Intentionally left out (fail-safe):
+ * - `budget_entries`, `budget_loans`, `budget_subscriptions`: in the default
+ *   `budget_mode = 'shared'`, `budgetVisibilityWhere()` shows `'private'` rows
+ *   to every household member.
+ * - `calendar_events`: ICS feeds export events unfiltered (#474), and events
+ *   can sync externally or be referenced by birthdays, work sessions, comments
+ *   and reminders.
+ * - `family_documents`: deleting SQLite rows does not remove disk/remote files
+ *   (`storage_key`), and multiple tables plus `document_expiry` reminders
+ *   reference documents.
+ * - `tasks`: sub-steps default to `visibility = 'all'` and inherit visibility
+ *   from their parent; tasks can sync via CalDAV and be referenced by
+ *   completions, comments, documents, rotation pool, ledger, work sessions,
+ *   recurrence chains and reminders.
+ * - `ics_subscriptions`: `created_by` is `SET NULL` and deleting cascades to
+ *   `calendar_events`.
+ */
+/** @type {Readonly<Record<string, string>>} */
+export const PRIVATE_ONLY_ROW_PREDICATES = Object.freeze({
+  'task_templates.created_by': `"visibility" = 'private'`,
+  'notes.created_by': privateNoteSql('"notes"'),
+  'note_category_assignments.assigned_by': `EXISTS (
+    SELECT 1 FROM notes n
+    WHERE n.id = "note_category_assignments".note_id
+      AND n.created_by = @id
+      AND ${privateNoteSql('n')}
+  )`,
+  'quick_links.created_by': `"visibility" = 'private'`,
+  'paperless_view_folders.created_by': `"visibility" = 'private' AND NOT EXISTS (
+    SELECT 1 FROM paperless_view_folder_access a
+    WHERE a.folder_id = "paperless_view_folders".id AND a.user_id IS NOT @id
+  )`,
+});
+
+/**
+ * Owned tables with entries in `PRIVATE_ONLY_ROW_PREDICATES` that `hardDelete()`
+ * deletes explicitly before `DELETE FROM users` (required for `NO ACTION` FKs
+ * such as `quick_links.created_by`, and keeps cascading deletes explicit and
+ * consistent with `userTraces()`).
+ * `note_category_assignments` cascades when its owning `notes` row is deleted.
+ */
+const PRIVATE_ONLY_DELETE_TARGETS = [
+  { table: 'task_templates', column: 'created_by' },
+  { table: 'notes', column: 'created_by' },
+  { table: 'quick_links', column: 'created_by' },
+  { table: 'paperless_view_folders', column: 'created_by' },
+];
+
 /** Die sieben Abo-Adressen, unter denen ein Konto ohne Anmeldung gelesen wird. */
 export const FEED_TOKEN_COLUMNS = [
   'calendar_feed_token',
@@ -232,6 +303,8 @@ export function userTraces(database, userId) {
     const owned = columns
       .filter((other) => other.table === col.table && other.private && other.onDelete === 'CASCADE')
       .map((other) => `COALESCE("${other.column}" = @id, 0)`);
+    const privateOnly = PRIVATE_ONLY_ROW_PREDICATES[col.key];
+    if (privateOnly) owned.push(`COALESCE((${privateOnly}), 0)`);
     const notOwned = owned.length ? ` AND NOT (${owned.join(' OR ')})` : '';
     const { rows } = database
       .prepare(`SELECT COUNT(*) AS rows FROM "${col.table}" WHERE "${col.column}" = @id${notOwned}`)
@@ -443,6 +516,10 @@ function hardDelete(database, userId) {
   // zeigte auf einen mitgeloeschten Datensatz und stuende bis zum naechsten
   // Voll-Sync ohne Titel in der Glocke der Betreuenden.
   database.prepare('DELETE FROM reminders WHERE assigned_from = ?').run(userId);
+  for (const { table, column } of PRIVATE_ONLY_DELETE_TARGETS) {
+    const predicate = PRIVATE_ONLY_ROW_PREDICATES[`${table}.${column}`];
+    database.prepare(`DELETE FROM "${table}" WHERE "${column}" = @id AND COALESCE((${predicate}), 0)`).run({ id: userId });
+  }
   database.prepare('DELETE FROM users WHERE id = ?').run(userId);
 }
 
