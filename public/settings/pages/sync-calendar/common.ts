@@ -167,7 +167,7 @@ export function buildCalendarAssigneeMenu({ source, externalId, currentIds, host
  * CalDAV, #1408). Saves immediately via PATCH /calendar/external-calendars
  * without touching default assignees.
  */
-export function buildCalendarRuleReminderMenu({ source, externalId, currentOffsets, host }: { source: string; externalId: string; currentOffsets: number[]; host: HTMLElement }) {
+export function buildCalendarRuleReminderMenu({ source, externalId, name, currentOffsets, host }: { source: string; externalId: string; name: string; currentOffsets: number[]; host: HTMLElement }) {
   return buildRuleReminderMenu({
     currentOffsets,
     host,
@@ -176,7 +176,7 @@ export function buildCalendarRuleReminderMenu({ source, externalId, currentOffse
       external_id: externalId,
       reminder_offsets: offsets,
     }),
-    onSaved: () => showToast(t('settings.ics.updatedToast'), 'success'),
+    onSaved: () => showToast(t('common.savedNamed', { name }), 'success'),
     onError: (err) => showToast(errorSentence(err), 'danger'),
   });
 }

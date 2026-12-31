@@ -177,6 +177,7 @@ function googleCalendarPicker(googleCall: GoogleCall): Markup {
     const ruleReminders = buildCalendarRuleReminderMenu({
       source: 'google',
       externalId: cal.id,
+      name: cal.summary || cal.id,
       currentOffsets: cal.reminder_offsets ?? [],
       host: list,
     });

@@ -512,6 +512,9 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
       setupDailySummary(container.querySelector<HTMLElement>('#daily-summary-section')!),
       setupChannelControls(container, user),
     ]);
+    // Before the push checks below: the toast and the channels deliver rule
+    // reminders to a browser without Web Push too (#1408).
+    void renderCalendarRuleRemindersSection(container);
 
     const toggle  = container.querySelector<HTMLInputElement>('#push-toggle')!;
     const status  = container.querySelector<HTMLElement>('#push-status')!;
@@ -559,8 +562,6 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
         if (container.isConnected) applyAvailability(await pushStatus());
       }).catch(() => {});
     }
-
-    void renderCalendarRuleRemindersSection(container);
 
     toggle.addEventListener('change', async () => {
       toggle.disabled = true;
@@ -669,7 +670,6 @@ async function renderCalendarRuleRemindersSection(container: HTMLElement) {
       input.addEventListener('change', async () => {
         const key = input.dataset.ruleCalendarKey!;
         const checked = input.checked;
-        const previous = new Set(disabled);
         if (checked) disabled.add(key);
         else disabled.delete(key);
         input.disabled = true;
@@ -678,8 +678,9 @@ async function renderCalendarRuleRemindersSection(container: HTMLElement) {
           const name = calendars.find((cal) => cal.key === key)?.name ?? '';
           showToast(t('common.savedNamed', { name }), 'success');
         } catch (err) {
-          disabled.clear();
-          previous.forEach((k) => disabled.add(k));
+          // Only this switch: another one may have been saved in the meantime.
+          if (checked) disabled.delete(key);
+          else disabled.add(key);
           input.checked = !checked;
           showToast(errorSentence(err), 'danger');
         } finally {

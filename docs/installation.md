@@ -1147,7 +1147,8 @@ colour is kept as a separate entry instead.
 
 Reminders are not part of the sync. Yuvomi does not import the notifications set on an event in
 Google and sends none of its own, so editing an event in Yuvomi leaves its notifications in Google
-as they were. Reminders in Yuvomi are set in Yuvomi for each person and delivered by Yuvomi itself.
+as they were. Reminders in Yuvomi are delivered by Yuvomi itself: each person sets their own on an
+event, or a synced calendar or ICS subscription gets a rule that reminds the assigned people.
 
 ### Outlook Calendar Push — Microsoft Graph (Optional)
 

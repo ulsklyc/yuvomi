@@ -9,15 +9,17 @@
  * produce none.
  *
  * Each (event_id, occurrence_key, user_id, offset_minutes) has one stable row
- * in `calendar_rule_reminder_entries`; moved occurrences (including recurring
- * RECURRENCE-ID overrides) reuse the original occurrence anchor and re-arm only
- * when the computed reminder instant actually changed and is still in the
- * future.
+ * in `calendar_rule_reminder_entries`. A moved event, or an occurrence changed
+ * in Yuvomi (a child row of its series), keeps that anchor and re-arms only when
+ * the reminder instant changed and is still in the future. An occurrence a
+ * provider changed arrives as an event of its own, beside an exception on the
+ * series, and gets its own anchor.
  */
 
 import { actorForUser, authorize, reminderTargetVisible } from '../authorize/index.ts';
 import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
+import { remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { readSetting } from '../settings/registry.ts';
 import { MAX_DEFAULT_REMINDERS, VALID_REMINDER_OFFSETS } from '../settings/values.ts';
 import {
@@ -33,6 +35,7 @@ import {
   occurrenceSlotOf,
   seriesReadingZone,
 } from './calendar-events.js';
+import { forgetReminderDeliveries } from './reminder-delivery-log.js';
 import { householdDisabledModules } from './household-modules.js';
 import { householdMemberSql } from './household-members.js';
 
@@ -226,6 +229,73 @@ function slotIdentity(eventId, occurrenceKey, userId, offsetMinutes) {
 }
 
 /**
+ * One entry per occurrence that a rule covers, with the people assigned to it.
+ *
+ * @param {any} database
+ * @param {any} input
+ */
+function collectCandidates(database, {
+  events, rules, masterById, assigneesByEvent, exceptionsByMaster, expandFrom, expandTo,
+}) {
+  /** @type {any[]} */
+  const candidates = [];
+  for (const ev of events) {
+    const rule = ruleForEvent(ev, masterById, rules);
+    if (!rule) continue;
+    const assignees = assigneesByEvent.get(ev.id);
+    if (!assignees?.length) continue;
+
+    if (ev.recurrence_rule && !ev.recurrence_parent_id) {
+      /** @type {any[]} */
+      let instances = [];
+      try {
+        instances = expandRecurringEvents([ev], expandFrom, expandTo, /** @type {any} */ (exceptionsByMaster), {
+          householdZone: seriesReadingZone(database, ev) ?? undefined,
+        });
+      } catch (err) {
+        log.warn(`Skipping recurring event ${ev.id} during rule reminder sync:`, err instanceof Error ? err.message : err);
+        continue;
+      }
+      for (const inst of instances) {
+        const slot = occurrenceSlotOf(inst);
+        const occKey = slot?.key || String(inst.start_datetime).slice(0, 10);
+        candidates.push({
+          eventId: ev.id,
+          sourceEventId: ev.id,
+          occurrenceKey: occKey,
+          startDatetime: inst.start_datetime,
+          allDay: Boolean(ev.all_day),
+          assignees,
+          rule,
+        });
+      }
+    } else if (ev.recurrence_parent_id != null) {
+      candidates.push({
+        eventId: Number(ev.recurrence_parent_id),
+        sourceEventId: ev.id,
+        occurrenceKey: ev.recurrence_id || SINGLE_OCCURRENCE_KEY,
+        startDatetime: ev.start_datetime,
+        allDay: Boolean(ev.all_day),
+        assignees,
+        rule,
+      });
+    } else {
+      candidates.push({
+        eventId: ev.id,
+        sourceEventId: ev.id,
+        occurrenceKey: SINGLE_OCCURRENCE_KEY,
+        startDatetime: ev.start_datetime,
+        allDay: Boolean(ev.all_day),
+        assignees,
+        rule,
+      });
+    }
+  }
+
+  return candidates;
+}
+
+/**
  * Reconcile all `event_rule` reminders across all synced calendars.
  * Safe to call on every notification pass and after every sync run.
  * @param {any} database
@@ -325,59 +395,9 @@ function syncAllEventRuleRemindersTx(database, now) {
     return reminderTargetVisible(database, 'event', sourceEventId, userId);
   };
 
-  const candidates = [];
-  for (const ev of events) {
-    const rule = ruleForEvent(ev, masterById, rules);
-    if (!rule) continue;
-    const assignees = assigneesByEvent.get(ev.id);
-    if (!assignees?.length) continue;
-
-    if (ev.recurrence_rule && !ev.recurrence_parent_id) {
-      /** @type {any[]} */
-      let instances = [];
-      try {
-        instances = expandRecurringEvents([ev], expandFrom, expandTo, /** @type {any} */ (exceptionsByMaster), {
-          householdZone: seriesReadingZone(database, ev) ?? undefined,
-        });
-      } catch (err) {
-        log.warn(`Skipping recurring event ${ev.id} during rule reminder sync:`, err instanceof Error ? err.message : err);
-        continue;
-      }
-      for (const inst of instances) {
-        const slot = occurrenceSlotOf(inst);
-        const occKey = slot?.key || String(inst.start_datetime).slice(0, 10);
-        candidates.push({
-          eventId: ev.id,
-          sourceEventId: ev.id,
-          occurrenceKey: occKey,
-          startDatetime: inst.start_datetime,
-          allDay: Boolean(ev.all_day),
-          assignees,
-          rule,
-        });
-      }
-    } else if (ev.recurrence_parent_id != null) {
-      candidates.push({
-        eventId: Number(ev.recurrence_parent_id),
-        sourceEventId: ev.id,
-        occurrenceKey: ev.recurrence_id || SINGLE_OCCURRENCE_KEY,
-        startDatetime: ev.start_datetime,
-        allDay: Boolean(ev.all_day),
-        assignees,
-        rule,
-      });
-    } else {
-      candidates.push({
-        eventId: ev.id,
-        sourceEventId: ev.id,
-        occurrenceKey: SINGLE_OCCURRENCE_KEY,
-        startDatetime: ev.start_datetime,
-        allDay: Boolean(ev.all_day),
-        assignees,
-        rule,
-      });
-    }
-  }
+  const candidates = collectCandidates(database, {
+    events, rules, masterById, assigneesByEvent, exceptionsByMaster, expandFrom, expandTo,
+  });
 
   const upsertAnchor = database.prepare(`
     INSERT INTO calendar_rule_reminder_entries (event_id, occurrence_key, user_id, offset_minutes)
@@ -409,13 +429,24 @@ function syncAllEventRuleRemindersTx(database, now) {
 
   const keepPendingSlots = new Set();
 
+  // A reminder the person holds on the event for the same minute, their own or
+  // inherited from its author, already covers the rule.
+  const ownReminders = database.prepare(`
+    SELECT ${remindAtUtcSql('remind_at')} AS key FROM reminders
+    WHERE entity_type = 'event' AND entity_id IN (?, ?) AND created_by = ?
+  `);
+  const minuteOf = (/** @type {string} */ key) => String(key).slice(0, 16);
+
   for (const cand of candidates) {
     for (const userId of cand.assignees) {
       if (!userAllowedForEvent(userId, cand.sourceEventId, cand.rule.key)) continue;
 
+      const held = new Set(ownReminders.all(cand.eventId, cand.sourceEventId, userId)
+        .map((/** @type {any} */ row) => minuteOf(row.key)));
+
       for (const offsetMinutes of cand.rule.offsets) {
         const instant = occurrenceReminderInstant(cand.startDatetime, cand.allDay, offsetMinutes, tz);
-        if (!instant) continue;
+        if (!instant || held.has(minuteOf(remindAtCompareKey(new Date(instant.ms))))) continue;
 
         const slotId = slotIdentity(cand.eventId, cand.occurrenceKey, userId, offsetMinutes);
         const existingAnchor = selectAnchor.get(cand.eventId, cand.occurrenceKey, userId, offsetMinutes);
@@ -433,6 +464,8 @@ function syncAllEventRuleRemindersTx(database, now) {
             // Instant truly changed (event or occurrence moved).
             if (instant.ms > nowMs) {
               rearmReminder.run(instant.naiveUtc, existing.id);
+              // A target marked as served would stay silent at the new time.
+              forgetReminderDeliveries(database, existing.id);
               keepPendingSlots.add(slotId);
             } else {
               deletePendingById.run(existing.id);

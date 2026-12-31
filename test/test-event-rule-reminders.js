@@ -189,6 +189,7 @@ describe('migration 0336 & registration', () => {
     }
     const uid = Number(pre.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('u', 'U', 'x', 'admin') RETURNING id`).get().id);
     const rid = Number(pre.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, pushed_at) VALUES ('task', 7, '2026-06-20T09:00', ?, '2026-06-20T09:00:05Z') RETURNING id`).get(uid).id);
+    const mealRid = Number(pre.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, note) VALUES ('meal', 3, '2026-06-20T08:00', ?, 'thaw') RETURNING id`).get(uid).id);
     pre.prepare(`INSERT INTO notification_deliveries (reminder_id, provider, target_key, status, sent_at) VALUES (?, 'webpush', 'user:1', 'sent', '2026-06-20T09:00:06Z')`).run(rid);
 
     const m0336 = MIGRATIONS.find((m) => m.version === 336);
@@ -199,8 +200,9 @@ describe('migration 0336 & registration', () => {
 
     assert.equal(pre.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(rid)?.pushed_at, '2026-06-20T09:00:05Z');
     assert.equal(pre.prepare('SELECT status FROM notification_deliveries WHERE reminder_id = ?').get(rid)?.status, 'sent');
+    assert.equal(pre.prepare('SELECT note FROM reminders WHERE id = ?').get(mealRid)?.note, 'thaw');
     const triggers = pre.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_reminders_%'").all().map((/** @type {any} */ r) => r.name);
-    for (const trg of ['trg_reminders_tasks_ad', 'trg_reminders_events_ad', 'trg_reminders_shopping_move_notices_ad', 'trg_reminders_tasks_due_cleared', 'trg_reminders_calendar_rule_entries_ad']) {
+    for (const trg of ['trg_reminders_tasks_ad', 'trg_reminders_events_ad', 'trg_reminders_shopping_move_notices_ad', 'trg_reminders_tasks_due_cleared', 'trg_reminders_meals_ad', 'trg_reminders_calendar_rule_entries_ad']) {
       assert.ok(triggers.includes(trg), `missing trigger ${trg}`);
     }
   });
@@ -417,6 +419,86 @@ describe('event-rule-reminders reconciler', () => {
         [ev2, alice],
       ],
     );
+  });
+
+});
+
+describe('event-rule-reminders against what changes under a rule', () => {
+  /** @type {number} */ let admin;
+  /** @type {number} */ let alice;
+  /** @type {number} */ let bob;
+
+  beforeEach(() => {
+    reset();
+    admin = addUser('Admin', 'admin');
+    alice = addUser('Alice');
+    bob = addUser('Bob');
+  });
+
+  it('forgets what was already delivered when a moved event rings again', () => {
+    const calId = addExternalCalendar({ externalId: 'https://cal.test/resend/', reminderOffsets: [60] });
+    const ev = addEvent({ calRefId: calId, createdBy: admin, start: '2026-06-16T12:00', end: '2026-06-16T13:00' });
+    assign(ev, [alice]);
+    syncRules(db, NOW);
+    const [row] = ruleReminders();
+    db.prepare("UPDATE reminders SET pushed_at = '2026-06-16T11:00:05Z' WHERE id = ?").run(row.id);
+    db.prepare(`INSERT INTO notification_deliveries (reminder_id, provider, target_key, status, sent_at)
+                VALUES (?, 'webpush', 'user:1', 'sent', '2026-06-16T11:00:06Z')`).run(row.id);
+
+    db.prepare("UPDATE calendar_events SET start_datetime = '2026-06-17T12:00' WHERE id = ?").run(ev);
+    syncRules(db, new Date('2026-06-16T11:30:00Z'));
+
+    assert.equal(ruleReminders()[0].pushed_at, null);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notification_deliveries WHERE reminder_id = ?').get(row.id).n, 0);
+  });
+
+  it('adds no second reminder at a time the person set themselves, and leaves theirs alone', () => {
+    const calId = addExternalCalendar({ externalId: 'https://cal.test/own/', reminderOffsets: [15, 60] });
+    const ev = addEvent({ calRefId: calId, createdBy: admin, start: '2026-06-16T12:00', end: '2026-06-16T13:00' });
+    assign(ev, [alice, bob]);
+    const own = Number(db.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+      VALUES ('event', ?, '2026-06-16T11:00:00Z', ?) RETURNING id`).get(ev, alice).id);
+    const slots = () => ruleReminders().map((r) => [r.anchor_user_id, r.offset_minutes]);
+
+    syncRules(db, NOW);
+    assert.deepEqual(slots(), [[alice, 15], [bob, 15], [bob, 60]]);
+    assert.equal(db.prepare('SELECT remind_at FROM reminders WHERE id = ?').get(own).remind_at, '2026-06-16T11:00:00Z');
+
+    db.prepare('DELETE FROM reminders WHERE id = ?').run(own);
+    syncRules(db, NOW);
+    assert.deepEqual(slots(), [[alice, 15], [alice, 60], [bob, 15], [bob, 60]]);
+  });
+
+  it('follows a changed and a removed rule', () => {
+    const calId = addExternalCalendar({ externalId: 'https://cal.test/change/', reminderOffsets: [60] });
+    const ev = addEvent({ calRefId: calId, createdBy: admin });
+    assign(ev, [alice]);
+    syncRules(db, NOW);
+
+    db.prepare("UPDATE external_calendars SET reminder_offsets = '[15]' WHERE id = ?").run(calId);
+    syncRules(db, NOW);
+    assert.deepEqual(ruleReminders().map((r) => r.offset_minutes), [15]);
+
+    db.prepare('UPDATE external_calendars SET reminder_offsets = NULL WHERE id = ?').run(calId);
+    syncRules(db, NOW);
+    assert.deepEqual(ruleReminders(), []);
+  });
+
+  it('keeps a zoned series at its wall time across a clock change and skips an excluded date', () => {
+    setConfig('household_timezone', 'Europe/Berlin');
+    const calId = addExternalCalendar({ externalId: 'https://cal.test/dst/', reminderOffsets: [60] });
+    // Mondays 09:00 Berlin; the clocks go back on 25 October 2026.
+    const ev = addEvent({
+      calRefId: calId, createdBy: admin, start: '2026-10-19T07:00:00Z', end: '2026-10-19T08:00:00Z',
+      recurrenceRule: 'FREQ=WEEKLY;COUNT=3', tzid: 'Europe/Berlin',
+    });
+    assign(ev, [alice]);
+    db.prepare("INSERT INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, '2026-11-02T08:00:00Z')").run(ev);
+
+    syncRules(db, new Date('2026-10-18T10:00:00Z'));
+    syncRules(db, new Date('2026-10-18T10:00:00Z'));
+
+    assert.deepEqual(ruleReminders().map((r) => r.remind_at), ['2026-10-19T06:00', '2026-10-26T07:00']);
   });
 
   it('keeps event_rule completely out of fanOutEventReminders', () => {

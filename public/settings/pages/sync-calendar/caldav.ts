@@ -128,6 +128,7 @@ function buildCalendarList(account: Account, calendars: Calendar[]) {
     const ruleReminders = buildCalendarRuleReminderMenu({
       source: 'caldav',
       externalId: cal.calendarUrl,
+      name: cal.calendarName || cal.calendarUrl,
       currentOffsets: cal.reminder_offsets ?? [],
       host: list,
     });
