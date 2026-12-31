@@ -10,7 +10,7 @@ import { getReadableTextColor } from '/utils/color.ts';
 import { calHooks, calState, state } from '../state.ts';
 import type { CalendarEvent, CalendarHoliday, CalendarScheduleEntry, CalendarTask, CalendarWasteOccurrence } from '../state.ts';
 import { DAY_NAMES_LONG, DAY_NAMES_SHORT } from '../constants.ts';
-import { chipAssigneeTitleSuffix, chipPersonMarks, eventSurfaceStyle } from '../colors.ts';
+import { chipAssigneeLabel, chipAssigneeTitleSuffix, chipPersonMarks, eventSurfaceStyle } from '../colors.ts';
 import { addDays, dayHeadingText, eventGlyphsHtml, isMonthSplit, isProviderCancelled, monthDayTapAction, monthGridSpan } from '../dates.ts';
 import { eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
 import { bandClasses, bandContinuationHtml, bandSegments, bandSpokenWhen, isMarkerEvent, markerBandSegments, multiDayPositionText } from '../bands.ts';
@@ -502,7 +502,9 @@ export function monthDayAriaLabel(date: string, total: number, events: CalendarE
     const named = isMarkerEvent(event) ? `${t('calendar.markerLabel')}: ${series}` : series;
     const title = isProviderCancelled(event) ? `${t('calendar.cancelled')}: ${named}` : named;
     const position = multiDayPositionText(event, date);
-    return position ? `${title} (${position})` : title;
+    const assignees = chipAssigneeLabel(event);
+    const details = [position, assignees].filter(Boolean).join(', ');
+    return details ? `${title} (${details})` : title;
   };
   const titles = [
     ...others,
