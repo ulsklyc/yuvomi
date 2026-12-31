@@ -43,7 +43,7 @@ process.env.SESSION_SECRET = 'user-traces-guard-test-secret-32chars';
 
 const db = (await import('../server/db.js')).get();
 const {
-  PRIVATE_USER_COLUMNS, FEED_TOKEN_COLUMNS, RemovalRefused, removeUser, userReferenceColumns, userTraces,
+  PRIVATE_USER_COLUMNS, PRIVATE_ONLY_ROW_PREDICATES, FEED_TOKEN_COLUMNS, RemovalRefused, removeUser, userReferenceColumns, userTraces,
 } = await import('../server/services/user-removal.js');
 const { householdMemberSql } = await import('../server/services/household-members.js');
 
@@ -332,7 +332,9 @@ test('ein Konto mit je einer Zeile in JEDER privaten Spalte wird geloescht', () 
 for (const col of COLUMNS.filter((c) => !c.private)) {
   test(`eine Zeile in ${col.key} (${col.onDelete}) ist eine Spur: deaktiviert, nichts Geteiltes geht verloren`, () => {
     const id = addUser(`Spur ${col.key}`);
-    fabricate(() => insertRow(col.table, col.column, id));
+    // paperless_view_folders defaults to 'private'; insert a shared row to test the trace path.
+    const overrides = col.key === 'paperless_view_folders.created_by' ? { visibility: 'family' } : {};
+    fabricate(() => insertRow(col.table, col.column, id, overrides));
     const before = tableCounts(SHARED_TABLES);
 
     const result = removeUser(db, id);
@@ -361,6 +363,208 @@ test('eine eigene Zeile in den eigenen privaten Daten ist keine Spur, die Zeile 
   assert.equal(removeUser(db, carer).outcome, 'deactivated');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM health_fasts WHERE created_by = ?').get(carer).n, 1,
     'die Messung des anderen bleibt samt Urheber');
+});
+
+// --------------------------------------------------------------------------
+// 4b: private rows under created_by (#3929)
+// --------------------------------------------------------------------------
+
+test('PRIVATE_ONLY_ROW_PREDICATES only names known non-private user FK columns', () => {
+  for (const key of Object.keys(PRIVATE_ONLY_ROW_PREDICATES)) {
+    assert.ok(KEYS.has(key), `${key} is not a foreign key column on users(id)`);
+    assert.equal(PRIVATE_USER_COLUMNS.has(key), false, `${key} must not also be in PRIVATE_USER_COLUMNS`);
+    assert.ok(SHARED_USER_COLUMNS.has(key), `${key} must remain decided in SHARED_USER_COLUMNS`);
+  }
+});
+
+test('task_templates: private-only row goes with the account, shared row keeps it', () => {
+  const onlyPrivate = addUser('Private Template');
+  db.prepare(
+    "INSERT INTO task_templates (name, title, steps, visibility, created_by) VALUES ('Priv', 'T', '[]', 'private', ?)"
+  ).run(onlyPrivate);
+  assert.deepEqual(userTraces(db, onlyPrivate), []);
+  assert.equal(removeUser(db, onlyPrivate).outcome, 'deleted');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM task_templates WHERE created_by = ?').get(onlyPrivate).n, 0);
+
+  const shared = addUser('Shared Template');
+  db.prepare(
+    "INSERT INTO task_templates (name, title, steps, visibility, created_by) VALUES ('All', 'T', '[]', 'all', ?)"
+  ).run(shared);
+  assert.deepEqual(userTraces(db, shared), [{ table: 'task_templates', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, shared).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM task_templates WHERE created_by = ?').get(shared).n, 1);
+
+  const mixed = addUser('Mixed Templates');
+  db.prepare(
+    "INSERT INTO task_templates (name, title, steps, visibility, created_by) VALUES ('Priv', 'T1', '[]', 'private', ?), ('All', 'T2', '[]', 'all', ?)"
+  ).run(mixed, mixed);
+  assert.deepEqual(userTraces(db, mixed), [{ table: 'task_templates', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, mixed).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM task_templates WHERE created_by = ?').get(mixed).n, 2);
+});
+
+test('notes: private-only row goes with the account and cleans search index; shared or referenced row keeps it', () => {
+  const onlyPrivate = addUser('Private Note');
+  const noteId = Number(db.prepare(
+    "INSERT INTO notes (title, content, visibility, created_by) VALUES ('Secret', 'Private body', 'private', ?) RETURNING id"
+  ).get(onlyPrivate).id);
+  const householdCat = Number(db.prepare(
+    "INSERT INTO note_categories (name, name_key, scope, owner_user_id, created_by) VALUES ('Work 3929', 'work 3929', 'household', NULL, ?) RETURNING id"
+  ).get(BYSTANDER).id);
+  // Creator filing their own private note under a household category exposes nothing to others.
+  db.prepare('INSERT INTO note_category_assignments (note_id, category_id, assigned_by) VALUES (?, ?, ?)')
+    .run(noteId, householdCat, onlyPrivate);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM search_index WHERE entity = 'note' AND entity_id = ?").get(noteId).n, 1);
+  assert.deepEqual(userTraces(db, onlyPrivate), []);
+  assert.equal(removeUser(db, onlyPrivate).outcome, 'deleted');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notes WHERE id = ?').get(noteId).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM note_category_assignments WHERE note_id = ?').get(noteId).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM note_categories WHERE id = ?').get(householdCat).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM search_index WHERE entity = 'note' AND entity_id = ?").get(noteId).n, 0);
+
+  const shared = addUser('Shared Note');
+  db.prepare("INSERT INTO notes (content, visibility, created_by) VALUES ('Open', 'all', ?)").run(shared);
+  assert.deepEqual(userTraces(db, shared), [{ table: 'notes', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, shared).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notes WHERE created_by = ?').get(shared).n, 1);
+
+  const assignedByOther = addUser('Note Tagged By Other');
+  const taggedId = Number(db.prepare(
+    "INSERT INTO notes (content, visibility, created_by) VALUES ('Private', 'private', ?) RETURNING id"
+  ).get(assignedByOther).id);
+  db.prepare('INSERT INTO note_category_assignments (note_id, category_id, assigned_by) VALUES (?, ?, ?)')
+    .run(taggedId, householdCat, BYSTANDER);
+  assert.deepEqual(userTraces(db, assignedByOther), [{ table: 'notes', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, assignedByOther).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notes WHERE id = ?').get(taggedId).n, 1);
+
+  const assignedByNull = addUser('Note Tagged By Unknown');
+  const nullTagNoteId = Number(db.prepare(
+    "INSERT INTO notes (content, visibility, created_by) VALUES ('Private', 'private', ?) RETURNING id"
+  ).get(assignedByNull).id);
+  db.prepare('INSERT INTO note_category_assignments (note_id, category_id, assigned_by) VALUES (?, ?, NULL)')
+    .run(nullTagNoteId, householdCat);
+  assert.deepEqual(userTraces(db, assignedByNull), [{ table: 'notes', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, assignedByNull).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notes WHERE id = ?').get(nullTagNoteId).n, 1);
+
+  const otherPersonalCat = Number(db.prepare(
+    "INSERT INTO note_categories (name, name_key, scope, owner_user_id, created_by) VALUES ('Other Priv 3929', 'other priv 3929', 'personal', ?, ?) RETURNING id"
+  ).get(BYSTANDER, BYSTANDER).id);
+  const inOtherPersonal = addUser('Note In Other Personal Cat');
+  const otherCatNoteId = Number(db.prepare(
+    "INSERT INTO notes (content, visibility, created_by) VALUES ('Private', 'private', ?) RETURNING id"
+  ).get(inOtherPersonal).id);
+  db.prepare('INSERT INTO note_category_assignments (note_id, category_id, assigned_by) VALUES (?, ?, ?)')
+    .run(otherCatNoteId, otherPersonalCat, inOtherPersonal);
+  assert.deepEqual(userTraces(db, inOtherPersonal), [
+    { table: 'notes', column: 'created_by', rows: 1 },
+    { table: 'note_category_assignments', column: 'assigned_by', rows: 1 },
+  ]);
+  assert.equal(removeUser(db, inOtherPersonal).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notes WHERE id = ?').get(otherCatNoteId).n, 1);
+
+  const mixed = addUser('Mixed Notes');
+  db.prepare(
+    "INSERT INTO notes (content, visibility, created_by) VALUES ('Priv', 'private', ?), ('Open', 'all', ?)"
+  ).run(mixed, mixed);
+  assert.deepEqual(userTraces(db, mixed), [{ table: 'notes', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, mixed).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM notes WHERE created_by = ?').get(mixed).n, 2);
+
+  // Assigning a category to someone else's private note keeps the assigner deactivated.
+  const assigner = addUser('Assigner On Foreign Note');
+  const foreignNoteId = Number(db.prepare(
+    "INSERT INTO notes (content, visibility, created_by) VALUES ('Theirs', 'private', ?) RETURNING id"
+  ).get(BYSTANDER).id);
+  db.prepare('INSERT INTO note_category_assignments (note_id, category_id, assigned_by) VALUES (?, ?, ?)')
+    .run(foreignNoteId, householdCat, assigner);
+  assert.deepEqual(userTraces(db, assigner), [{ table: 'note_category_assignments', column: 'assigned_by', rows: 1 }]);
+  assert.equal(removeUser(db, assigner).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM note_category_assignments WHERE note_id = ?').get(foreignNoteId).n, 1);
+
+  // Assigning a category to one's own shared note also keeps the account deactivated.
+  const ownSharedAssigner = addUser('Assigner On Own Shared Note');
+  const ownSharedNoteId = Number(db.prepare(
+    "INSERT INTO notes (content, visibility, created_by) VALUES ('Shared', 'all', ?) RETURNING id"
+  ).get(ownSharedAssigner).id);
+  db.prepare('INSERT INTO note_category_assignments (note_id, category_id, assigned_by) VALUES (?, ?, ?)')
+    .run(ownSharedNoteId, householdCat, ownSharedAssigner);
+  assert.deepEqual(userTraces(db, ownSharedAssigner), [
+    { table: 'notes', column: 'created_by', rows: 1 },
+    { table: 'note_category_assignments', column: 'assigned_by', rows: 1 },
+  ]);
+  assert.equal(removeUser(db, ownSharedAssigner).outcome, 'deactivated');
+});
+
+test('quick_links: private-only row is explicitly deleted despite NO ACTION FK; non-private row keeps account', () => {
+  const onlyPrivate = addUser('Private Link');
+  db.prepare(
+    "INSERT INTO quick_links (name, url, visibility, created_by) VALUES ('Priv', 'https://example.com', 'private', ?)"
+  ).run(onlyPrivate);
+  assert.deepEqual(userTraces(db, onlyPrivate), []);
+  assert.equal(removeUser(db, onlyPrivate).outcome, 'deleted');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM quick_links WHERE created_by = ?').get(onlyPrivate).n, 0);
+
+  for (const vis of ['all', 'shared', 'household', '']) {
+    const u = addUser(`Link ${String(vis)}`);
+    db.prepare('INSERT INTO quick_links (name, url, visibility, created_by) VALUES (?, ?, ?, ?)')
+      .run('Tile', 'https://example.com', vis, u);
+    assert.deepEqual(userTraces(db, u), [{ table: 'quick_links', column: 'created_by', rows: 1 }], `visibility=${String(vis)}`);
+    assert.equal(removeUser(db, u).outcome, 'deactivated', `visibility=${String(vis)}`);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM quick_links WHERE created_by = ?').get(u).n, 1, `visibility=${String(vis)}`);
+  }
+
+  const mixed = addUser('Mixed Links');
+  db.prepare(
+    "INSERT INTO quick_links (name, url, visibility, created_by) VALUES ('Priv', 'https://a.example', 'private', ?), ('All', 'https://b.example', 'all', ?)"
+  ).run(mixed, mixed);
+  assert.deepEqual(userTraces(db, mixed), [{ table: 'quick_links', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, mixed).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM quick_links WHERE created_by = ?').get(mixed).n, 2);
+});
+
+test('paperless_view_folders: private unshared folder goes with account; granted, restricted or family folder keeps it', () => {
+  const accountId = Number(db.prepare(
+    "INSERT INTO dms_accounts (name, provider, base_url, api_token) VALUES ('DMS 3929', 'paperless', 'https://dms.example', 'tok') RETURNING id"
+  ).get().id);
+
+  const onlyPrivate = addUser('Private Folder');
+  const privFolderId = Number(db.prepare(
+    "INSERT INTO paperless_view_folders (name, account_id, view_id, visibility, created_by) VALUES ('Priv', ?, 1, 'private', ?) RETURNING id"
+  ).get(accountId, onlyPrivate).id);
+  db.prepare('INSERT INTO paperless_view_folder_access (folder_id, user_id) VALUES (?, ?)').run(privFolderId, onlyPrivate);
+  assert.deepEqual(userTraces(db, onlyPrivate), []);
+  assert.equal(removeUser(db, onlyPrivate).outcome, 'deleted');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM paperless_view_folders WHERE id = ?').get(privFolderId).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM paperless_view_folder_access WHERE folder_id = ?').get(privFolderId).n, 0);
+
+  const granted = addUser('Private Folder With Grant');
+  const grantedId = Number(db.prepare(
+    "INSERT INTO paperless_view_folders (name, account_id, view_id, visibility, created_by) VALUES ('Granted', ?, 2, 'private', ?) RETURNING id"
+  ).get(accountId, granted).id);
+  db.prepare('INSERT INTO paperless_view_folder_access (folder_id, user_id) VALUES (?, ?)').run(grantedId, BYSTANDER);
+  assert.deepEqual(userTraces(db, granted), [{ table: 'paperless_view_folders', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, granted).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM paperless_view_folders WHERE id = ?').get(grantedId).n, 1);
+
+  for (const vis of ['restricted', 'family']) {
+    const u = addUser(`Folder ${vis}`);
+    db.prepare(
+      'INSERT INTO paperless_view_folders (name, account_id, view_id, visibility, created_by) VALUES (?, ?, 3, ?, ?)'
+    ).run(vis, accountId, vis, u);
+    assert.deepEqual(userTraces(db, u), [{ table: 'paperless_view_folders', column: 'created_by', rows: 1 }], `visibility=${vis}`);
+    assert.equal(removeUser(db, u).outcome, 'deactivated', `visibility=${vis}`);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM paperless_view_folders WHERE created_by = ?').get(u).n, 1, `visibility=${vis}`);
+  }
+
+  const mixed = addUser('Mixed Folders');
+  db.prepare(
+    "INSERT INTO paperless_view_folders (name, account_id, view_id, visibility, created_by) VALUES ('Priv', ?, 4, 'private', ?), ('Fam', ?, 5, 'family', ?)"
+  ).run(accountId, mixed, accountId, mixed);
+  assert.deepEqual(userTraces(db, mixed), [{ table: 'paperless_view_folders', column: 'created_by', rows: 1 }]);
+  assert.equal(removeUser(db, mixed).outcome, 'deactivated');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM paperless_view_folders WHERE created_by = ?').get(mixed).n, 2);
 });
 
 // --------------------------------------------------------------------------
