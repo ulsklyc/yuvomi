@@ -1007,6 +1007,8 @@
         "notesLabel": "Notlar",
         "notesPlaceholder": "İsteğe bağlı…",
         "ingredientsLabel": "Malzemeler",
+        "ingredientOnList": "Listede",
+        "ingredientBought": "Alındı",
         "addIngredient": "Malzeme ekle",
         "ingredientNamePlaceholder": "Malzeme",
         "ingredientQtyPlaceholder": "Miktar",

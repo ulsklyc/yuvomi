@@ -1026,6 +1026,8 @@
         "notesLabel": "Catatan",
         "notesPlaceholder": "Opsional…",
         "ingredientsLabel": "Bahan",
+        "ingredientOnList": "Ada di daftar",
+        "ingredientBought": "Sudah dibeli",
         "addIngredient": "Tambah bahan",
         "ingredientNamePlaceholder": "Bahan",
         "ingredientQtyPlaceholder": "Jumlah",

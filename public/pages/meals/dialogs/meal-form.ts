@@ -68,6 +68,12 @@ export function recipeIngredientsOf(meal: Meal | null | undefined): MealIngredie
   return Array.isArray(recipe?.ingredients) ? recipe.ingredients : [];
 }
 
+/** What the shopping lists say about an ingredient (#3968), '' when they say nothing. */
+export function ingredientStateLabel(ing: MealIngredient) {
+  if (ing.shopping_state === 'open') return t('meals.ingredientOnList');
+  return ing.shopping_state === 'bought' ? t('meals.ingredientBought') : '';
+}
+
 /**
  * Macht aus der Leseliste der Rezeptzutaten eigene, bearbeitbare Zeilen -
  * beim Tipp auf "Anpassen" und wenn ein anderes Rezept gewaehlt wird (das
@@ -282,7 +288,7 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
         <button type="button" class="btn btn--ghost btn--sm" id="meal-recipe-ingredients-edit">${t('meals.recipeIngredientsEdit')}</button>
       </div>
       <ul class="meal-recipe-ingredients__list" aria-labelledby="meal-recipe-ingredients-label">
-        ${readIngs.map((ing) => html`<li>${ing.quantity ? html`<span class="meal-recipe-ingredients__qty">${ing.quantity}</span> ` : nothing}${ing.name}</li>`)}
+        ${readIngs.map((ing) => html`<li>${ing.quantity ? html`<span class="meal-recipe-ingredients__qty">${ing.quantity}</span> ` : nothing}${ing.name}${ing.shopping_state ? html` <span class="meal-recipe-ingredients__state">· ${ingredientStateLabel(ing)}</span>` : nothing}</li>`)}
       </ul>
       <div id="meal-own-ingredients" hidden>${ingFields}</div>
     </div>`

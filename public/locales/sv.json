@@ -1007,6 +1007,8 @@
         "notesLabel": "Anteckningar",
         "notesPlaceholder": "Frivillig…",
         "ingredientsLabel": "Ingredienser",
+        "ingredientOnList": "På listan",
+        "ingredientBought": "Köpt",
         "addIngredient": "Tillsätt ingrediens",
         "ingredientNamePlaceholder": "Ingrediens",
         "ingredientQtyPlaceholder": "Kvantitet",

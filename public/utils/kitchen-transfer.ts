@@ -69,11 +69,15 @@ type TransferCounts = { added: number; updated?: number; skipped?: number; usual
 /** An item whose amount the transfer raised (#2877). */
 type RaisedItem = { id: number; before: string | null; after: string };
 
+/** A checked item the transfer unchecked instead of adding one (#3968). */
+type ReopenedItem = { id: number; before: string | null; after: string | null; purchase_id?: number };
+
 type TransferAnnouncement = {
   message: string;
   addedIds?: number[];
   ingredientIds?: number[];
   updatedItems?: RaisedItem[];
+  reopenedItems?: ReopenedItem[];
   onUndone?: (() => void | Promise<void>) | null;
 };
 
@@ -330,12 +334,13 @@ export function nothingTransferredMessage({ skipped = 0, usual = 0 }: { skipped?
  * @param opts.message     Aufgelöster Erfolgstext des Moduls.
  * @param [opts.addedIds]  `added_ids` aus der Transfer-Antwort.
  * @param [opts.ingredientIds]  `ingredient_ids` (nur Essensplan-Wege).
+ * @param [opts.reopenedItems]  `reopened_items` (nur Essensplan-Wege).
  * @param [opts.onUndone]  Läuft nach erfolgreicher Rücknahme; die
  *                                    Aufrufstelle zeichnet damit ihre eigene
  *                                    Ansicht neu (der Essensplan etwa zeigt die
  *                                    Zutaten wieder als offen).
  */
-export function announceTransfer({ message, addedIds = [], ingredientIds = [], updatedItems = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
+export function announceTransfer({ message, addedIds = [], ingredientIds = [], updatedItems = [], reopenedItems = [], onUndone }: TransferAnnouncement = {} as TransferAnnouncement): void {
   refreshKitchenBadges();
 
   const ids = Array.isArray(addedIds) ? addedIds.filter((id) => Number.isFinite(Number(id))) : [];
@@ -345,13 +350,14 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], u
   // von vornherein ein anderer war.
   const ingredient_ids = Array.isArray(ingredientIds) ? ingredientIds.filter((id) => Number.isFinite(Number(id))) : [];
   const canUndo = mayWritePath('/shopping/items/undo-transfer');
-  const undo = canUndo && (ids.length || updatedItems.length)
+  const undo = canUndo && (ids.length || updatedItems.length || reopenedItems.length)
     ? async () => {
         try {
           await api.post('/shopping/items/undo-transfer', {
             ids,
             ...(ingredient_ids.length ? { ingredient_ids } : {}),
             ...(updatedItems.length ? { updated_items: updatedItems } : {}),
+            ...(reopenedItems.length ? { reopened_items: reopenedItems } : {}),
           });
           refreshKitchenBadges();
           await onUndone?.();
@@ -359,7 +365,7 @@ export function announceTransfer({ message, addedIds = [], ingredientIds = [], u
           // Nutzer gerade angetippt hat. Ein zweiter Zähler wäre ein Key mit
           // _one/_few/_two-Kategorien über 23 Locales - für eine Bestätigung,
           // die nichts Neues sagt.
-          showToast(t(ids.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
+          showToast(t(ids.length || reopenedItems.length ? 'kitchen.transferUndone' : 'kitchen.transferAmountsUndone'), 'info');
         } catch (err) {
           showToast(errorSentence(err), 'danger');
         }

@@ -1007,6 +1007,8 @@
         "notesLabel": "备注",
         "notesPlaceholder": "可选…",
         "ingredientsLabel": "食材",
+        "ingredientOnList": "在清单上",
+        "ingredientBought": "已购买",
         "addIngredient": "添加食材",
         "ingredientNamePlaceholder": "食材",
         "ingredientQtyPlaceholder": "数量",

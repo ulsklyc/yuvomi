@@ -1026,6 +1026,8 @@
         "notesLabel": "Notizen",
         "notesPlaceholder": "Optional…",
         "ingredientsLabel": "Zutaten",
+        "ingredientOnList": "Auf der Liste",
+        "ingredientBought": "Gekauft",
         "addIngredient": "Zutat hinzufügen",
         "ingredientNamePlaceholder": "Zutat",
         "ingredientQtyPlaceholder": "Menge",

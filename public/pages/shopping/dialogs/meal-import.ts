@@ -197,6 +197,7 @@ export function openMealPlanImport(container: HTMLElement) {
             addedIds: data.data.added_ids ?? [],
             ingredientIds: data.data.ingredient_ids ?? [],
             updatedItems: data.data.updated_items ?? [],
+            reopenedItems: data.data.reopened_items ?? [],
             onUndone: async () => {
               if (state.activeListId !== listId) return;
               await Promise.all([loadLists(), loadItems(listId)]);

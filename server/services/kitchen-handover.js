@@ -5,7 +5,8 @@
  *          meal-plan source those paths share: which ingredients a range of meals
  *          has, including meals planned from a recipe.
  * Dependencies: public/shared/ingredient-match-key.ts (isomorphic),
- *               server/services/shopping-import.js (aggregation)
+ *               server/services/shopping-import.js (aggregation),
+ *               server/services/caldav-todo-outbound.js (mirrored lists)
  *
  * WHY ONE FUNCTION. Until R23 there were three rules at four handovers: the recipe
  * skipped open items of the same name, the pantry did the same with SQLite's
@@ -17,6 +18,12 @@
  *   An OPEN (unchecked) item on the target list with the same normalised name
  *   means the row is skipped and counted. A checked item does not count - it was
  *   bought, and the next dish needs it again.
+ *
+ *   A MEAL REOPENS THAT CHECKED ITEM instead of writing a second one (#3968):
+ *   it is unchecked, takes the meal's amount (and keeps its own when the meal
+ *   names none - what was bought is not added to what is needed), and keeps
+ *   everything else. Its recorded price stays in the purchase history. Recipes
+ *   and the pantry write a new item.
  *
  *   A MEAL ADDS ITS AMOUNT to that open item instead (#2877): bacon for Monday and
  *   for Thursday is one item with both amounts. Only the meal paths ask for it
@@ -40,6 +47,7 @@
 
 import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.ts';
 import { aggregateMealIngredients } from './shopping-import.js';
+import { markTodoOutbound } from './caldav-todo-outbound.js';
 import { MAX_QUANTITY_PART, MAX_SHOPPING_ITEMS } from '../openapi/array-limits.js';
 import { MAX_SHORT } from '../api/formats.ts';
 
@@ -137,6 +145,87 @@ function openItems(database, listId) {
 }
 
 /**
+ * What the shopping lists say about meal ingredients (#3968), by name like every
+ * handover: 'open' while an unchecked item of that name is on any list; 'bought'
+ * when the ingredient was sent to a list and only checked ones are left. An
+ * ingredient the lists say nothing about gets no `shopping_state`.
+ *
+ * The caller decides who may see this (read access to `shopping`).
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {Array<{name: string, on_shopping_list?: number, shopping_state?: 'open'|'bought'}>} ingredients
+ */
+export function addShoppingStates(database, ingredients) {
+  const open = new Set();
+  const checked = new Set();
+  for (const item of database.prepare('SELECT name, is_checked FROM shopping_items').all()) {
+    (item.is_checked ? checked : open).add(shoppingNameKey(item.name));
+  }
+  for (const ingredient of ingredients) {
+    const key = shoppingNameKey(ingredient.name);
+    if (open.has(key)) ingredient.shopping_state = 'open';
+    else if (ingredient.on_shopping_list && checked.has(key)) ingredient.shopping_state = 'bought';
+  }
+}
+
+/**
+ * The checked items of a list by key; of several with one name the newest one.
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {number} listId
+ * @returns {Map<string, number>}
+ */
+function checkedItems(database, listId) {
+  const rows = database.prepare('SELECT id, name FROM shopping_items WHERE list_id = ? AND is_checked = 1 ORDER BY id').all(listId);
+  return new Map(rows.map((row) => [shoppingNameKey(row.name), Number(row.id)]));
+}
+
+/**
+ * Uncheck a bought item for a meal that needs it again. The purchase recorded
+ * for it (#1003) is detached first, so ticking the item again records a second
+ * purchase instead of overwriting the first.
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {number} id
+ * @param {string|null} incoming the meal's amount
+ */
+function reopenItem(database, id, incoming) {
+  const read = database.prepare('SELECT * FROM shopping_items WHERE id = ?');
+  const item = read.get(id);
+  const after = incoming ?? item.quantity ?? null;
+  database.prepare('UPDATE shopping_items SET is_checked = 0, quantity = ? WHERE id = ?').run(after, id);
+  const purchase = database.prepare('SELECT id FROM shopping_purchases WHERE shopping_item_id = ?').get(id);
+  if (purchase) {
+    database.prepare('UPDATE shopping_purchases SET shopping_item_id = NULL WHERE id = ?').run(purchase.id);
+    database.prepare('UPDATE shopping_items SET price_cents = NULL WHERE id = ?').run(id);
+  }
+  markTodoOutbound('shopping', item, read.get(id));
+  return { id, before: item.quantity ?? null, after, ...(purchase ? { purchase_id: Number(purchase.id) } : {}) };
+}
+
+/**
+ * The undo of `reopenItem()`: only while the item is still unchecked and shows
+ * the amount the transfer wrote. What someone did since stays.
+ * @param {ReturnType<typeof import('../db.js').get>} database
+ * @param {{ id: number, before?: string|null, after?: string|null, purchase_id?: number }} entry
+ * @returns {boolean} true when the item was checked off again
+ */
+export function closeReopenedItem(database, { id, before = null, after = null, purchase_id: purchaseId }) {
+  const read = database.prepare('SELECT * FROM shopping_items WHERE id = ?');
+  const item = read.get(id);
+  const closed = database.prepare('UPDATE shopping_items SET is_checked = 1, quantity = ? WHERE id = ? AND is_checked = 0 AND quantity IS ?')
+    .run(before, id, after).changes;
+  if (!closed) return false;
+  if (purchaseId) {
+    const attached = database.prepare('UPDATE shopping_purchases SET shopping_item_id = ? WHERE id = ? AND shopping_item_id IS NULL AND item_name = ?')
+      .run(id, purchaseId, item.name.trim()).changes;
+    if (attached) {
+      database.prepare('UPDATE shopping_items SET price_cents = (SELECT price_cents FROM shopping_purchases WHERE id = ?) WHERE id = ?')
+        .run(purchaseId, id);
+    }
+  }
+  markTodoOutbound('shopping', item, read.get(id));
+  return true;
+}
+
+/**
  * The amount of an open item with a meal's amount added, by the rules of one
  * transfer: what has the same unit is summed, the rest is joined ("2 + 1 Stück").
  * A joined amount is taken apart first, so a third meal still finds its unit.
@@ -229,13 +318,15 @@ export function leaveOut(source, names = [], { usual = new Set(), include = [] }
  * R23 it guessed them back from meal id and name, which missed every row the
  * meal-plan import had summed over two meals.
  *
- * `updated_items` names each raised item with its amount before and after, for the
- * same undo.
+ * `updated_items` names each raised item with its amount before and after, and
+ * `reopened_items` (left out when there is none) each item taken back from the
+ * checked ones, for the same undo.
  *
- * @returns {{ added_ids: number[], updated: number, updated_items: {id: number, before: string|null, after: string}[], skipped: number, ingredient_ids: number[] }}
+ * @returns {{ added_ids: number[], reopened_items?: {id: number, before: string|null, after: string|null, purchase_id?: number}[], updated: number, updated_items: {id: number, before: string|null, after: string}[], skipped: number, ingredient_ids: number[] }}
  */
 export function handOverToShoppingList(database, listId, rows, { addAmounts = false } = {}) {
   const present = openItems(database, listId);
+  const bought = addAmounts ? checkedItems(database, listId) : new Map();
   const insert = database.prepare(`
     INSERT INTO shopping_items (list_id, name, quantity, category, added_from_meal)
     VALUES (?, ?, ?, ?, ?)
@@ -244,14 +335,18 @@ export function handOverToShoppingList(database, listId, rows, { addAmounts = fa
   const mark = database.prepare('UPDATE meal_ingredients SET on_shopping_list = 1 WHERE id = ? AND on_shopping_list = 0');
 
   const addedIds = [];
+  const reopenedItems = [];
   const updatedItems = [];
   const ingredientIds = [];
   let skipped = 0;
   for (const row of mergeSameName(rows)) {
     // One batch has each name once (mergeSameName), so `present` needs no update.
-    const item = present.get(shoppingNameKey(row.name));
+    const key = shoppingNameKey(row.name);
+    const item = present.get(key);
     const after = item && addAmounts ? addedQuantity(item.quantity, row.quantity) : null;
-    if (!item) {
+    if (!item && bought.has(key)) {
+      reopenedItems.push(reopenItem(database, bought.get(key), row.quantity));
+    } else if (!item) {
       const info = insert.run(listId, row.name, row.quantity, row.category || 'Sonstiges', row.added_from_meal ?? null);
       addedIds.push(Number(info.lastInsertRowid));
     } else if (after) {
@@ -264,7 +359,7 @@ export function handOverToShoppingList(database, listId, rows, { addAmounts = fa
       if (mark.run(id).changes) ingredientIds.push(Number(id));
     }
   }
-  return { added_ids: addedIds, updated: updatedItems.length, updated_items: updatedItems, skipped, ingredient_ids: ingredientIds };
+  return { added_ids: addedIds, ...(reopenedItems.length ? { reopened_items: reopenedItems } : {}), updated: updatedItems.length, updated_items: updatedItems, skipped, ingredient_ids: ingredientIds };
 }
 
 /**

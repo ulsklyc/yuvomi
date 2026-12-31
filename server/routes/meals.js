@@ -11,7 +11,7 @@ import { str, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT, DATE_RE } fro
 import { addDays, cutSeriesAfter, mealWeekday, pendingOccurrences } from '../services/meal-recurrence.js';
 import { todayKey } from '../utils/timezone.js';
 import { moveMealReminders } from '../services/meal-reminders.js';
-import { asksHouseholdAudience, deniedModules, mayWriteModule } from '../authorize/index.ts';
+import { asksHouseholdAudience, deniedModules, mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { tokenAllows } from '../scopes.js';
 import {
   handOverToShoppingList,
@@ -23,9 +23,11 @@ import {
   namesLeftOut,
   shoppingNameKey,
   usualIngredientKeys,
+  addShoppingStates,
 } from '../services/kitchen-handover.js';
 import { MEAL_COOK_COLUMNS_SQL, MEAL_COOK_JOIN_SQL, cookField, cookForNewOccurrence, cookRefusal } from '../services/meal-cook.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { pushToCalDAV } from './shopping/core.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
 // Ein unerwarteter Fehler geht an den zentralen Fehlerhandler
@@ -388,6 +390,9 @@ router.get('/', validateRequest(), (req, res) => {
       WHERE meal_id IN (${mealList.sql})
       ORDER BY position, id
     `).all(mealList.param);
+
+    // The path guard measured `meals`; this reads the shopping lists (#3968).
+    if (ingredients.length && mayReadModule(req, 'shopping')) addShoppingStates(db.get(), ingredients);
 
     for (const ing of ingredients) {
       if (!ingredientMap[ing.meal_id]) ingredientMap[ing.meal_id] = [];
@@ -1025,7 +1030,7 @@ function prepareMealHandover(range) {
  * POST /api/v1/meals/:id/to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer Mahlzeit auf eine Einkaufsliste übernehmen.
  * Body: { listId: number, category?: string }
- * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], reopened_items?: {id, before, after, purchase_id?}[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) unter der EINEN Regel der Kueche (services/kitchen-handover.js):
  * was unabgehakt unter demselben Namen auf der Liste steht, wird uebersprungen
@@ -1069,14 +1074,15 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
 
   if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
-  res.json({ data: { transferred: result.added_ids.length, ...result } });
+  res.json({ data: { transferred: result.added_ids.length + (result.reopened_items?.length ?? 0), ...result } });
+  if (result.reopened_items) pushToCalDAV('Änderung');
 });
 
 /**
  * POST /api/v1/meals/week-to-shopping-list
  * Alle noch nicht übertragenen Zutaten einer ganzen Woche auf eine Einkaufsliste übernehmen.
  * Body: { listId, week: YYYY-MM-DD, category? }
- * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], ingredient_ids: number[] } }
+ * Response: { data: { transferred, updated, updated_items: {id, before, after}[], skipped, added_ids: number[], reopened_items?: {id, before, after, purchase_id?}[], ingredient_ids: number[] } }
  *
  * Seit R23 (D2) mit den Rezept-Mahlzeiten der Woche (ihre Zutaten werden wie
  * beim Einzel-Transfer materialisiert) und unter der Dublettenregel der Kueche.
@@ -1116,7 +1122,8 @@ router.post('/week-to-shopping-list', requireShoppingWrite, validateRequest(), (
 
   if (!result) return res.json({ data: { transferred: 0, updated: 0, updated_items: [], skipped: 0, added_ids: [], ingredient_ids: [] } });
 
-  res.json({ data: { transferred: result.added_ids.length, ...result } });
+  res.json({ data: { transferred: result.added_ids.length + (result.reopened_items?.length ?? 0), ...result } });
+  if (result.reopened_items) pushToCalDAV('Änderung');
 });
 
 export default router;

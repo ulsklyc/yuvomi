@@ -625,6 +625,11 @@ test('#2877: a raised amount is told and can be undone, also when nothing new wa
       assert.equal(toasts[1][0], 'kitchen.transferAmountsUndone', 'nothing was removed, so the message does not say so');
       announceTransfer({ message: 'm', ingredientIds: [3] });
       assert.equal(toasts[2][3], null, 'nothing added and nothing raised: no undo');
+      const reopenedItems = [{ id: 9, before: '1 l', after: '2 l', purchase_id: 4 }];
+      announceTransfer({ message: 'm', reopenedItems, ingredientIds: [5] });
+      await toasts[3][3]();
+      assert.deepEqual(sent[1], ['/shopping/items/undo-transfer', { ids: [], ingredient_ids: [5], reopened_items: reopenedItems }]);
+      assert.equal(toasts[4][0], 'kitchen.transferUndone', 'a reopened item leaves the open ones again');
     });
   } finally {
     globalThis.window.yuvomi = yuvomi;

@@ -1026,6 +1026,8 @@
         "notesLabel": "یادداشت‌ها",
         "notesPlaceholder": "اختیاری…",
         "ingredientsLabel": "مواد اولیه",
+        "ingredientOnList": "در فهرست",
+        "ingredientBought": "خریده شد",
         "addIngredient": "افزودن ماده",
         "ingredientNamePlaceholder": "ماده",
         "ingredientQtyPlaceholder": "مقدار",

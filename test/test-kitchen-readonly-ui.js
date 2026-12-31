@@ -366,6 +366,16 @@ test('Essensplan bei `read`: der Leerzustand nennt den Zustand und laedt zu nich
   assert.ok(voll.description && voll.hint);
 });
 
+test('#3968 the read view and the editor say which ingredient is on the list and which is bought', async () => {
+  const meal = mahlzeit({ ingredients: [
+    { id: 1, name: 'Linsen', quantity: '200 g', category: 'Vorrat', on_shopping_list: 1, shopping_state: 'bought' },
+    { id: 2, name: 'Dill', quantity: null, category: null, on_shopping_list: 0, shopping_state: 'open' },
+    { id: 3, name: 'Salz', quantity: null, category: null, on_shopping_list: 0 },
+  ] });
+  const read = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(meal))));
+  assert.match(read, /200 g · Linsen \(Vorrat\) · meals\.ingredientBought\nDill · meals\.ingredientOnList\nSalz</);
+});
+
 test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt', async () => {
   const html = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(reichlich()))));
   for (const label of ['dateLabel', 'mealTypeLabel', 'ingredientsLabel', 'savedRecipeLabel', 'notesLabel', 'recipeUrlLabel', 'recurrenceBadge', 'recurrenceUntilLabel']) {

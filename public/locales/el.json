@@ -1007,6 +1007,8 @@
         "notesLabel": "Σημειώσεις",
         "notesPlaceholder": "Προαιρετικό…",
         "ingredientsLabel": "Υλικά",
+        "ingredientOnList": "Στη λίστα",
+        "ingredientBought": "Αγοράστηκε",
         "addIngredient": "Προσθήκη υλικού",
         "ingredientNamePlaceholder": "Υλικό",
         "ingredientQtyPlaceholder": "Ποσότητα",

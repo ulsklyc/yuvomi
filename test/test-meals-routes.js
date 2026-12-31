@@ -1066,12 +1066,14 @@ test('#2877 ein abgehakter Artikel behaelt seine Menge, das Undo laesst eine spa
   })).body.data;
   const { data } = (await call('POST', `/${meal.id}/to-shopping-list`, { listId: list })).body;
   assert.equal(data.transferred, 1, 'das gekaufte Mehl wird wieder gebraucht');
-  assert.equal(amount(checked), '1 kg');
+  assert.equal(amount(checked), '500 g', 'the bought item is reopened with the new amount (#3968)');
+  assert.deepEqual(data.added_ids, []);
   assert.deepEqual(data.updated_items, [{ id: Number(open), before: '200 g', after: '300 g' }]);
 
   db.prepare("UPDATE shopping_items SET quantity = '1 kg' WHERE id = ?").run(open);
-  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids, updated_items: data.updated_items });
-  assert.deepEqual(undo.body.data, { removed: 1, restored: 0 });
+  const undo = await call('POST', '/shopping/items/undo-transfer', { ids: data.added_ids, ingredient_ids: data.ingredient_ids, updated_items: data.updated_items, reopened_items: data.reopened_items });
+  assert.deepEqual(undo.body.data, { removed: 0, restored: 1 });
+  assert.equal(amount(checked), '1 kg');
   assert.equal(amount(open), '1 kg', 'was inzwischen jemand eingetragen hat, bleibt');
 });
 

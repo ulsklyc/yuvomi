@@ -1007,6 +1007,8 @@
         "notesLabel": "Megjegyzések",
         "notesPlaceholder": "Opcionális…",
         "ingredientsLabel": "Hozzávalók",
+        "ingredientOnList": "A listán",
+        "ingredientBought": "Megvéve",
         "addIngredient": "Hozzávaló hozzáadása",
         "ingredientNamePlaceholder": "Hozzávaló",
         "ingredientQtyPlaceholder": "Mennyiség",

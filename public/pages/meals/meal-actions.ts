@@ -250,6 +250,7 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
         addedIds: res.data.added_ids ?? [],
         ingredientIds: res.data.ingredient_ids ?? [],
         updatedItems: res.data.updated_items ?? [],
+        reopenedItems: res.data.reopened_items ?? [],
         onUndone: async () => {
           await loadWeek(state.currentWeek!);
           mealsHooks.renderWeekGrid!();
