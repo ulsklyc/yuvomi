@@ -198,6 +198,9 @@ export function openMedModal(med: MedDialogRow | null) {
           reportFieldError(panel.querySelector('#med-name'), t('health.meds.nameRequired'));
           return;
         }
+        // The stock counts down on the server with every dose. An untouched field
+        // still holds the number this page loaded, and must not put it back (#4230).
+        if (isEdit && body.stock_qty === (med!.stock_qty ?? null)) delete (body as { stock_qty?: number | null }).stock_qty;
         submitBtn.disabled = true;
         try {
           if (isEdit) await api.patch(`/health/medications/${med!.id}`, body);

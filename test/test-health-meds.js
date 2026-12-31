@@ -1346,3 +1346,36 @@ test('#4230: the card says so when a dose of a stocked medication has no amount'
     healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, schedulesByMed: {} });
   }
 });
+
+test('#4230: saving an edited medication sends the stock only when the field was changed', async () => {
+  const keep = { open: globalThis.__openModal, api: globalThis.__apiStub, win: globalThis.window };
+  const opened = [];
+  globalThis.__openModal = (opts) => { opened.push(opts); };
+  const patches = [];
+  globalThis.__apiStub = { patch: async (_path, body) => { patches.push(body); return { data: {} }; }, get: async () => ({ data: [] }) };
+  globalThis.window = globalThis.window ?? {};
+  const save = async (med, stockInput) => {
+    let submit;
+    const field = (value = '') => ({ value, checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} });
+    const fields = { '#med-name': field(med.name), '#med-stock': field(stockInput), '#med-form': { addEventListener(_t, fn) { submit = fn; } } };
+    healthHelpers.openMedModal(med);
+    opened.at(-1).onSave({
+      querySelector: (sel) => (sel === '#med-sched-editor' ? null : sel === '[type="submit"]' ? { disabled: false } : fields[sel] ?? field()),
+      querySelectorAll: () => [],
+    });
+    await submit({ preventDefault() {} });
+    return patches.at(-1);
+  };
+  try {
+    const med = { id: 7, name: 'Vitamin D', active: 1, stock_qty: 30 };
+    // Another device may have taken a dose since this page loaded the 30.
+    assert.equal('stock_qty' in await save(med, '30'), false, 'untouched: a counted-down stock stays');
+    assert.equal((await save(med, '100')).stock_qty, 100, 'refilled');
+    assert.equal((await save(med, '')).stock_qty, null, 'cleared');
+    assert.equal((await save({ ...med, stock_qty: null }, '12')).stock_qty, 12, 'first entry');
+  } finally {
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
+      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    }
+  }
+});
