@@ -111,6 +111,26 @@
           </div>
         </div>
         <div class="form-group">
+          <label class="label" for="rw-reward-picture">
+            Bild
+          </label>
+          <div class="rw-picture-editor">
+            <span class="rw-picture-editor__preview" hidden id="rw-reward-picture-preview">
+            </span>
+            <input accept="image/png,image/jpeg,image/webp" class="sr-only" id="rw-reward-picture" tabindex="-1" type="file">
+            <button class="btn btn--secondary btn--sm" id="rw-reward-picture-pick" type="button">
+              Bild wählen
+            </button>
+            <button class="btn btn--ghost btn--sm" hidden id="rw-reward-picture-remove" type="button">
+              Bild entfernen
+            </button>
+            <input id="rw-reward-picture-state" type="hidden">
+          </div>
+          <p class="rw-hint">
+            Ein Bild je Prämie. Es erscheint anstelle des Symbols, und jede Anfrage behält das Bild, mit dem sie gestellt wurde.
+          </p>
+        </div>
+        <div class="form-group">
           <label class="label" for="rw-reward-cost">
             Kosten (Punkte)
             <span aria-hidden="true" class="required-marker">
