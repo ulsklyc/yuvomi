@@ -29,7 +29,9 @@ const PARENT = seedUser('parent');
 const CHILD = seedUser('child');
 
 let actor = PARENT;
+const { default: housekeeping } = await import('../server/routes/housekeeping/index.ts');
 const app = await createTasksApp({
+  after: [['/api/v1/housekeeping', housekeeping]],
   auth: (req, _res, next) => {
     req.authUserId = actor;
     req.authRole = 'member';
@@ -139,6 +141,21 @@ test('the same when another app deletes the first occurrence and the list is syn
   db.prepare("UPDATE tasks SET external_source = 'caldav', external_account_id = ?, external_uid = 'gone', seen_on_server = 1 WHERE id = ?").run(account, first.id);
 
   assert.equal(pruneRemoved(db, 'tasks', account, ['another']), 1);
+  assert.equal((await tap(first.id)).body.data?.task_id, second, 'the printed link still finds the open occurrence');
+});
+
+test('the same when the first occurrence goes with a housekeeping visit', async () => {
+  const first = await daily();
+  await done(first.id);
+  const second = (await tap(first.id)).body.data.task_id;
+  db.prepare('UPDATE tasks SET recurrence_series_id = NULL WHERE id = ?').run(second);
+  const visit = Number(db.prepare(`
+    INSERT INTO housekeeping_work_sessions (check_in, daily_rate, extras, created_by, payment_task_id)
+    VALUES ('2030-01-01T08:00:00Z', 10, 0, ?, ?)
+  `).run(PARENT, first.id).lastInsertRowid);
+
+  const res = await fetch(`${base.replace('/tasks', '/housekeeping')}/visits/${visit}`, { method: 'DELETE' });
+  assert.equal(res.status, 200, await res.text());
   assert.equal((await tap(first.id)).body.data?.task_id, second, 'the printed link still finds the open occurrence');
 });
 

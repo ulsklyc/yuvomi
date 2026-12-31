@@ -28,6 +28,7 @@ import {
 import { recordLocalColorChoice } from '../../services/legacy-color-snapshot.js';
 import { paymentTaskAudience, normalizePaymentTaskAudience } from '../../services/payment-task-audience.js';
 import { syncTaskCompletion } from '../../services/task-completions.js';
+import { keepSeriesOfSuccessors } from '../../services/rewards.js';
 import { checkInInstantMs, latestVisit } from '../../services/housekeeping-month.js';
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
 import {
@@ -229,7 +230,11 @@ function deleteVisitLinks(database: ReturnType<typeof db.get>, session: any) {
     if (event) queueEventDeletion(database, event);
     database.prepare('DELETE FROM calendar_events WHERE id = ?').run(session.calendar_event_id);
   }
-  if (session.payment_task_id) database.prepare('DELETE FROM tasks WHERE id = ?').run(session.payment_task_id);
+  if (session.payment_task_id) {
+    // Somebody may have turned the payment task into a series: its tap link stays (#1712).
+    keepSeriesOfSuccessors(database, session.payment_task_id);
+    database.prepare('DELETE FROM tasks WHERE id = ?').run(session.payment_task_id);
+  }
 }
 
 // The callers need a yes/no to stop; the refusal itself is the one of every
