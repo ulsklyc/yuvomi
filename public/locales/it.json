@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Scorta",
                 "low": "Da riordinare",
-                "out": "Esaurito"
+                "out": "Esaurito",
+                "noDose": "Le dosi senza quantità non vengono scalate"
             },
             "field": {
                 "endDate": "Assumere fino al",
@@ -5998,7 +5999,8 @@
                 "none": "Ancora nessuna fascia oraria.",
                 "delete": "Elimina fascia oraria",
                 "deleted": "Orario della dose eliminato",
-                "timeRequired": "L'ora è obbligatoria."
+                "timeRequired": "L'ora è obbligatoria.",
+                "doseHint": "Dalla scorta viene scalata solo la dose. Senza, la scorta resta invariata."
             },
             "weekday": {
                 "mon": "Lun",

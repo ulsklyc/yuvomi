@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "库存",
                 "low": "补充",
-                "out": "已用完"
+                "out": "已用完",
+                "noDose": "未填数量的剂量不会从库存中扣除"
             },
             "field": {
                 "endDate": "服用至",
@@ -5998,7 +5999,8 @@
                 "none": "暂无时间。",
                 "delete": "删除时间",
                 "deleted": "已删除服药时间",
-                "timeRequired": "时间为必填项。"
+                "timeRequired": "时间为必填项。",
+                "doseHint": "库存只会扣除剂量。未填剂量时，库存保持不变。"
             },
             "weekday": {
                 "mon": "一",

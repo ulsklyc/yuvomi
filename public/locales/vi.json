@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Tồn kho",
                 "low": "Bổ sung",
-                "out": "Hết"
+                "out": "Hết",
+                "noDose": "Liều không có số lượng sẽ không bị trừ"
             },
             "field": {
                 "endDate": "Dùng đến ngày",
@@ -5998,7 +5999,8 @@
                 "none": "Chưa có giờ.",
                 "delete": "Xóa giờ",
                 "deleted": "Đã xóa giờ uống thuốc",
-                "timeRequired": "Giờ là bắt buộc."
+                "timeRequired": "Giờ là bắt buộc.",
+                "doseHint": "Chỉ liều dùng được trừ vào tồn kho. Không nhập liều thì tồn kho giữ nguyên."
             },
             "weekday": {
                 "mon": "T2",

@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Stok",
                 "low": "Isi ulang",
-                "out": "Habis"
+                "out": "Habis",
+                "noDose": "Dosis tanpa jumlah tidak dikurangi"
             },
             "field": {
                 "endDate": "Diminum hingga",
@@ -5998,7 +5999,8 @@
                 "none": "Belum ada slot waktu.",
                 "delete": "Hapus slot waktu",
                 "deleted": "Waktu dosis dihapus",
-                "timeRequired": "Waktu wajib diisi."
+                "timeRequired": "Waktu wajib diisi.",
+                "doseHint": "Hanya dosis yang dikurangi dari stok. Tanpa dosis, stok tidak berubah."
             },
             "weekday": {
                 "mon": "Sen",

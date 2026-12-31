@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "庫存",
                 "low": "補充",
-                "out": "已用完"
+                "out": "已用完",
+                "noDose": "未填數量的劑量不會從庫存扣除"
             },
             "field": {
                 "endDate": "服用至",
@@ -5998,7 +5999,8 @@
                 "none": "暫無時間。",
                 "delete": "刪除時間",
                 "deleted": "已刪除服藥時間",
-                "timeRequired": "時間為必填項。"
+                "timeRequired": "時間為必填項。",
+                "doseHint": "庫存只會扣除劑量。未填劑量時，庫存保持不變。"
             },
             "weekday": {
                 "mon": "一",

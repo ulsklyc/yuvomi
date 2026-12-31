@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Stok",
                 "low": "Yenile",
-                "out": "Bitti"
+                "out": "Bitti",
+                "noDose": "Miktarı olmayan dozlar stoktan düşülmez"
             },
             "field": {
                 "endDate": "Şu tarihe kadar al",
@@ -5998,7 +5999,8 @@
                 "none": "Henüz saat yok.",
                 "delete": "Saati sil",
                 "deleted": "Doz saati silindi",
-                "timeRequired": "Saat zorunludur."
+                "timeRequired": "Saat zorunludur.",
+                "doseHint": "Stoktan yalnızca doz düşülür. Doz girilmezse stok değişmez."
             },
             "weekday": {
                 "mon": "Pzt",

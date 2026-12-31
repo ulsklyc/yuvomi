@@ -198,6 +198,9 @@ export function openMedModal(med: MedDialogRow | null) {
           reportFieldError(panel.querySelector('#med-name'), t('health.meds.nameRequired'));
           return;
         }
+        // The stock counts down on the server with every dose. An untouched field
+        // still holds the number this page loaded, and must not put it back (#4230).
+        if (isEdit && body.stock_qty === (med!.stock_qty ?? null)) delete (body as { stock_qty?: number | null }).stock_qty;
         submitBtn.disabled = true;
         try {
           if (isEdit) await api.patch(`/health/medications/${med!.id}`, body);
@@ -312,9 +315,10 @@ function renderSchedEditor(panel: HTMLElement, med: MedicationRow | null, draft:
         </div>
         <div class="form-field">
           <label class="form-label" for="sched-dose">${t('health.meds.schedule.dose')}</label>
-          <input class="form-input" id="sched-dose" type="number" inputmode="decimal" step="any" min="0">
+          <input class="form-input" id="sched-dose" type="number" inputmode="decimal" step="any" min="0" aria-describedby="sched-dose-hint">
         </div>
       </div>
+      <p class="form-hint" id="sched-dose-hint">${t('health.meds.schedule.doseHint')}</p>
       <div class="form-field">
         <span class="form-label">${t('health.meds.schedule.days')}</span>
         <div class="health-weekday-toggle" id="sched-days">

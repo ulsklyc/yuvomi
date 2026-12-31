@@ -1318,3 +1318,69 @@ test('#3698: deleting a saved dose time offers undo and waits to delete on the s
     }
   }
 });
+
+// #4230: a dose without an amount takes nothing off the stock, and nothing on the
+// page said so.
+test('#4230: the card says so when a dose of a stocked medication has no amount', () => {
+  const card = (/** @type {any} */ med, /** @type {any[]} */ schedules = []) => {
+    healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1, schedulesByMed: { [med.id]: schedules } });
+    return markupOf(healthHelpers.medCardMarkup(med));
+  };
+  const med = { id: 3, name: 'Ibuprofen', active: 1, prn: 0, stock_qty: 30 };
+  const slot = (/** @type {Record<string, unknown>} */ patch) => ({ id: 1, medication_id: 3, time_of_day: '08:00', days_mask: null, active: 1, dose_qty: null, ...patch });
+  try {
+    assert.match(card(med, [slot({})]), /health\.meds\.stock\.noDose/, 'a time slot without a dose');
+    assert.match(card(med, [slot({ dose_qty: 1 }), slot({ id: 2, dose_qty: 0 })]), /stock\.noDose/, 'one of two slots');
+    assert.match(card({ ...med, prn: 1, prn_dose_qty: null }), /stock\.noDose/, 'as needed without an amount');
+    for (const [why, markup] of [
+      ['every dose has an amount', card(med, [slot({ dose_qty: 0.5 })])],
+      ['as needed with an amount', card({ ...med, prn: 1, prn_dose_qty: 2 })],
+      ['no stock recorded', card({ ...med, stock_qty: null }, [slot({})])],
+      ['no plan, not as needed', card(med)],
+      ['switched off', card({ ...med, active: 0 }, [slot({})])],
+      ['course ended', card({ ...med, end_date: '2000-01-01' }, [slot({})])],
+      ['slot switched off', card(med, [slot({ active: 0 })])],
+      ['slot ended', card(med, [slot({ end_date: '2000-01-01' })])],
+    ]) assert.doesNotMatch(markup, /stock\.noDose/, why);
+  } finally {
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, schedulesByMed: {} });
+  }
+});
+
+test('#4230: saving an edited medication sends the stock only when the field was changed', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const keep = { open: g.__openModal, api: g.__apiStub, win: g.window };
+  /** @type {any[]} */
+  const opened = [];
+  g.__openModal = (/** @type {any} */ opts) => { opened.push(opts); };
+  /** @type {any[]} */
+  const patches = [];
+  g.__apiStub = { patch: async (/** @type {string} */ _path, /** @type {any} */ body) => { patches.push(body); return { data: {} }; }, get: async () => ({ data: [] }) };
+  g.window = g.window ?? {};
+  const save = async (/** @type {any} */ med, /** @type {string} */ stockInput) => {
+    /** @type {any} */
+    let submit;
+    const field = (value = '') => ({ value, checked: false, style: {}, dataset: {}, disabled: false, addEventListener() {} });
+    /** @type {Record<string, any>} */
+    const fields = { '#med-name': field(med.name), '#med-stock': field(stockInput), '#med-form': { addEventListener(/** @type {string} */ _t, /** @type {any} */ fn) { submit = fn; } } };
+    healthHelpers.openMedModal(med);
+    opened.at(-1).onSave({
+      querySelector: (/** @type {string} */ sel) => (sel === '#med-sched-editor' ? null : sel === '[type="submit"]' ? { disabled: false } : fields[sel] ?? field()),
+      querySelectorAll: () => [],
+    });
+    await submit({ preventDefault() {} });
+    return patches.at(-1);
+  };
+  try {
+    const med = { id: 7, name: 'Vitamin D', active: 1, stock_qty: 30 };
+    // Another device may have taken a dose since this page loaded the 30.
+    assert.equal('stock_qty' in await save(med, '30'), false, 'untouched: a counted-down stock stays');
+    assert.equal((await save(med, '100')).stock_qty, 100, 'refilled');
+    assert.equal((await save(med, '')).stock_qty, null, 'cleared');
+    assert.equal((await save({ ...med, stock_qty: null }, '12')).stock_qty, 12, 'first entry');
+  } finally {
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
+      if (v === undefined) delete g[k]; else g[k] = v;
+    }
+  }
+});

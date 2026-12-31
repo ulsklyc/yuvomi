@@ -5437,6 +5437,15 @@ and then send the remaining stock as a second request; it now sends `stock_deduc
 request carries an `Idempotency-Key` that a retry after a lost answer reuses (see
 [Retry-safe writes](#retry-safe-writes-idempotency-key-822)).
 
+**A dose without an amount takes nothing off (#4230).** The app sends `stock_deduct` only from the
+amount of the time slot (`medication_schedules.dose_qty`) or of the as-needed dose
+(`medications.prn_dose_qty`); neither is required, `dosage_text` is free text, and no amount is
+guessed, because the stock has no fixed unit. The dialog says so below the dose field of a time
+slot, and the card of a current medication (active, not ended) with a recorded stock says "Doses
+without an amount are not counted" while a running time slot or the as-needed dose lacks one. Saving an edited medication sends
+`stock_qty` only when the field was changed, so a dialog on a page loaded before a dose was taken
+elsewhere does not put the old number back.
+
 **Taking a dose back credits what it really took off (#3176).** A dose deducts at most the stock
 that is left: with 0.5 tablets left and a dose of 1, 0.5 comes off. Every switch of an entry into
 `taken` (`POST .../logs`, `/take`, `PATCH /logs/:id`) keeps that amount on the entry

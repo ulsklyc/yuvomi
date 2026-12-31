@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Inventar",
                 "low": "Påfyll",
-                "out": "Tom"
+                "out": "Tom",
+                "noDose": "Doser uten mengde trekkes ikke fra"
             },
             "field": {
                 "endDate": "Tas til og med",
@@ -5998,7 +5999,8 @@
                 "none": "Ingen tidsrom ennå.",
                 "delete": "Slett tidsrom",
                 "deleted": "Dosetid slettet",
-                "timeRequired": "Tid er påkrevd."
+                "timeRequired": "Tid er påkrevd.",
+                "doseHint": "Bare dosen trekkes fra inventaret. Uten dose forblir inventaret uendret."
             },
             "weekday": {
                 "mon": "Mån",

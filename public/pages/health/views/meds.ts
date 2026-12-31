@@ -10,7 +10,7 @@ import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
 import { personSwitcherMarkup } from '/utils/health-person-switcher.ts';
-import { refillState } from '/utils/health-meds.ts';
+import { hasUncountedDose, refillState } from '/utils/health-meds.ts';
 import { medicationEndedOn } from '/shared/medication-end.ts';
 import { cardEmptyRowHtml } from '/utils/empty-state.ts';
 import { healthState, healthHooks } from '../state.ts';
@@ -265,6 +265,7 @@ export function medCardMarkup(med: MedicationRow) {
   if (!med.active) badges.push(html`<span class="tag health-med-badge--muted">${t('health.meds.badge.inactive')}</span>`);
   if (med.prn) badges.push(html`<span class="tag">${t('health.meds.badge.prn')}</span>`);
 
+  const uncounted = hasUncountedDose(med, meds.schedulesByMed[med.id] || [], todayKey());
   let stock: Markup = nothing;
   if (rf.level !== 'none') {
     const unit = med.stock_unit ? ` ${med.stock_unit}` : '';
@@ -276,6 +277,7 @@ export function medCardMarkup(med: MedicationRow) {
         <i data-lucide="package" aria-hidden="true"></i>
         <span>${t('health.meds.stock.label')}: ${fmtNum(rf.stock)}${unit}</span>
         ${warn ? html`<span class="health-med-card__refill"><i data-lucide="alert-triangle" aria-hidden="true"></i>${warnLabel}</span>` : nothing}
+        ${uncounted ? html`<span class="health-med-card__nodose">${t('health.meds.stock.noDose')}</span>` : nothing}
       </div>`;
   }
 

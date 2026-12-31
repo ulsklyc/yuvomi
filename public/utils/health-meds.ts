@@ -456,6 +456,22 @@ export function refillState(med: RefillMedLike | null | undefined): RefillState 
   return { level: 'ok', stock: rawStock, threshold, below: false };
 }
 
+/**
+ * Is there a dose of this medication that would take nothing off its recorded
+ * stock? Only the dose amount of a time slot (`dose_qty`) or of an as-needed
+ * dose (`prn_dose_qty`) is deducted; `dosage_text` is free text (#4230).
+ */
+export function hasUncountedDose(
+  med: MedicationActiveLike & RefillMedLike & { prn?: number | boolean | null; prn_dose_qty?: number | string | null },
+  schedules: readonly { active?: number | boolean | null; end_date?: string | null; dose_qty?: number | string | null }[],
+  dateKey: string,
+): boolean {
+  if (med.stock_qty == null || !medicationCurrentOn(med, dateKey)) return false;
+  const missing = (qty: number | string | null | undefined) => !(Number(qty) > 0);
+  if (med.prn && missing(med.prn_dose_qty)) return true;
+  return schedules.some((s) => Boolean(s.active ?? 1) && !(s.end_date && s.end_date < dateKey) && missing(s.dose_qty));
+}
+
 // --------------------------------------------------------
 // Wiederholbare Dosis-Buchung (#2069)
 // --------------------------------------------------------

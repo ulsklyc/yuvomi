@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Stock",
                 "low": "Kailangang dagdagan",
-                "out": "Ubos na"
+                "out": "Ubos na",
+                "noDose": "Hindi binibilang ang mga dosis na walang dami"
             },
             "field": {
                 "endDate": "Inumin hanggang",
@@ -5998,7 +5999,8 @@
                 "none": "Wala pang oras na nakatakda.",
                 "delete": "Tanggalin ang oras",
                 "deleted": "Natanggal ang oras ng dosis",
-                "timeRequired": "Kailangan ang oras."
+                "timeRequired": "Kailangan ang oras.",
+                "doseHint": "Dosis lang ang ibinabawas sa stock. Kung wala ito, hindi nagbabago ang stock."
             },
             "weekday": {
                 "mon": "Lun",

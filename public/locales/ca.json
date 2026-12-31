@@ -5968,7 +5968,8 @@
             "stock": {
                 "label": "Estoc",
                 "low": "Reposa",
-                "out": "Buit"
+                "out": "Buit",
+                "noDose": "Les dosis sense quantitat no es descompten"
             },
             "field": {
                 "endDate": "Pren-ne fins al",
@@ -5998,7 +5999,8 @@
                 "none": "Encara no hi ha franges horàries.",
                 "delete": "Suprimeix la franja horària",
                 "deleted": "S'ha suprimit la franja horària",
-                "timeRequired": "L'hora és obligatòria."
+                "timeRequired": "L'hora és obligatòria.",
+                "doseHint": "De l'estoc només es descompta la dosi. Sense dosi, l'estoc no canvia."
             },
             "weekday": {
                 "mon": "dl.",
