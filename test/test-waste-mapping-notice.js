@@ -44,21 +44,21 @@ pushService.sendPushToUser = async (_db, userId, payload) => {
 };
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-const ICS_ONE_EVENT = (label, date) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:evt-${label}-${date}\r\nDTSTART;VALUE=DATE:${date.replace(/-/g, '')}\r\nSUMMARY:${label}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+const ICS_ONE_EVENT = (/** @type {string} */ label, /** @type {string} */ date) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:evt-${label}-${date}\r\nDTSTART;VALUE=DATE:${date.replace(/-/g, '')}\r\nSUMMARY:${label}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
 
 /** Starts a throwaway local ICS server whose body can be swapped between requests. */
-async function startServer(initialLabel) {
+async function startServer(/** @type {string} */ initialLabel) {
   let label = initialLabel;
   const server = http.createServer((req, res) => {
     res.writeHead(200);
     res.end(ICS_ONE_EVENT(label, '2026-07-01'));
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
   return {
     close: () => new Promise((resolve) => server.close(resolve)),
     url: `http://127.0.0.1:${port}/cal.ics`,
-    setLabel: (next) => { label = next; },
+    setLabel: (/** @type {string} */ next) => { label = next; },
   };
 }
 
