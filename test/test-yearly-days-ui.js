@@ -225,3 +225,134 @@ test('dashboard tile and today sheet distinguish non-birthday kinds from birthda
   assert.equal(rows[0].sub, 'birthdays.kindMemorial');
   assert.notEqual(rows[0].icon, 'cake');
 });
+
+// --------------------------------------------------------------------------
+// #4231: "Year unknown" keeps day and month; only the year is missing.
+// --------------------------------------------------------------------------
+
+/**
+ * The edit dialog of one stored birthday, wired as in the page.
+ * @param {Record<string, unknown>} row
+ * @param {(dialog: any) => Promise<void>} fn
+ */
+async function withDateField(row, fn) {
+  await withBirthdays({ birthdays: [birthdayRow({ id: 11, ...row })] }, async ({ container, opened, asked, written }) => {
+    /** @type {any} */ (container.querySelector('[data-action="edit"][data-id="11"]')).click();
+    const call = opened.at(-1);
+    const panel = /** @type {any} */ (parseHtml(mountedMarkup(call)));
+    document.body.appendChild(panel);
+    call.onSave(panel);
+    await settle();
+    const el = (/** @type {string} */ suffix) => panel.querySelector(`#bd-birth-date${suffix}`);
+    const fire = (/** @type {any} */ target) => target.dispatchEvent({ type: 'change', target });
+    // The picker is a custom element; without a DOM its value is the one the markup gave it.
+    el('').value = el('').getAttribute('value') ?? '';
+    await fn({
+      el,
+      unknown(/** @type {boolean} */ on) { el('-year-unknown').checked = on; fire(el('-year-unknown')); },
+      pick(/** @type {string} */ suffix, /** @type {string} */ value) { el(suffix).value = value; fire(el(suffix)); },
+      /** What a save sends; `null` when the form holds it back. */
+      async save() {
+        const before = written.length;
+        panel.querySelector('#bd-save').click();
+        await settle();
+        return asked.includes('PUT /birthdays/11') && written.length > before ? written.at(-1) : null;
+      },
+    });
+  });
+}
+
+const YEARLESS = { birth_date: '2000-03-15', year_unknown: 1 };
+
+test('#4231: unticking "year unknown" on a saved date keeps day and month and asks only for the year', async () => {
+  await withDateField(YEARLESS, async ({ el, unknown, save }) => {
+    unknown(false);
+    assert.equal(el('-yearless').hidden, false, 'month and day stay visible');
+    assert.equal(el('').hidden, true, 'no picker that would want a whole date');
+    assert.equal(el('-month').value, '03');
+    assert.equal(el('-day').value, '15');
+    assert.equal(el('-year').hidden, false);
+    assert.equal(el('-year').value, '', 'no invented year');
+    assert.equal(await save(), null, 'not saved without a year');
+    el('-year').value = '1980';
+    const body = await save();
+    assert.equal(body?.birth_date, '1980-03-15');
+    assert.equal(body?.year_unknown, false);
+  });
+});
+
+test('#4231: a full date survives "year unknown" and back, however often', async () => {
+  await withDateField({ birth_date: '1950-04-03' }, async ({ el, unknown }) => {
+    for (let i = 0; i < 3; i++) {
+      unknown(true);
+      assert.deepEqual([el('-month').value, el('-day').value, el('-year').hidden], ['04', '03', true]);
+      unknown(false);
+      assert.equal(el('').value, '1950-04-03');
+      assert.deepEqual([el('').hidden, el('-yearless').hidden], [false, true]);
+    }
+  });
+});
+
+test('#4231: a half-typed year and a lone month are kept across ticking', async () => {
+  await withDateField(YEARLESS, async ({ el, unknown, pick }) => {
+    unknown(false);
+    el('-year').value = '19';
+    unknown(true);
+    assert.equal(el('-year').hidden, true);
+    unknown(false);
+    assert.equal(el('-year').value, '19');
+    unknown(true);
+    pick('-month', '07');
+    pick('-day', '');
+    unknown(false);
+    assert.equal(el('-month').value, '07');
+    assert.equal(el('-yearless').hidden, false);
+  });
+});
+
+test('#4231: 29 February waits for a leap year', async () => {
+  await withDateField({ birth_date: '2000-02-29', year_unknown: 1 }, async ({ el, unknown, save }) => {
+    unknown(false);
+    el('-year').value = '1981';
+    assert.equal(await save(), null, '1981 has no 29 February');
+    el('-year').value = '1980';
+    assert.equal((await save())?.birth_date, '1980-02-29');
+  });
+});
+
+test('#4231: a day changed to one the remembered year lacks keeps day, month and year visible', async () => {
+  await withDateField({ birth_date: '1981-03-15' }, async ({ el, unknown, pick, save }) => {
+    unknown(true);
+    pick('-month', '02');
+    pick('-day', '29');
+    unknown(false);
+    assert.deepEqual([el('-month').value, el('-day').value, el('-year').value], ['02', '29', '1981']);
+    assert.equal(await save(), null);
+  });
+});
+
+test('#4231: a year that is short or in the future is not saved', async () => {
+  await withDateField(YEARLESS, async ({ el, unknown, save }) => {
+    unknown(false);
+    for (const year of ['80', '0980', '19800', String(new Date().getFullYear() + 1), 'abcd']) {
+      el('-year').value = year;
+      assert.equal(await save(), null, year);
+    }
+  });
+});
+
+test('#4231: with month and day emptied again, "required" stands on a field that is visible', async () => {
+  await withDateField(YEARLESS, async ({ unknown, pick, save }) => {
+    unknown(false);
+    pick('-month', '');
+    /** @type {string[]} */
+    const reported = [];
+    /** @type {any} */ (globalThis).__reportFieldError = (/** @type {any} */ field) => reported.push(field.id);
+    try {
+      assert.equal(await save(), null);
+    } finally {
+      delete (/** @type {any} */ (globalThis)).__reportFieldError;
+    }
+    assert.deepEqual(reported, ['bd-birth-date-month']);
+  });
+});

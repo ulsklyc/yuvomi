@@ -321,11 +321,11 @@ async function saveContact(panel: HTMLElement, ctx: FormContext) {
   const email    = mainEmail?.value ?? null;
   const address  = panel.querySelector<HTMLInputElement>('#cm-address')!.value.trim() || null;
   // Ohne Jahr kommen Monat und Tag mit dem Platzhalterjahr (#2095).
-  const birth    = birthdayField ? birthdayField.read() : { date: null, yearUnknown: false, complete: true };
+  const birth    = birthdayField ? birthdayField.read() : { date: null, yearUnknown: false, problem: null };
   const birthday = birth.date;
   const notes    = panel.querySelector<HTMLTextAreaElement>('#cm-notes')!.value.trim() || null;
-  if (birth.yearUnknown && !birth.complete) {
-    showToast(t('birthdays.yearlessIncomplete'), 'warning');
+  if (birth.problem) {
+    showToast(birth.problem.text, 'warning');
     return;
   }
 

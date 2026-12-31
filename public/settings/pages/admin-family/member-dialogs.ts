@@ -312,8 +312,8 @@ export async function openEditMemberDialog(member: FamilyMember, { users, curren
         if (reportFieldErrors(constraintErrors(form))) return;
         clearError(error);
         const birth = birthDate.read();
-        if (birth.yearUnknown && !birth.complete) {
-          showError(error, t('birthdays.yearlessIncomplete'));
+        if (birth.problem) {
+          showError(error, birth.problem.text);
           return;
         }
         if (!isDateInputValid(birth.raw)) {

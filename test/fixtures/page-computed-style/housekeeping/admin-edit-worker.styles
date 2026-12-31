@@ -1626,6 +1626,31 @@ dialog#shared-modal-overlay.modal-overlay
                       color: rgb(107, 103, 95)
                       font-weight: 400
                       white-space: nowrap
+                  input#housekeeping-worker-birth-date-year.birth-date-field__select.form-input
+                    display: none
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 12px
+                    padding-bottom: 0px
+                    padding-left: 12px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(140, 136, 128)
+                    border-right-color: rgb(140, 136, 128)
+                    border-bottom-color: rgb(140, 136, 128)
+                    border-left-color: rgb(140, 136, 128)
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    user-select: text
+                    cursor: text
                 label.birth-date-field__toggle.toggle
                   display: inline-flex
                   position: relative

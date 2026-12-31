@@ -359,7 +359,7 @@ export function bindProfile(container: HTMLElement, user: SettingsUser, { gravat
     // ihren Zeilen, der Fokus geht aufs erste (reportFieldErrors).
     const birthDatePicker = container.querySelector<HTMLInputElement>('#profile-birth-date');
     // Ohne Jahr kommen Monat und Tag mit dem Platzhalterjahr (#2095).
-    const birth = birthDateField?.read() ?? { date: null, yearUnknown: false, complete: true, raw: birthDatePicker?.value || '' };
+    const birth = birthDateField?.read() ?? { date: null, yearUnknown: false, raw: birthDatePicker?.value || '', problem: null };
     const birthDateRaw = birth.raw;
     const emailInput = container.querySelector<HTMLInputElement>('#profile-email');
     const emailValue = emailInput?.value.trim() || '';
@@ -367,8 +367,7 @@ export function bindProfile(container: HTMLElement, user: SettingsUser, { gravat
       !displayName.value.trim() && [displayName, t('common.required')],
       (emailValue && !isEmailAddress(emailValue) && [emailInput, t('common.emailInvalid')]) as false | [HTMLInputElement | null, string],
       !isDateInputValid(birthDateRaw) && [birthDatePicker, t('settings.memberBirthDateInvalid')],
-      birth.yearUnknown && !birth.complete
-        && [container.querySelector('#profile-birth-date-month'), t('birthdays.yearlessIncomplete')],
+      birth.problem && [birth.problem.field, birth.problem.text],
     ])) return;
 
     const submitButton = profileForm.querySelector<HTMLButtonElement>('[type="submit"]')!;

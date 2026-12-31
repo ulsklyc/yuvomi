@@ -164,9 +164,9 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
         if (reportFieldErrors([
           amountFieldError(rateField, state.currency, { sign: 'nonNegative', original: rateOriginal ?? null }),
         ])) return;
-        const workerBirth = workerBirthField?.read() ?? { date: null, yearUnknown: false, complete: true };
-        if (workerBirth.yearUnknown && !workerBirth.complete) {
-          showToast(t('birthdays.yearlessIncomplete'), 'warning');
+        const workerBirth = workerBirthField?.read() ?? { date: null, yearUnknown: false, problem: null };
+        if (workerBirth.problem) {
+          showToast(workerBirth.problem.text, 'warning');
           return;
         }
         const submit = form.querySelector<HTMLButtonElement>('[type="submit"]');
