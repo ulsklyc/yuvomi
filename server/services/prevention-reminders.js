@@ -37,14 +37,12 @@
  *   - GEGATET JE EMPFÄNGER, NICHT NUR JE EIGENTÜMER: eine betreuende Person ohne
  *     Health-Zugriff (`authorize(actor, 'receive', { module: 'health' })` sagt nein)
  *     bekommt keine Zeile.
- *   - OPT-IN DURCH DEN EIGENTÜMER (`health_prevention_notify_caregivers`,
- *     server/routes/preferences.js), Standard AUS - dasselbe Muster wie
- *     `cycle_settings.notify_partner_user_id`: eine Betreuungs-Zusage
- *     (health_care_grants) regelt Lese-/Schreibrecht auf die Daten, nicht ob
- *     eine Push-Benachrichtigung mit dem Namen der betreuten Person und der
- *     Art des faelligen Eintrags auf einem fremden Geraet landet. Ohne
- *     Opt-in bekommt niemand eine geerbte Zeile, auch bei bestehender
- *     Betreuung nicht (Review #1256).
+ *   - DIE ZEILE FOLGT DER BETREUUNG, DER PUSH DEM OPT-IN (#4226). Eine
+ *     Betreuungs-Zusage (health_care_grants) gibt der betreuenden Person die
+ *     fällige Vorsorge in der App, sobald sie sie öffnet. Das Opt-in
+ *     (`health_prevention_notify_caregivers`, Standard AUS) entscheidet nur,
+ *     ob dieselbe geerbte Zeile auch als Push mit dem Namen der betreuten
+ *     Person auf einem fremden Gerät landet (siehe notifications.js).
  *   - DER TEXT NENNT DIE BETREUTE PERSON NUR AUF DER GEERBTEN ZEILE
  *     (`assigned_from IS NOT NULL`) - server/services/notifications.js#preventionDueBody.
  */
@@ -213,15 +211,10 @@ export function syncPreventionRemindersForSubject(database, subjectId, now = new
     }
 
     const subjectHasHealth = !lacksHealth(database, subjectId);
-    // Opt-in des Eigentuemers - siehe Modulkopf. Derselbe sync_config-
-    // Schluessel wie server/routes/preferences.js#cfgUserSet schreibt
-    // ('health_prevention_notify_caregivers:user:<id>'), hier direkt gelesen
-    // statt ueber die Route (gleiches Muster wie fasting.js#clockMode).
-    const notifyCaregivers = database.prepare(
-      'SELECT value FROM sync_config WHERE key = ?'
-    ).get(`health_prevention_notify_caregivers:user:${subjectId}`)?.value === '1';
-    const caregiverIds = notifyCaregivers ? caregiversOf(/** @type {import('../authorize/index.ts').Database} */ (database), subjectId)
-      .filter((id) => !lacksHealth(database, id)) : [];
+    // Die geerbte Zeile folgt der Betreuung. Ob sie auch pusht, entscheidet
+    // das Opt-in erst beim Senden (#4226).
+    const caregiverIds = caregiversOf(/** @type {import('../authorize/index.ts').Database} */ (database), subjectId)
+      .filter((id) => !lacksHealth(database, id));
 
     for (const item of items) {
       syncRecordReminder(database, item, subjectId, subjectHasHealth, caregiverIds);

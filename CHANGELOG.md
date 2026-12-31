@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A caregiver sees a due prevention item when they open the app, even when push is off** (#4226).
+  The hint under "Notify caregivers when something is due" already said so. The caregiver now gets
+  the in-app reminder without that switch; the switch still decides whether a push goes out. Dismissing
+  the notification leaves the due row on the overview until a new record or a new due date replaces it.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

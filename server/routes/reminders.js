@@ -224,16 +224,19 @@ const OPEN_TASK_REMINDER_SQL = `
  * Moduls duerfte sonst einen Platz wegnehmen, den der Aufrufer nie zu sehen bekommt.
  *
  * @param {object} req
- * @param {object} query
- * @param {{ sql: string, params: string[] }} query.window  Zeit-Bedingung mit ihren Werten
- * @param {Set<string>|null} [query.types]  Herkuenfte einengen, nie erweitern
- * @param {string} [query.columns]  Weitere Spalten, mit fuehrendem Komma
- * @param {string} [query.orderBy]  Sortierung als SQL - nie Nutzereingabe
- * @param {number} [query.limit]
+ * @param {{
+ *   window: { sql: string, params: string[] },
+ *   types?: Set<string>|null,
+ *   columns?: string,
+ *   orderBy?: string,
+ *   limit?: number,
+ *   keepDismissedPrevention?: boolean,
+ * }} query
  * @returns {object[]}
  */
 function callerReminders(req, {
   window, types = null, columns = '', orderBy = 'r.remind_at ASC', limit = Infinity,
+  keepDismissedPrevention = false,
 }) {
   if (asksHouseholdAudience(req.query)) return [];
   const userId = req.authUserId || req.session.userId;
@@ -294,7 +297,11 @@ function callerReminders(req, {
       ${columns}
     FROM reminders r
     WHERE r.created_by  = ?
-      AND r.dismissed   = 0
+      -- Eine fällige Vorsorge bleibt auf der Übersicht, bis ein neuer
+      -- Datensatz oder ein neues Fälligkeitsdatum die Zeile ersetzt (#4226).
+      -- Verwerfen nimmt nur die Meldung weg, nicht die Zeile. /upcoming
+      -- plant Benachrichtigungen und lässt verworfene Zeilen weiter weg.
+      AND (r.dismissed = 0 OR (? = 1 AND r.entity_type = 'health_prevention_due'))
       AND ${window.sql}
       AND r.entity_type IN (${originList.sql})
       -- Der Titel wird nur fuer eine Zeile aufgeloest, die der Aufrufer
@@ -338,7 +345,7 @@ function callerReminders(req, {
       )
       ${OPEN_TASK_REMINDER_SQL}
     ORDER BY ${orderBy}
-  `).all(userId, ...window.params, originList.param);
+  `).all(userId, keepDismissedPrevention ? 1 : 0, ...window.params, originList.param);
 
   // Die dritte Achse neben Token-Scopes und Mitgliedsrechten: ein Modul, das
   // der Haushalt abgeschaltet hat, gibt es hier nicht - auch nicht als
@@ -399,7 +406,8 @@ function callerReminders(req, {
 
 // --------------------------------------------------------
 // GET /api/v1/reminders/pending
-// Gibt alle fälligen, nicht-verworfenen Erinnerungen des aktuellen Nutzers zurück.
+// Gibt alle fälligen Erinnerungen des aktuellen Nutzers zurück. Verworfene
+// Zeilen bleiben weg, außer einer fälligen Vorsorge (#4226).
 // "Fällig" = remind_at <= jetzt, als Zeitpunkt verglichen (#1364)
 // Response: { data: Reminder[] }
 //
@@ -411,7 +419,7 @@ function callerReminders(req, {
 // --------------------------------------------------------
 router.get('/pending', validateRequest(), (req, res) => {
   const now = remindAtCompareKey(new Date().toISOString());
-  res.json({ data: callerReminders(req, { window: { sql: `${REMIND_AT_KEY} <= ?`, params: [now] } }) });
+  res.json({ data: callerReminders(req, { window: { sql: `${REMIND_AT_KEY} <= ?`, params: [now] }, keepDismissedPrevention: true }) });
 });
 
 const UPCOMING_MAX_DAYS = 14;

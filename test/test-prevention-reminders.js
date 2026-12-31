@@ -146,11 +146,9 @@ test('der Voll-Sync raeumt eine Erinnerung ab, deren Datensatz geloescht wurde',
 
 // ── D6: Betreuungs-Fan-out ──────────────────────────────────────────────────
 
-test('D6: ohne Opt-in bekommt eine betreuende Person KEINE Zeile, trotz bestehender Betreuungs-Zusage', () => {
-  // Der Kern von Review #1256: health_care_grants regelt Lese-/Schreibrecht,
-  // nicht ob eine Push-Benachrichtigung mit Namen auf einem fremden Geraet
-  // landet. Ohne die ausdrueckliche Zustimmung des Eigentuemers bleibt es bei
-  // dessen eigener Zeile - dieselbe Grundhaltung wie cycle_settings.notify_partner_user_id.
+test('D6: ohne Opt-in bekommt eine betreuende Person die Zeile in der App, trotz ausgeschaltetem Push', () => {
+  // #4226: der Hinweis sagt, dass die betreuende Person das Fällige schon beim
+  // Öffnen sieht. Der Schalter entscheidet nur über den Push.
   const subject = makeUser();
   const caregiver = makeUser();
   grantCare(subject, caregiver);
@@ -159,11 +157,13 @@ test('D6: ohne Opt-in bekommt eine betreuende Person KEINE Zeile, trotz bestehen
 
   syncPreventionRemindersForSubject(db, subject, NOW);
   const rows = remindersFor(recordId);
-  assert.ok(rows.some((r) => r.created_by === subject), 'die Eigentuemer-Zeile existiert weiterhin');
-  assert.ok(!rows.some((r) => r.created_by === caregiver), 'keine geerbte Zeile ohne Opt-in');
+  assert.ok(rows.some((/** @type {{ created_by: number }} */ r) => r.created_by === subject), 'die Eigentuemer-Zeile existiert weiterhin');
+  const caregiverRow = rows.find((/** @type {{ created_by: number, assigned_from: number }} */ r) => r.created_by === caregiver);
+  assert.ok(caregiverRow, 'die geerbte Zeile existiert auch ohne Opt-in');
+  assert.equal(caregiverRow.assigned_from, subject);
 });
 
-test('D6: das Opt-in auszuschalten raeumt eine bereits geerbte Zeile sofort ab', () => {
+test('D6: das Opt-in auszuschalten laesst die geerbte Zeile in der App stehen', () => {
   const subject = makeUser();
   const caregiver = makeUser();
   grantCare(subject, caregiver);
@@ -172,12 +172,12 @@ test('D6: das Opt-in auszuschalten raeumt eine bereits geerbte Zeile sofort ab',
   const recordId = makeRecord(subject, t, { given_on: '2026-01-01' });
 
   syncPreventionRemindersForSubject(db, subject, NOW);
-  assert.ok(remindersFor(recordId).some((r) => r.created_by === caregiver), 'Vorbedingung: die Betreuer-Zeile existiert');
+  assert.ok(remindersFor(recordId).some((/** @type {{ created_by: number }} */ r) => r.created_by === caregiver), 'Vorbedingung: die Betreuer-Zeile existiert');
 
   db.prepare("UPDATE sync_config SET value = '0' WHERE key = ?").run(`health_prevention_notify_caregivers:user:${subject}`);
   syncPreventionRemindersForSubject(db, subject, NOW);
-  assert.ok(!remindersFor(recordId).some((r) => r.created_by === caregiver), 'die geerbte Zeile ist weg, sobald das Opt-in zurueckgenommen wird');
-  assert.ok(remindersFor(recordId).some((r) => r.created_by === subject), 'die Eigentuemer-Zeile bleibt bestehen');
+  assert.ok(remindersFor(recordId).some((/** @type {{ created_by: number }} */ r) => r.created_by === caregiver), 'die geerbte Zeile bleibt, wenn nur der Push ausgeht');
+  assert.ok(remindersFor(recordId).some((/** @type {{ created_by: number }} */ r) => r.created_by === subject), 'die Eigentuemer-Zeile bleibt bestehen');
 });
 
 test('D6: eine betreuende Person bekommt eine eigene Zeile (assigned_from = Subjekt)', () => {
@@ -320,6 +320,47 @@ test('D6: der Push-Text nennt die betreute Person nur auf der geerbten Zeile', a
 
   assert.equal(bodies[caregiver], 'Tetanus - Mara', 'die geerbte Zeile nennt die betreute Person');
   assert.equal(bodies[subject], 'Tetanus', 'die eigene Zeile bleibt ohne Namenszusatz');
+});
+
+test('D6: ohne Opt-in geht der Push nur an die betreute Person, nicht an die Betreuung', async () => {
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+
+  const subject = makeUser();
+  const caregiver = makeUser();
+  grantCare(subject, caregiver);
+
+  const t = makeType({ name: 'Tetanus', default_interval_months: 1 });
+  const recordId = makeRecord(subject, t, { given_on: '2026-01-01', reminder_offset_days: 0 });
+  syncPreventionRemindersForSubject(db, subject, NOW);
+  const caregiverRow = remindersFor(recordId).find((/** @type {{ created_by: number }} */ r) => r.created_by === caregiver);
+  assert.ok(caregiverRow, 'Vorbedingung: die geerbte Zeile existiert ohne Opt-in');
+
+  db.prepare('INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)')
+    .run(subject, `https://push/${subject}`, 'p', 'a');
+  db.prepare('INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)')
+    .run(caregiver, `https://push/${caregiver}`, 'p', 'a');
+
+  /** @type {Record<string, string>} */
+  const bodies = {};
+  const pushService = {
+    sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ userId, /** @type {{ body: string }} */ payload) => {
+      bodies[String(userId)] = payload.body;
+      return 1;
+    },
+  };
+  const store = createNotificationChannelStore({ db });
+
+  await processDueNotifications(db, {
+    channelStore: store,
+    pushService: /** @type {any} */ (pushService),
+    providers: /** @type {any} */ ({}),
+    now: new Date('2026-02-02T10:00:00Z'),
+  });
+
+  assert.equal(bodies[String(subject)], 'Tetanus', 'die eigene Zeile pusht weiter');
+  assert.equal(bodies[String(caregiver)], undefined, 'ohne Opt-in geht kein Push an die Betreuung');
+  assert.equal(remindersFor(recordId).find((/** @type {{ created_by: number, pushed_at: string | null }} */ r) => r.created_by === caregiver)?.pushed_at ?? null, null, 'die geerbte Zeile bleibt ausstehend');
 });
 
 // ── Health haushaltsweit abgeschaltet (#1660) ───────────────────────────────

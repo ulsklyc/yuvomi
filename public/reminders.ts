@@ -43,6 +43,7 @@ interface Reminder {
   assigned_from?: number | null;
   prevention_subject_name?: string | null;
   note?: string | null;
+  dismissed?: number | boolean | null;
   move_notice?: { reason: string; item_name: string; back_list_name: string; target_list_name: string } | null;
 }
 
@@ -306,7 +307,7 @@ function createOriginSeal(entityType: string) {
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
  */
 function processReminders(reminders: Reminder[]) {
-  const newOnes = reminders.filter((r) => _shown.get(r.id) !== showing(r));
+  const newOnes = reminders.filter((r) => !r.dismissed && _shown.get(r.id) !== showing(r));
   if (!newOnes.length) return;
 
   let deferred = false;
@@ -533,7 +534,7 @@ async function poll({ fresh = false } = {}) {
     // passend.
     if (!wall && wallShowsOn()) return;
     const reminders = data.data ?? [];
-    updateBellBadge(reminders.length);
+    updateBellBadge(reminders.filter((reminder: Reminder) => !reminder.dismissed).length);
     processReminders(reminders);
   } catch {
     // Polling-Fehler ignorieren (kann Offline-Zustand sein)
