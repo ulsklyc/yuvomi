@@ -253,26 +253,24 @@ test('switched while checked in on a day rate: the recorded amount stays', async
   assert.equal(stored(open.id).payment_task_id, open.payment_task_id);
 });
 
-test('switched while checked in on an hourly rate: no amount and no payment task', async () => {
+test('switched while checked in on an hourly rate: billed at the rate it was begun with', async () => {
   const w = await save({ display_name: 'Omar', rate_type: 'hourly', hourly_rate: 20 });
   const open = await checkIn(w, { daily_rate: 0 });
   assert.ok(open.payment_task_id);
+  db.prepare('UPDATE housekeeping_work_sessions SET check_in = ? WHERE id = ?')
+    .run(new Date(Date.now() - 60 * 60_000).toISOString(), open.id);
   await save({ id: w.id, display_name: 'Omar', rate_type: 'none' });
   const done = await checkOut(w);
-  assert.equal(done.rate_type, 'none');
-  assertNoMoney(done);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE id = ?').get(open.payment_task_id).n, 0);
-});
-
-test('switched while checked in on an hourly rate, already settled: it stays as recorded', async () => {
-  const w = await save({ display_name: 'Pia', rate_type: 'hourly', hourly_rate: 20 });
-  const open = await checkIn(w, { daily_rate: 0 });
-  await call('POST', `/visits/${open.id}/pay`);
-  await save({ id: w.id, display_name: 'Pia', rate_type: 'none' });
-  const done = await checkOut(w);
   assert.equal(done.rate_type, 'hourly');
-  assert.ok(done.paid_at);
-  assert.equal(stored(open.id).payment_task_id, open.payment_task_id);
+  assert.equal(done.hourly_rate, 20);
+  assert.equal(done.minutes_worked, 60);
+  assert.equal(done.daily_rate, 20);
+  assert.equal(done.payment_task_id, open.payment_task_id);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE id = ?').get(open.payment_task_id).n, 1);
+  // Taking the check-out back and doing it again keeps that rate.
+  assert.equal((await call('POST', `/work-sessions/${done.id}/reopen`, {})).status, 200);
+  const again = await checkOut(w);
+  assert.deepEqual([again.rate_type, again.daily_rate], ['hourly', 20]);
 });
 
 test('switched back while checked in: the visit begun without billing stays without', async () => {

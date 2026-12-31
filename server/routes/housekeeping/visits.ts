@@ -682,23 +682,14 @@ function registerVisitLifecycleRoutes(router: any) {
     let minutesWorked = session.minutes_worked ?? null;
     let sessionRateType = session.rate_type || 'daily';
     let sessionHourlyRate = session.hourly_rate ?? 0;
-    // Switched to "no billing" while checked in on an hourly rate: no amount exists
-    // yet, so none is made. A day rate, extras or a payment already recorded at
-    // check-in stay as they are, and a visit begun without billing stays without (#1704).
-    const paymentTask = session.payment_task_id
-      ? db.get().prepare('SELECT status FROM tasks WHERE id = ?').get(session.payment_task_id)
-      : null;
-    const dropsBilling = isUnbilled(worker) && sessionRateType === 'hourly'
-      && !session.paid_at && paymentTask?.status !== 'done' && !Number(session.extras);
-    if (dropsBilling) {
-      sessionRateType = 'none';
-      sessionHourlyRate = 0;
-    }
-    if (worker?.rate_type === 'hourly' && !isUnbilled(session)) {
+    // A worker switched to "no billing" while checked in on an hourly rate: the
+    // visit keeps the rate it was begun with. One begun without billing stays without (#1704).
+    const keepsRate = sessionRateType === 'hourly' && isUnbilled(worker);
+    if (keepsRate || (worker?.rate_type === 'hourly' && !isUnbilled(session))) {
       sessionRateType = 'hourly';
-      sessionHourlyRate = worker.hourly_rate;
+      if (!keepsRate) sessionHourlyRate = worker.hourly_rate;
       minutesWorked = minutesBetween(session.check_in, checkOut);
-      updateRate = computeHourlyAmount(minutesWorked ?? 0, worker.hourly_rate);
+      updateRate = computeHourlyAmount(minutesWorked ?? 0, sessionHourlyRate);
     }
     withTx(db.get(), () => {
       db.get().prepare(`
@@ -706,12 +697,7 @@ function registerVisitLifecycleRoutes(router: any) {
         SET check_out = ?, extras = ?, daily_rate = ?, minutes_worked = ?, rate_type = ?, hourly_rate = ?
         WHERE id = ?
       `).run(checkOut, extras ?? session.extras, updateRate, minutesWorked, sessionRateType, sessionHourlyRate, session.id);
-      // The payment task of the check-in has nothing left to name.
-      if (dropsBilling && session.payment_task_id) {
-        db.get().prepare('DELETE FROM tasks WHERE id = ?').run(session.payment_task_id);
-      } else {
-        normalizePaymentTaskAudience(db.get(), session.payment_task_id);
-      }
+      normalizePaymentTaskAudience(db.get(), session.payment_task_id);
     });
     const row = db.get().prepare('SELECT * FROM housekeeping_work_sessions WHERE id = ?').get(session.id);
     res.json({ data: publicSession(row, viewer), summary: monthlySummary(householdMonthOf(row.check_in) ?? currentMonth(), viewer) });
