@@ -52,14 +52,46 @@ export function chipAssigneeStack(ev: CalendarEvent, { size, maxVisible }: { siz
   return `<span class="cal-chip__assigned">${renderAvatarStack(users, { size, maxVisible })}</span>`;
 }
 
+function parseAssigneeId(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+/** Deduplicated assignees with `ev.assigned_to` moved to the front when present. */
+function orderedAssignees(ev: CalendarEvent) {
+  const seen = new Set<number>();
+  const users = (ev.assigned_users ?? []).filter((u) => {
+    if (!u) return false;
+    const id = parseAssigneeId(u.id);
+    if (id !== null) {
+      if (seen.has(id)) return false;
+      seen.add(id);
+    }
+    return true;
+  });
+  const primaryId = parseAssigneeId(ev.assigned_to);
+  if (users.length <= 1 || primaryId === null) return users;
+  const primaryIdx = users.findIndex((u) => parseAssigneeId(u.id) === primaryId);
+  return primaryIdx > 0
+    ? [users[primaryIdx], ...users.slice(0, primaryIdx), ...users.slice(primaryIdx + 1)]
+    : users;
+}
+
 /**
  * Textalternative der Zuweisung, z. B. „Zugewiesen an: Linda, Marco". Trägt die
  * „Wer"-Information, die der Avatar-Stack nur visuell kommuniziert, in title-/
  * aria-label-Attribute - damit Screenreader sie im Gitter mitbekommen.
+ * Reihenfolge wie bei `chipPersonMarks()` (Hauptperson zuerst).
  * Leerstring, wenn niemand zugewiesen ist.
  */
 export function chipAssigneeLabel(ev: CalendarEvent) {
-  const names = (ev.assigned_users ?? []).map((u) => u.display_name).filter(Boolean);
+  const names = orderedAssignees(ev)
+    .map((u) => (typeof u.display_name === 'string' ? u.display_name.trim() : ''))
+    .filter(Boolean);
   return names.length ? `${t('calendar.assignedLabel')}: ${names.join(', ')}` : '';
 }
 
@@ -70,12 +102,8 @@ export function chipAssigneeTitleSuffix(ev: CalendarEvent) {
 }
 
 export function chipPersonMarks(ev: CalendarEvent): string {
-  const users = ev.assigned_users ?? [];
-  if (!users.length) return '';
-  const primaryIdx = users.findIndex((u) => u.id === ev.assigned_to);
-  const ordered = primaryIdx > 0
-    ? [users[primaryIdx], ...users.slice(0, primaryIdx), ...users.slice(primaryIdx + 1)]
-    : users;
+  const ordered = orderedAssignees(ev);
+  if (!ordered.length) return '';
   const segments = ordered
     .map((u) => `<span class="cal-person-marks__seg" style="--mark-color:${safeHexColor(u.color, EVENT_FALLBACK_COLOR)}"></span>`)
     .join('');

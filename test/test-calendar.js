@@ -7628,11 +7628,12 @@ test('issue #1561: month chips and bands render one person-mark segment per assi
 
       const multiChip = chipHtmlOf(html, 102);
       assert(JSON.stringify(markColors(multiChip)) === JSON.stringify(['#3B82F6', '#059669', '#EC4899']), `${label}: multi-assignee marks put primary first`);
-      assert(/title="[^"]*Anna, Ben, Cara/.test(multiChip), `${label}: all assignee names stay in title`);
+      assert(/title="[^"]*Ben, Anna, Cara/.test(multiChip), `${label}: all assignee names match person-mark order in title`);
       assert(/<span>Trip<\/span><\/div>$/.test(multiChip.trim()), `${label}: multi-assignee title span remains last child`);
 
       const noneChip = chipHtmlOf(html, 103);
       assert(noneChip && !noneChip.includes('cal-person-marks'), `${label}: unassigned event renders no marks`);
+      assert(!/title="[^"]*assignedLabel/.test(noneChip), `${label}: unassigned event omits assignee suffix from title`);
     }
   });
 
@@ -7640,7 +7641,138 @@ test('issue #1561: month chips and bands render one person-mark segment per assi
   const bandHtml = calendarHelpers.monthBandsHtml({ bands: [band] });
   assert(bandHtml.includes('class="cal-person-marks" aria-hidden="true"'), 'multi-day month band shows marks');
   assert(JSON.stringify(markColors(bandHtml)) === JSON.stringify(['#3B82F6', '#059669']), 'multi-day month band puts primary assignee first');
-  assert(/title="[^"]*Anna, Ben/.test(bandHtml), 'multi-day month band keeps assignee names in title');
+  assert(/title="[^"]*Ben, Anna/.test(bandHtml), 'multi-day month band keeps assignee names in person-mark order');
+});
+
+test('issue #1561: monthDayAriaLabel names assigned people in person-mark order across views and edge cases', () => {
+  const single = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 301,
+    title: 'Soccer',
+    start_datetime: '2026-10-14T16:00:00',
+    end_datetime: '2026-10-14T17:00:00',
+    all_day: 0,
+    assigned_to: 2,
+    assigned_users: [{ id: 2, display_name: 'Anna', color: '#059669' }],
+  }));
+  const multi = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 302,
+    title: 'Trip',
+    start_datetime: '2026-10-14T18:00:00',
+    end_datetime: '2026-10-14T19:00:00',
+    all_day: 0,
+    assigned_to: 3,
+    assigned_users: [
+      { id: 2, display_name: 'Anna', color: '#059669' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+      { id: 4, display_name: 'Cara', color: '#EC4899' },
+    ],
+  }));
+  const unassigned = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 303,
+    title: 'Solo errand',
+    start_datetime: '2026-10-14T10:00:00',
+    end_datetime: '2026-10-14T11:00:00',
+    all_day: 0,
+    assigned_users: [],
+  }));
+  const multiDay = /** @type {CalendarEvent} */ (/** @type {unknown} */ (bandEvent(304, '2026-10-13', '2026-10-15', {
+    title: 'Family trip',
+    assigned_to: 3,
+    assigned_users: [
+      { id: 2, display_name: 'Anna', color: '#059669' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+    ],
+  })));
+  const duplicatePrimary = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 305,
+    title: 'Dinner',
+    start_datetime: '2026-10-14T19:00:00',
+    end_datetime: '2026-10-14T20:00:00',
+    all_day: 0,
+    assigned_to: 3,
+    assigned_users: [
+      { id: 2, display_name: 'Anna', color: '#059669' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+    ],
+  }));
+  const missingNames = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 306,
+    title: 'Mystery',
+    start_datetime: '2026-10-14T12:00:00',
+    end_datetime: '2026-10-14T13:00:00',
+    all_day: 0,
+    assigned_to: 999,
+    assigned_users: [
+      { id: 10, display_name: undefined, color: '#059669' },
+      { id: 11, display_name: '   ', color: '#3B82F6' },
+      { id: 12, display_name: 'Dana', color: '#EC4899' },
+    ],
+  }));
+  const allNameless = /** @type {CalendarEvent} */ (/** @type {unknown} */ ({
+    id: 307,
+    title: 'Ghost',
+    start_datetime: '2026-10-14T13:00:00',
+    end_datetime: '2026-10-14T14:00:00',
+    all_day: 0,
+    assigned_to: 999,
+    assigned_users: [
+      { id: 10, display_name: null, color: '#059669' },
+      { id: 11, display_name: '', color: '#3B82F6' },
+    ],
+  }));
+
+  const aria = calendarHelpers.monthDayAriaLabel('2026-10-14', 3, [single, multi, unassigned]);
+  assert(aria.includes('Soccer (calendar.assignedLabel: Anna)'), `single assignee missing from monthDayAriaLabel: ${aria}`);
+  assert(aria.includes('Trip (calendar.assignedLabel: Ben, Anna, Cara)'), `multi-assignee must list primary first in monthDayAriaLabel: ${aria}`);
+  assert(aria.endsWith('Solo errand'), `unassigned event must have no parens or dangling punctuation: ${aria}`);
+
+  const bandAria = calendarHelpers.monthDayAriaLabel('2026-10-14', 1, [multiDay]);
+  assert(bandAria.includes('Family trip (calendar.multiDayPosition{"day":2,"total":3}, calendar.assignedLabel: Ben, Anna)'),
+    `multi-day event must combine position and ordered assignees cleanly: ${bandAria}`);
+
+  const edgeAria = calendarHelpers.monthDayAriaLabel('2026-10-14', 3, [duplicatePrimary, missingNames, allNameless]);
+  assert(edgeAria.includes('Dinner (calendar.assignedLabel: Ben, Anna)'), `duplicate primary must be deduplicated: ${edgeAria}`);
+  assert(edgeAria.includes('Mystery (calendar.assignedLabel: Dana)'), `missing/blank names and unknown assigned_to must fall back cleanly: ${edgeAria}`);
+  assert(edgeAria.endsWith('Ghost') && !edgeAria.includes('undefined') && !edgeAria.includes('()'),
+    `all-nameless assignees must not emit undefined or empty parens: ${edgeAria}`);
+
+  withMonthState({ events: [duplicatePrimary, multiDay] }, () => {
+    const band = segmentsFor([multiDay], bandDays('2026-10-12'));
+    for (const [label, html] of [
+      ['desktop', calendarHelpers.renderMonthDay('2026-10-14', true, { split: false, band: { depth: band.depth[2], events: band.events } })],
+      ['phone', calendarHelpers.renderMonthDay('2026-10-14', true, { split: true })],
+    ]) {
+      const labelText = html.match(/class="sr-only month-day__label">([^<]*)</)?.[1] ?? '';
+      assert(labelText.includes('Dinner (calendar.assignedLabel: Ben, Anna)'), `${label}: month-day__label includes deduplicated ordered assignees: ${labelText}`);
+      assert(labelText.includes('Family trip (calendar.multiDayPosition{&quot;day&quot;:2,&quot;total&quot;:3}, calendar.assignedLabel: Ben, Anna)'),
+        `${label}: month-day__label includes multi-day band assignees: ${labelText}`);
+      const chip = new RegExp(`<div class="month-day__event"[^>]*data-id="305"[\\s\\S]*?</div>`).exec(html)?.[0] ?? '';
+      const colors = [...chip.matchAll(/class="cal-person-marks__seg" style="--mark-color:([^"]*)"/g)].map((m) => m[1]);
+      assert(JSON.stringify(colors) === JSON.stringify(['#3B82F6', '#059669']), `${label}: duplicate primary draws one segment per unique person: ${JSON.stringify(colors)}`);
+      assert(/title="[^"]*Ben, Anna"/.test(chip), `${label}: duplicate primary listed once in chip title: ${chip}`);
+    }
+  });
+
+  const markerEv = bandEvent(308, '2026-10-13', '2026-10-15', {
+    title: 'Vacation',
+    is_marker: 1,
+    assigned_to: 3,
+    assigned_users: [
+      { id: 2, display_name: 'Anna', color: '#059669' },
+      { id: 3, display_name: 'Ben', color: '#3B82F6' },
+    ],
+  });
+  let markerHtml = '';
+  withMonthState({ events: [markerEv] }, () => {
+    const markerBand = calendarHelpers.markerBandSegments(bandDays('2026-10-12')).bands[0];
+    markerHtml = calendarHelpers.monthMarkersHtml({ bands: [markerBand] });
+  });
+  assert(/title="[^"]*Ben, Anna"/.test(markerHtml), `month marker band title must list primary assignee first: ${markerHtml}`);
+
+  const agendaLabel = calendarHelpers.agendaEventAriaLabel(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ (multi)), '18:00');
+  assert(agendaLabel.endsWith('calendar.assignedLabel: Ben, Anna, Cara'),
+    `agendaEventAriaLabel must share primary-first assignee order: ${agendaLabel}`);
 });
 
 test('issue #1561: person-mark colors are sanitized strictly as #RRGGBB', () => {
