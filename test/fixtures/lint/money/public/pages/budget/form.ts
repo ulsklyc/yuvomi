@@ -13,3 +13,10 @@ export const two = '<input type="number" id="lm-installments"><input type="text"
 export const second = (v: number) => getNumberFormat({ style: 'currency', currency: 'EUR' }).format(v); // format-1
 export const third = new Intl.NumberFormat('de', { currency: 'EUR', style: 'currency' }); // format-2
 export const share = getNumberFormat({ style: 'percent' });
+export const compositeBad = { id: 'pantry-take-amount', attrs: { type: 'number', inputmode: 'decimal' } }; // number-6
+export const flatObjBad = { name: 'amount', type: 'number' }; // number-7
+export const helperObjBad = { id: 'item-val', attrs: { type: 'number', placeholder: amountPlaceholder('EUR') } }; // number-8
+export const compositeGood = { id: 'pantry-take-amount', attrs: { type: 'text', inputmode: 'decimal' } };
+export const reminderObj = { id: 'reminder-custom-amount', attrs: { type: 'number' } };
+export const qtyObj = { id: 'pantry-quantity', attrs: { type: 'number' } };
+export const rateObj = { id: 'lm-fixed-rate', type: 'number' };

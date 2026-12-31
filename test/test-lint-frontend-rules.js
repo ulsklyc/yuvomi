@@ -21,7 +21,7 @@ test('the STAGGER-HOST fixture gives exactly its three marked calls', () => {
 });
 
 test('the money fixture: an amount as a number field, a second currency formatter in the budget, a separator swapped by hand', () => {
-  for (const [mark, tag, count] of /** @type {const} */ ([['number', 'MONEY-NUMBER', 5], ['format', 'MONEY-FORMAT', 2], ['swap', 'DECIMAL-SWAP', 5]])) {
+  for (const [mark, tag, count] of /** @type {const} */ ([['number', 'MONEY-NUMBER', 8], ['format', 'MONEY-FORMAT', 2], ['swap', 'DECIMAL-SWAP', 5]])) {
     const { marked, found } = markedFixture('money', mark, tag);
     assert.equal(marked.length, count, tag);
     // One fixture, three rules: each reports its own lines and nothing else of its kind.
