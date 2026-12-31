@@ -5441,8 +5441,8 @@ request carries an `Idempotency-Key` that a retry after a lost answer reuses (se
 amount of the time slot (`medication_schedules.dose_qty`) or of the as-needed dose
 (`medications.prn_dose_qty`); neither is required, `dosage_text` is free text, and no amount is
 guessed, because the stock has no fixed unit. The dialog says so below the dose field of a time
-slot, and the medication card says "Doses without an amount are not counted" while a stock is
-recorded and an active time slot or the as-needed dose lacks one. Saving an edited medication sends
+slot, and the card of a current medication (active, not ended) with a recorded stock says "Doses
+without an amount are not counted" while a running time slot or the as-needed dose lacks one. Saving an edited medication sends
 `stock_qty` only when the field was changed, so a dialog on a page loaded before a dose was taken
 elsewhere does not put the old number back.
 
