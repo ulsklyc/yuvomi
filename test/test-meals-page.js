@@ -582,3 +582,39 @@ test('ein Rezept auf einen belegten Platz gezogen fragt erst nach: Abbrechen sch
     } finally { delete g.__confirmModal; }
   });
 });
+
+// ---------------------------------------------------------------------------
+// The empty week (#2767)
+// ---------------------------------------------------------------------------
+
+const CURRY = [{ id: 9, title: 'Curry', source: 'native', ingredients: [], meal_types: [], tags: [] }];
+
+// Two taps on "next" before the first answer: the older answer must not decide what the grid holds.
+test('#2767: an answer for a week that was already left does not replace the shown week', async () => {
+  /** @type {Map<string, (meals: unknown[]) => void>} */
+  const waiting = new Map();
+  const answers = {
+    '/meals': (/** @type {string} */ path) => {
+      const week = String(path.split('week=')[1]);
+      if (week === MONDAY) return { data: [] };
+      return new Promise((resolve) => { waiting.set(week, (meals) => resolve({ data: meals })); });
+    },
+  };
+  const later = mealRow({ id: 7, date: '2026-10-19', title: 'Later week' });
+  for (const order of [['2026-10-12', '2026-10-19'], ['2026-10-19', '2026-10-12']]) {
+    waiting.clear();
+    await withMeals({ recipes: CURRY, answers }, async (page) => {
+      await page.tap('#week-next');
+      await page.tap('#week-next');
+      for (const week of order) {
+        waiting.get(week)?.(week === '2026-10-19' ? [later] : []);
+        await settle(20);
+        if (week === '2026-10-12' && order[0] === week) {
+          assert.ok(!page.container.querySelector('.meal-slot[data-date="2026-10-19"]'), 'not drawn before its own answer');
+        }
+      }
+      assert.deepEqual(page.state.meals.map((/** @type {any} */ m) => m.title), ['Later week'], order.join(' then '));
+      assert.ok(page.container.querySelector('.meal-card[data-meal-id="7"]'), order.join(' then '));
+    });
+  }
+});

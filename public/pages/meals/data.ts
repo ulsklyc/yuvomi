@@ -14,22 +14,33 @@ import { getWeekStartOf } from './common.ts';
 // API-Wrapper
 // --------------------------------------------------------
 
-export async function loadWeek(week: string) {
+/** The latest call of loadWeek(): only its answer may be written. */
+let weekTurn = 0;
+let weekLoad: Promise<void> = Promise.resolve();
+
+/** An older call resolves with the latest one, so that its caller draws the week now shown. */
+export function loadWeek(week: string): Promise<void> {
   const currentWeek = getWeekStartOf(week);
   state.currentWeek = currentWeek;
-  try {
-    const res = await api.get(`/meals?week=${currentWeek}`);
-    state.meals     = Array.isArray(res.data) ? res.data : [];
-    state.loadError = null;
-  } catch (err) {
-    console.error('[Meals] loadWeek Fehler:', err);
-    state.meals     = [];
-    // Der Fehler wird bis zum Renderer getragen statt in einen Toast gelegt.
-    // Ein Toast verschwindet nach Sekunden, der falsche Leerzustand darunter
-    // blieb stehen - von den beiden Meldungen überlebte also genau die
-    // irreführende (Critique P0, 2026-07-30).
-    state.loadError = err;
-  }
+  const turn = ++weekTurn;
+  weekLoad = (async () => {
+    try {
+      const res = await api.get(`/meals?week=${currentWeek}`);
+      if (turn !== weekTurn) return weekLoad;
+      state.meals     = Array.isArray(res.data) ? res.data : [];
+      state.loadError = null;
+    } catch (err) {
+      if (turn !== weekTurn) return weekLoad;
+      console.error('[Meals] loadWeek Fehler:', err);
+      state.meals     = [];
+      // Der Fehler wird bis zum Renderer getragen statt in einen Toast gelegt.
+      // Ein Toast verschwindet nach Sekunden, der falsche Leerzustand darunter
+      // blieb stehen - von den beiden Meldungen überlebte also genau die
+      // irreführende (Critique P0, 2026-07-30).
+      state.loadError = err;
+    }
+  })();
+  return weekLoad;
 }
 
 export async function loadLists() {
