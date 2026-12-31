@@ -5,7 +5,7 @@
  *          SSO provider and back in the same tab) and the address is rebuilt
  *          from it, so there is no `next=` parameter and nothing that could send
  *          anybody elsewhere.
- * Dependencies: none (router-navigate.js gets the two functions from outside).
+ * Dependencies: none (router-navigate.ts gets the two functions from outside).
  */
 
 const KEY = 'yuvomi-tap-return';
