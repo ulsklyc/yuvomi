@@ -332,9 +332,9 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         const dateMissing = !birthDate || !isDateInputValid(birthDateRaw);
         if (reportFieldErrors([
           !nameInput.value.trim() && [nameInput, t('common.nameRequired')],
-          birth.yearUnknown && (!birth.complete || dateMissing)
-            && [panel.querySelector('#bd-birth-date-month'), t('birthdays.yearlessIncomplete')],
-          !birth.yearUnknown && dateMissing && [panel.querySelector('#bd-birth-date'), t('common.required')],
+          birth.problem && [birth.problem.field, birth.problem.text],
+          !birth.problem && dateMissing
+            && [birth.field, t(birth.yearUnknown ? 'birthdays.yearlessIncomplete' : 'common.required')],
         ])) return;
         const kind = selectedKind();
         const isBirthday = isBirthdayKind(kind);

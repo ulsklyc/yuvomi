@@ -113,7 +113,13 @@ export async function renderBirthdays({
   /** @type {string[]} */
   const asked = [];
   /** @param {string} method */
-  const writer = (method) => async (/** @type {string} */ path) => { asked.push(`${method} ${path}`); return { data: {} }; };
+  const writer = (method) => async (/** @type {string} */ path, /** @type {unknown} */ body) => {
+    asked.push(`${method} ${path}`);
+    written.push(body);
+    return { data: {} };
+  };
+  /** @type {any[]} */
+  const written = [];
   const apiStub = {
     get: async (/** @type {string} */ path) => { asked.push(String(path)); return answer(String(path)); },
     post: writer('POST'), patch: writer('PATCH'), put: writer('PUT'), delete: writer('DELETE'),
@@ -153,7 +159,7 @@ export async function renderBirthdays({
     return { page, rendering };
   });
   return {
-    container, doc: s.doc, asked, opened, sheets, motion, stage: s, state: pageState, rendering, birthdays: page.__test,
+    container, doc: s.doc, asked, written, opened, sheets, motion, stage: s, state: pageState, rendering, birthdays: page.__test,
     /**
      * Tippt auf das erste Element, das `selector` in der Seite trifft (Pflicht), und laesst die Seite nachziehen.
      * @param {string} selector

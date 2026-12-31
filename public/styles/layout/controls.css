@@ -67,8 +67,38 @@
   gap: var(--space-2);
 }
 
+/* Mit Jahresfeld (#4231) bricht die Reihe um, statt zu quetschen: die
+ * Bedienspalte einer Einstellungszeile ist am Telefon nur halb so breit. */
+.birth-date-field__yearless--with-year {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.birth-date-field__yearless--with-year > .birth-date-field__select {
+  flex: 1 1 4rem;
+  width: auto;
+}
+
+.birth-date-field__yearless--with-year > .birth-date-field__select:first-child {
+  flex-basis: 8rem;
+}
+
+/* Die Meldung eines Felds steht unter der ganzen Reihe, nicht in einer Spalte. */
+.birth-date-field__yearless > .form-field__error {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  order: 1;
+}
+
 .birth-date-field__select {
   min-height: var(--target-base);
+}
+
+/* Die Fehlerklasse landet auf der Reihe oder der Einstellungszeile; rot wird nur
+ * das Feld, das die Meldung meint. */
+.birth-date-field__yearless.form-field--error .form-input:not([aria-invalid="true"], :focus),
+.form-field--error .birth-date-field__yearless .form-input:not([aria-invalid="true"], :focus) {
+  border-color: var(--color-border-control);
 }
 
 /* "JAHR UNBEKANNT" IST EIN SCHALTER (Critique R22, D20): ein Zustand an/aus,

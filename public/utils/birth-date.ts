@@ -126,6 +126,7 @@ export function birthDateControlHtml({ id, value = '', yearUnknown = false, max 
         <select class="form-input birth-date-field__select" id="${esc(id)}-day" aria-label="${esc(t('birthdays.yearlessDayLabel'))}"${unknown && month ? '' : ' disabled'}>
           ${dayOptionsHtml(unknown ? month : '', unknown ? day : '')}
         </select>
+        <input class="form-input birth-date-field__select" id="${esc(id)}-year" type="text" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="${esc(t('birthdays.yearLabel'))}" placeholder="${esc(t('birthdays.yearLabel'))}" hidden>
       </div>
       <label class="toggle birth-date-field__toggle">
         <input type="checkbox" role="switch" id="${esc(id)}-year-unknown"${unknown ? ' checked' : ''}>
@@ -135,21 +136,32 @@ export function birthDateControlHtml({ id, value = '', yearUnknown = false, max 
     </div>`;
 }
 
+/** Was das Speichern aufhaelt: das Feld, an dem die Meldung steht, und ihr Text. */
+export type BirthDateProblem = { field: HTMLElement; text: string };
+
 /**
  * Verdrahtet das Feld und liefert den Leser. Beim Umschalten wandern Tag und
  * Monat mit, in beide Richtungen; das Jahr eines zuvor gewaehlten Datums kommt
  * zurueck, wenn man den Haken wieder wegnimmt.
+ *
+ * OHNE BEKANNTES JAHR BLEIBEN MONAT UND TAG STEHEN (#4231), und daneben
+ * erscheint ein leeres Jahresfeld. Der Datumswaehler kann kein Datum ohne Jahr
+ * halten; ihn zu fuellen hiesse, eines zu erfinden. Dasselbe gilt, wenn Tag und
+ * Monat im gemerkten Jahr kein Datum ergeben (29.02.).
  * @param root
  * @param id
  * @returns
  */
-export function wireBirthDateField(root: ParentNode, id: string): { read: () => { date: string | null; yearUnknown: boolean; complete: boolean; raw: string } } {
+export function wireBirthDateField(root: ParentNode, id: string): { read: () => { date: string | null; yearUnknown: boolean; raw: string; field: HTMLElement; problem: BirthDateProblem | null } } {
   const picker = root.querySelector<HTMLInputElement>(`#${id}`)!;
   const yearless = root.querySelector<HTMLElement>(`#${id}-yearless`)!;
   const monthSel = root.querySelector<HTMLSelectElement>(`#${id}-month`)!;
   const daySel = root.querySelector<HTMLSelectElement>(`#${id}-day`)!;
+  const yearInput = root.querySelector<HTMLInputElement>(`#${id}-year`)!;
   const toggle = root.querySelector<HTMLInputElement>(`#${id}-year-unknown`)!;
   let rememberedYear = '';
+  // Steht das Jahresfeld neben Monat und Tag, statt des Datumswaehlers?
+  let askYear = false;
 
   const refreshDays = (preferred: string = ''): void => {
     daySel.replaceChildren(...dayOptionNodes(monthSel.value, preferred));
@@ -157,36 +169,69 @@ export function wireBirthDateField(root: ParentNode, id: string): { read: () => 
   };
   monthSel.addEventListener('change', () => refreshDays(daySel.value));
 
+  /** Das Datum aus Jahr, Monat und Tag, oder '', wenn es keines gibt. */
+  const dateOf = (year: string): string => {
+    if (!/^[1-9]\d{3}$/.test(year) || !monthSel.value || !daySel.value) return '';
+    const lastDay = new Date(Date.UTC(Number(year), Number(monthSel.value), 0)).getUTCDate();
+    return Number(daySel.value) <= lastDay ? `${year}-${monthSel.value}-${daySel.value}` : '';
+  };
+
+  const showYearField = (withYear: boolean): void => {
+    askYear = withYear;
+    yearInput.hidden = !withYear;
+    yearless.classList.toggle('birth-date-field__yearless--with-year', withYear);
+  };
+
   toggle.addEventListener('change', () => {
     if (toggle.checked) {
-      const [year = '', month = '', day = ''] = String(picker.value || '').split('-');
-      rememberedYear = year;
-      if (month) monthSel.value = month;
-      refreshDays(day);
+      if (!askYear) {
+        const [year = '', month = '', day = ''] = String(picker.value || '').split('-');
+        rememberedYear = year;
+        if (month) {
+          monthSel.value = month;
+          refreshDays(day);
+        }
+      } else {
+        rememberedYear = yearInput.value.trim();
+      }
+      showYearField(false);
       picker.hidden = true;
       yearless.hidden = false;
       monthSel.focus();
-    } else {
-      if (rememberedYear && monthSel.value && daySel.value) {
-        picker.value = `${rememberedYear}-${monthSel.value}-${daySel.value}`;
-      }
-      yearless.hidden = true;
-      picker.hidden = false;
+      return;
     }
+    const date = dateOf(rememberedYear);
+    // Monat oder Tag gewaehlt, aber kein Datum daraus: beides bleibt sichtbar.
+    if (!date && (monthSel.value || daySel.value)) {
+      yearInput.value = rememberedYear;
+      showYearField(true);
+      yearInput.focus();
+      return;
+    }
+    if (date) picker.value = date;
+    yearless.hidden = true;
+    picker.hidden = false;
   });
 
   return {
     read() {
-      if (!toggle.checked) {
-        const raw = picker.value || '';
-        return { date: raw || null, yearUnknown: false, complete: true, raw };
-      }
+      const unknown = toggle.checked;
+      // `field`: wo eine Meldung zu einem fehlenden Datum steht - nie ein verborgenes.
+      const result = (date: string | null, problem: BirthDateProblem | null = null) => (
+        { date, yearUnknown: unknown, raw: date ?? '', field: picker.hidden ? monthSel : picker, problem }
+      );
+      if (!unknown && !askYear) return result(picker.value || null);
       const month = monthSel.value;
       const day = daySel.value;
-      if (!month && !day) return { date: null, yearUnknown: true, complete: true, raw: '' };
-      if (!month || !day) return { date: null, yearUnknown: true, complete: false, raw: '' };
-      const date = `${YEAR_UNKNOWN_PLACEHOLDER}-${month}-${day}`;
-      return { date, yearUnknown: true, complete: true, raw: date };
+      const year = unknown ? '' : yearInput.value.trim();
+      if (!month && !day && !year) return result(null);
+      if (!month || !day) return result(null, { field: monthSel, text: t('birthdays.yearlessIncomplete') });
+      if (unknown) return result(`${YEAR_UNKNOWN_PLACEHOLDER}-${month}-${day}`);
+      if (!/^[1-9]\d{3}$/.test(year)) return result(null, { field: yearInput, text: t('birthdays.yearMissing') });
+      const date = dateOf(year);
+      const max = picker.getAttribute('max');
+      if (!date || (max && date > max)) return result(null, { field: yearInput, text: t('birthdays.yearInvalid') });
+      return result(date);
     },
   };
 }
