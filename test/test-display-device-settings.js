@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings, parseDisplayDeviceSettings } from '../public/shared/display-device-settings.ts';
 import { applyDisplayDeviceSettings, getDisplayDeviceSettings } from '../public/utils/display-device-state.ts';
 import { getNightHours } from '../public/utils/night-hours.ts';
-import { getScreensaverIdleSeconds, isScreensaverClockOn, isScreensaverCoverOn, isScreensaverNightOnly, SCREENSAVER_IDLE_STEPS } from '../public/utils/screensaver-idle.ts';
+import { getScreensaverIdleSeconds, isScreensaverClockOn, isScreensaverCoverOn, isScreensaverNightOnly, isScreensaverZoomOn, SCREENSAVER_IDLE_STEPS } from '../public/utils/screensaver-idle.ts';
 import { createDisplaySettingsSync } from '../public/utils/display-settings-sync.ts';
 
 const chosen = {night_from:21, night_until:7, idle_seconds:60, show_clock:false, cover_photo:true, night_only:true};
@@ -21,6 +21,19 @@ test('never is a delay like the others, and settings saved before night-only sta
   const { night_only: _, ...before } = chosen;
   assert.deepEqual(parseDisplayDeviceSettings(JSON.stringify(before)), {...chosen, night_only:false});
   assert.equal(normalizeDisplayDeviceSettings({...before, extra:true}), null, 'an unknown field is still refused');
+});
+
+test('the slow zoom is carried only when on, so settings without it stay as older builds read them (#2126)', () => {
+  assert.deepEqual(normalizeDisplayDeviceSettings({...chosen, slow_zoom:true}), {...chosen, slow_zoom:true});
+  assert.deepEqual(normalizeDisplayDeviceSettings({...chosen, slow_zoom:false}), chosen);
+  assert.equal(Object.hasOwn(normalizeDisplayDeviceSettings(chosen) ?? {}, 'slow_zoom'), false);
+  for (const value of [1, 'true', null]) assert.equal(normalizeDisplayDeviceSettings({...chosen, slow_zoom:value}), null, String(value));
+  try {
+    applyDisplayDeviceSettings({...chosen, slow_zoom:true});
+    assert.equal(isScreensaverZoomOn(), true);
+    applyDisplayDeviceSettings(chosen);
+    assert.equal(isScreensaverZoomOn(), false, 'a configured display without the choice does not zoom');
+  } finally { applyDisplayDeviceSettings(null); }
 });
 
 test('a display override drives both night and screensaver readers without overwriting personal storage', () => {

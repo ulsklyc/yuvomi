@@ -107,6 +107,7 @@ export function syncScreensaverIdleFromStorage(event: StorageEvent): void {
 export const SCREENSAVER_CLOCK_KEY = 'yuvomi-screensaver-clock';
 export const SCREENSAVER_COVER_KEY = 'yuvomi-screensaver-cover';
 const SCREENSAVER_NIGHT_ONLY_KEY = 'yuvomi-screensaver-night-only';
+const SCREENSAVER_ZOOM_KEY = 'yuvomi-screensaver-zoom';
 
 function readFlag(key: string): string | null {
   try {
@@ -147,6 +148,19 @@ export function isScreensaverCoverOn(): boolean {
 /** @param on @returns the value stored */
 export function setScreensaverCoverOn(on: boolean): boolean {
   writeFlag(SCREENSAVER_COVER_KEY, on ? '1' : null);
+  return Boolean(on);
+}
+
+/** A slow zoom on each photo (#2126) - off unless chosen here. */
+export function isScreensaverZoomOn(): boolean {
+  const display = getDisplayDeviceSettings();
+  if (display) return display.slow_zoom === true;
+  return readFlag(SCREENSAVER_ZOOM_KEY) === '1';
+}
+
+/** @param on @returns the value stored */
+export function setScreensaverZoomOn(on: boolean): boolean {
+  writeFlag(SCREENSAVER_ZOOM_KEY, on ? '1' : null);
   return Boolean(on);
 }
 

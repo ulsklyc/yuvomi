@@ -5,6 +5,7 @@ import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
   isScreensaverNightOnly,
+  isScreensaverZoomOn,
   syncScreensaverIdleFromStorage,
 } from '/utils/screensaver-idle.ts';
 import { ensureStyle } from '/utils/component-style.ts';
@@ -170,6 +171,16 @@ async function start(byHand = false): Promise<boolean> {
     };
     const label = document.createElement('p');
     overlay.append(image, label);
+    if (isScreensaverZoomOn()) {
+      overlay.classList.add('photo-screensaver--zoom');
+      // Every photo from the start (#2126), and only once it has arrived: taken off any
+      // earlier, the outgoing one would snap back while it fades out.
+      image.addEventListener('load', () => {
+        image.classList.remove('photo-screensaver__zoom');
+        void image.offsetWidth; // a style flush, so the animation starts over
+        image.classList.add('photo-screensaver__zoom');
+      });
+    }
     let clock: HTMLParagraphElement | null = null;
     if (isScreensaverClockOn()) {
       clock = document.createElement('p');

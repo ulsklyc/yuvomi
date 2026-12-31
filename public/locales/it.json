@@ -2303,6 +2303,8 @@
         "screensaverClockHint": "L'ora attuale, nell'angolo opposto alla didascalia della foto. Vale solo per questo dispositivo.",
         "screensaverCoverLabel": "Riempi lo schermo con la foto",
         "screensaverCoverHint": "Le foto riempiono tutto lo schermo invece di adattarsi. I bordi vengono ritagliati, soprattutto nelle foto verticali. Vale solo per questo dispositivo.",
+        "screensaverZoomLabel": "Ingrandisci lentamente le foto",
+        "screensaverZoomHint": "Ogni foto si ingrandisce un poco mentre è mostrata. Nessun movimento se questo dispositivo richiede di ridurre le animazioni. Vale solo per questo dispositivo.",
         "screensaverDeviceSaved": "Salvato per questo dispositivo. Vale dal prossimo avvio del salvaschermo.",
         "sectionModuleColors": "Colori dei moduli",
         "moduleColorsHint": "Scegli un colore accento personalizzato per ogni modulo - uno per il design chiaro e uno per lo scuro. Si applica solo a te.",

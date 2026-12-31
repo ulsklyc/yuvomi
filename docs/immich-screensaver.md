@@ -64,7 +64,7 @@ variable for it: one value for the whole household would reach every signed-in d
 
 ## Clock and full-screen photos
 
-Two more choices sit right below the delay, and they are per device for the same reason:
+A few more choices sit right below the delay, and they are per device for the same reason:
 
 - **Show the time on the screensaver** - on by default. The current time, in the household's time
   format and zone, in the corner diagonally opposite the photo caption. It moves with the caption
@@ -72,8 +72,11 @@ Two more choices sit right below the delay, and they are per device for the same
 - **Fill the screen with the photo** - off by default. Photos fill the whole screen instead of
   fitting inside it, so the edges are cropped, most of all on a portrait photo shown on a landscape
   screen.
+- **Zoom slowly into the photos** - off by default. Each photo grows by a few percent while it is
+  shown, which also takes a little off its edges by the end. Nothing moves on a device that asks for
+  reduced motion.
 
-Both apply the next time the screensaver starts, without a reload.
+All apply the next time the screensaver starts, without a reload.
 
 ## Configure through environment variables
 

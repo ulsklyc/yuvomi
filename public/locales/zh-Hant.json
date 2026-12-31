@@ -2303,6 +2303,8 @@
         "screensaverClockHint": "目前時間，顯示在照片說明的對角。僅適用於此裝置。",
         "screensaverCoverLabel": "照片填滿螢幕",
         "screensaverCoverHint": "照片填滿整個螢幕，而不是完整顯示在螢幕內。邊緣會被裁切，直式照片尤其明顯。僅適用於此裝置。",
+        "screensaverZoomLabel": "緩慢放大照片",
+        "screensaverZoomHint": "每張相片在顯示時會稍微放大。如果此裝置要求減少動態效果，就不會移動。僅適用於此裝置。",
         "screensaverDeviceSaved": "已為此裝置儲存。下次螢幕保護啟動時生效。",
         "sectionModuleColors": "模組顏色",
         "moduleColorsHint": "為每個模組選擇自訂強調色 - 淺色設計一種，深色設計一種。僅適用於您。",

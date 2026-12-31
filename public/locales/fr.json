@@ -2303,6 +2303,8 @@
         "screensaverClockHint": "L'heure actuelle, dans le coin opposé à la légende de la photo. S'applique uniquement à cet appareil.",
         "screensaverCoverLabel": "Remplir l'écran avec la photo",
         "screensaverCoverHint": "Les photos remplissent tout l'écran au lieu de s'y ajuster. Les bords sont rognés, surtout pour les photos en portrait. S'applique uniquement à cet appareil.",
+        "screensaverZoomLabel": "Zoomer lentement sur les photos",
+        "screensaverZoomHint": "Chaque photo grandit un peu pendant son affichage. Aucun mouvement si cet appareil demande de réduire les animations. S’applique uniquement à cet appareil.",
         "screensaverDeviceSaved": "Enregistré pour cet appareil. S'applique au prochain démarrage de l'économiseur d'écran.",
         "sectionModuleColors": "Couleurs des modules",
         "moduleColorsHint": "Choisis une couleur d'accentuation personnalisée pour chaque module - une pour le design clair et une pour le sombre. Ne s'applique qu'à toi.",

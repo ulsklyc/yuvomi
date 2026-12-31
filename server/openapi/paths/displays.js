@@ -105,6 +105,7 @@ export function displaysPaths() {
                       idle_seconds: { type: 'integer', enum: [...DISPLAY_IDLE_STEPS], description: 'Idle time before the screensaver starts; 0 means never.' },
                       show_clock: { type: 'boolean' }, cover_photo: { type: 'boolean' },
                       night_only: { type: 'boolean', description: 'Start the screensaver only between night_from and night_until. Missing means false.' },
+                      slow_zoom: { type: 'boolean', description: 'Zoom each screensaver photo slowly. Missing means false; answers carry the field only when true.' },
                     },
                   },
                   show_screensaver: {
@@ -116,7 +117,7 @@ export function displaysPaths() {
             },
           },
         },
-        description: 'Admin only (#1766, #2436). Supply show_screensaver, a complete device_settings object, or both. Invalid values reject the whole change with 400. Device options are returned by GET /displays and only to that tablet in GET /preferences as display_device_settings. Until first saved, device_settings is null and local tablet choices remain active. An online visible tablet checks every 30 seconds and on resume; night/idle apply then and clock/cover apply on the next screensaver start. A display changes no settings itself, so whether it shows the photo screensaver is chosen here, per display, and off by default. While it is off the display\'s requests to `/screensaver/photos` and `/screensaver/photos/{id}` are refused at the scope gate; the change applies from the tablet\'s next request. Only a real boolean is accepted.',
+        description: 'Admin only (#1766, #2436). Supply show_screensaver, a complete device_settings object, or both. Invalid values reject the whole change with 400. Device options are returned by GET /displays and only to that tablet in GET /preferences as display_device_settings. Until first saved, device_settings is null and local tablet choices remain active. An online visible tablet checks every 30 seconds and on resume; night/idle apply then and clock/cover/slow zoom apply on the next screensaver start. A display changes no settings itself, so whether it shows the photo screensaver is chosen here, per display, and off by default. While it is off the display\'s requests to `/screensaver/photos` and `/screensaver/photos/{id}` are refused at the scope gate; the change applies from the tablet\'s next request. Only a real boolean is accepted.',
       })),
       delete: withValidationRefusal(op({
         summary: 'Delete a wall display',

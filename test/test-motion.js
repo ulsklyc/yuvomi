@@ -98,6 +98,8 @@ const RULES = {
       'layout.css: .swipe-reveal': 'folgt dem Finger: die Deckkraft wird je Frame gesetzt, linear glaettet nur',
       'health.css: .cycle-ring__now': 'Hinweis-Puls am heutigen Tag (3 Wiederholungen), nicht im Arbeitsfluss',
       'screensaver.css: .photo-screensaver img, .photo-screensaver p': 'langsame Ueberblendung zwischen Fotos und das Abdunkeln um 22:00 (#1901)',
+      'screensaver.css: .photo-screensaver--zoom::after': 'die Nachtplatte beim Zoom blendet wie das Abdunkeln daneben (#1901, #2126)',
+      'screensaver.css: .photo-screensaver--zoom img.photo-screensaver__zoom': 'langsamer Zoom ueber die Standzeit eines Fotos, gleichmaessig, nur auf Wunsch (#2126)',
     },
   },
   'Literal-Dauer': {
@@ -115,6 +117,8 @@ const RULES = {
       'dashboard.css: .dashboard-icon-btn--hint': 'einmaliger Hinweis-Puls (3 Wiederholungen), nicht im Arbeitsfluss',
       'health.css: .cycle-ring__now': 'Hinweis-Puls am heutigen Tag (3 Wiederholungen), nicht im Arbeitsfluss',
       'screensaver.css: .photo-screensaver img, .photo-screensaver p': 'langsame Ueberblendung zwischen Fotos und das Abdunkeln um 22:00 (#1901)',
+      'screensaver.css: .photo-screensaver--zoom::after': 'die Nachtplatte beim Zoom blendet wie das Abdunkeln daneben (#1901, #2126)',
+      'screensaver.css: .photo-screensaver--zoom img.photo-screensaver__zoom': 'langsamer Zoom ueber die Standzeit eines Fotos, gleichmaessig, nur auf Wunsch (#2126)',
     },
   },
   '`transition: all`': {

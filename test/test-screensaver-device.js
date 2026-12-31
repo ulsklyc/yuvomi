@@ -17,7 +17,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESKTOP, elementOf, sheet } from './css-cascade.js';
-import { inMs, motionCss } from './css-motion.js';
+import { inMs, motionCss, moved, runOf, frames } from './css-motion.js';
 import { readFileSync } from './read-source.js';
 
 // The real Date, taken before anything else runs: page() mocks it, and the
@@ -110,8 +110,15 @@ const pageStorage = makeStorage();
 
 function makeElement(tag) {
   const classes = new Set();
+  /** @type {Array<() => void>} */
+  const loadHandlers = [];
   return {
     tag,
+    /** @param {string} name @param {() => void} handler */
+    addEventListener(name, handler) { if (name === 'load') loadHandlers.push(handler); },
+    onload: /** @type {(() => void) | null} */ (null),
+    /** The image arrived: what the component registered, then `onload`, as a browser does. */
+    load() { for (const handler of loadHandlers) handler(); this.onload?.(); },
     className: '',
     textContent: '',
     dataset: {},
@@ -206,7 +213,7 @@ const CSS = sheet('screensaver.css');
 function drawn(node) {
   /** @param {any} el @returns {string} */
   const markup = (el) => {
-    const classes = [el.className, ...['photo-screensaver--cover', 'photo-screensaver__visible'].filter((name) => el.classList.contains(name))].filter(Boolean);
+    const classes = [el.className, ...['photo-screensaver--cover', 'photo-screensaver--zoom', 'photo-screensaver__visible', 'photo-screensaver__zoom'].filter((name) => el.classList.contains(name))].filter(Boolean);
     const data = Object.entries(el.dataset).map(([key, value]) => ` data-${key}="${value}"`).join('');
     return `<${el.tag} class="${classes.join(' ')}"${data}>${el.tag === 'img' ? '' : `${el.children.map(markup).join('')}</${el.tag}>`}`;
   };
@@ -816,3 +823,108 @@ test('at night photo, clock and caption dim alike, and glide only with motion al
     setZone(null);
   }
 });
+
+// ---------------------------------------------------------------------------
+// The slow zoom (#2126): off unless chosen on this device, a `transform` and
+// nothing else, only while motion is allowed, and every photo from the start.
+
+const imageOf = (/** @type {any} */ node) => node.children.find((/** @type {any} */ child) => child.tag === 'img');
+const REDUCED = { ...DESKTOP, media: { ...DESKTOP.media, 'prefers-reduced-motion': 'reduce' } };
+
+/** The open screensaver with its photo arrived. @param {boolean} zoom @returns {Promise<any>} */
+async function loaded(zoom, { cover = false } = {}) {
+  await page();
+  prefs.setScreensaverZoomOn(zoom);
+  prefs.setScreensaverCoverOn(cover);
+  const node = await openScreensaver();
+  imageOf(node).load();
+  return node;
+}
+
+test('the slow zoom is off unless chosen on this device, and off is stored as no key', async () => {
+  const storage = makeStorage();
+  withStorage(storage, () => {
+    assert.equal(prefs.isScreensaverZoomOn(), false);
+    assert.equal(prefs.setScreensaverZoomOn(true), true);
+    assert.equal(storage.getItem('yuvomi-screensaver-zoom'), '1');
+    assert.equal(prefs.isScreensaverZoomOn(), true);
+    prefs.setScreensaverZoomOn(false);
+    assert.equal(storage.map.size, 0);
+  });
+  const css = motionCss('screensaver.css');
+  const node = await loaded(false);
+  assert.equal(runOf(css, drawn(node).image, { env: DESKTOP }), null, 'nothing moves');
+  gesture();
+});
+
+test('chosen, a photo grows while it is shown: transform only, cropped or whole, for at least its whole time', async () => {
+  const css = motionCss('screensaver.css');
+  for (const cover of [false, true]) {
+    const node = await loaded(true, { cover });
+    const run = runOf(css, drawn(node).image, { env: DESKTOP });
+    assert.ok(run, `cover ${cover}: an animation runs`);
+    assert.ok(run.ms >= 20_000, `still moving or holding when the next photo comes: ${run.ms} ms`);
+    assert.equal(run.fill, 'both', 'no jump back while the old photo fades out');
+    assert.equal(run.count, '1');
+    assert.deepEqual(moved(String(run.name)), ['transform'], 'no filter, no size: the compositor does it');
+    // Never smaller than the screen, so no edge of a full-bleed photo can show.
+    const scales = [...frames(String(run.name)).values()].map((stop) => Number(/^scale\(([\d.]+)\)$/.exec(stop.get('transform'))?.[1]));
+    assert.ok(scales.every((scale) => scale >= 1 && scale <= 1.15), `scales ${scales}`);
+    assert.equal(CSS.value(drawn(node).root, 'overflow', { env: DESKTOP }), 'hidden');
+    gesture();
+  }
+  prefs.setScreensaverZoomOn(false);
+  prefs.setScreensaverCoverOn(false);
+});
+
+test('no motion at all under prefers-reduced-motion: the rule itself asks, so a change applies while it shows', async () => {
+  const css = motionCss('screensaver.css');
+  const node = await loaded(true);
+  assert.ok(runOf(css, drawn(node).image, { env: DESKTOP }), 'precondition: it moves with motion allowed');
+  assert.equal(runOf(css, drawn(node).image, { env: REDUCED }), null, 'the same open screensaver, motion reduced');
+  gesture();
+  prefs.setScreensaverZoomOn(false);
+});
+
+test('every photo starts its zoom afresh, and the old one is not reset while it fades out', async () => {
+  const node = await loaded(true);
+  const image = imageOf(node);
+  /** @type {string[]} */
+  const calls = [];
+  const { add, remove } = image.classList;
+  image.classList.add = (/** @type {string} */ name) => { calls.push(`+${name}`); add(name); };
+  image.classList.remove = (/** @type {string} */ name) => { calls.push(`-${name}`); remove(name); };
+  mock.timers.tick(20_000);
+  assert.equal(image.classList.contains('photo-screensaver__zoom'), true, 'the outgoing photo keeps its size');
+  assert.equal(calls.includes('-photo-screensaver__zoom'), false);
+  calls.length = 0;
+  image.load();
+  assert.deepEqual(calls.filter((call) => call.endsWith('__zoom')), ['-photo-screensaver__zoom', '+photo-screensaver__zoom'],
+    'taken off and put on again: the animation starts over');
+  gesture();
+  prefs.setScreensaverZoomOn(false);
+});
+
+test('zooming at night dims with a plate over the photo, not with a filter on the moving image (#716)', async () => {
+  await page();
+  setZone('UTC');
+  try {
+    nightNow(true);
+    const node = await loaded(true);
+    assert.equal(node.dataset.night, '', 'precondition: night');
+    const { root, image, caption: text } = drawn(node);
+    assert.equal(CSS.value(image, 'filter', { env: DESKTOP }), 'none');
+    const veil = (/** @type {string} */ prop) => CSS.value(root, prop, { env: DESKTOP, pseudo: 'after' });
+    assert.equal(veil('background'), '#000');
+    assert.equal(veil('opacity'), 'calc(1 - 0.5)', 'the same half as brightness(0.5)');
+    assert.equal(veil('pointer-events'), 'none');
+    assert.equal(CSS.value(text, 'z-index', { env: DESKTOP }), '1', 'the plate lies under the text');
+    assert.match(String(CSS.value(text, 'filter', { env: DESKTOP })), /brightness/, 'the text dims as before');
+    gesture();
+  } finally {
+    night.setNightHours(22, 6);
+    setZone(null);
+    prefs.setScreensaverZoomOn(false);
+  }
+});
+

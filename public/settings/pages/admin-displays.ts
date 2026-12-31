@@ -25,6 +25,7 @@ import { reportFieldErrors, constraintErrors } from '/components/form-feedback.t
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { createRetryState, settingRowTemplate, settingSwitchRowTemplate } from '/settings/components.ts';
 import { DISPLAY_DEVICE_DEFAULTS, DISPLAY_IDLE_STEPS, normalizeDisplayDeviceSettings } from '/shared/display-device-settings.ts';
+import type { DisplayDeviceSettings } from '/shared/display-device-settings.ts';
 import { errorSentence, isAlreadyDeleted, isGone, loadErrorSentence } from '/utils/friendly-error.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { showToast } from '/utils/toast-show.ts';
@@ -117,7 +118,7 @@ function renderDevice(display: Display, device: DisplayDevice) {
 }
 
 function renderDeviceSettings(display: Display) {
-  const settings = normalizeDisplayDeviceSettings(display.device_settings) ?? DISPLAY_DEVICE_DEFAULTS;
+  const settings: DisplayDeviceSettings = normalizeDisplayDeviceSettings(display.device_settings) ?? DISPLAY_DEVICE_DEFAULTS;
   const prefix = `display-options-${display.id}`;
   const hours = (name: string, label: string, selected: number, other: number) => html`<select class="form-input" name="${name}" aria-label="${label}">${foreign(nightHourOptions(selected, other))}</select>`;
   return html`<form class="settings-form" id="${prefix}-form" data-display-device-settings="${display.id}" data-name="${display.display_name}" novalidate>
@@ -148,6 +149,10 @@ function renderDeviceSettings(display: Display) {
       ${settingSwitchRowTemplate({
         label: t('settings.screensaverCoverLabel'), checked: settings.cover_photo,
         attrs: { id: `${prefix}-cover`, name: 'cover_photo' },
+      })}
+      ${settingSwitchRowTemplate({
+        label: t('settings.screensaverZoomLabel'), checked: settings.slow_zoom === true,
+        attrs: { id: `${prefix}-zoom`, name: 'slow_zoom' },
       })}
     </div>
     <p class="form-hint" role="status" aria-live="polite" data-display-settings-status></p>
@@ -180,7 +185,7 @@ export function bindDisplayDeviceSettings(list: EventList, { onGone }: { onGone?
     const settings = normalizeDisplayDeviceSettings({
       night_from:Number(field('night_from').value), night_until:Number(field('night_until').value),
       idle_seconds:Number(field('idle_seconds').value), show_clock:field('show_clock').checked, cover_photo:field('cover_photo').checked,
-      night_only:field('night_only').checked,
+      night_only:field('night_only').checked, slow_zoom:field('slow_zoom').checked,
     });
     const status = form.querySelector<HTMLElement>('[data-display-settings-status]')!;
     if (!settings) { status.textContent = t('common.invalidInput'); return; }

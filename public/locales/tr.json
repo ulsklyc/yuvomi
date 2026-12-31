@@ -2303,6 +2303,8 @@
         "screensaverClockHint": "Geçerli saat, fotoğraf açıklamasının karşı köşesinde. Yalnızca bu cihaz için geçerlidir.",
         "screensaverCoverLabel": "Fotoğraf ekranı doldursun",
         "screensaverCoverHint": "Fotoğraflar ekrana sığdırılmak yerine tüm ekranı doldurur. Kenarlar kırpılır, en çok dikey fotoğraflarda. Yalnızca bu cihaz için geçerlidir.",
+        "screensaverZoomLabel": "Fotoğraflara yavaşça yakınlaş",
+        "screensaverZoomHint": "Her fotoğraf gösterildiği sürece biraz büyür. Bu cihaz azaltılmış hareket istiyorsa hiçbir şey hareket etmez. Yalnızca bu cihaz için geçerlidir.",
         "screensaverDeviceSaved": "Bu cihaz için kaydedildi. Ekran koruyucu bir sonraki başladığında geçerli olur.",
         "sectionModuleColors": "Modül renkleri",
         "moduleColorsHint": "Her modül için özel bir vurgu rengi seç - açık tasarım için bir, koyu için bir. Yalnızca sana uygulanır.",

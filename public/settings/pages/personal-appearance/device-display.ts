@@ -18,10 +18,12 @@ import {
   isScreensaverClockOn,
   isScreensaverCoverOn,
   isScreensaverNightOnly,
+  isScreensaverZoomOn,
   setScreensaverClockOn,
   setScreensaverCoverOn,
   setScreensaverIdleSeconds,
   setScreensaverNightOnly,
+  setScreensaverZoomOn,
 } from '/utils/screensaver-idle.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.ts';
@@ -40,7 +42,7 @@ function screensaverIdleOptions(): Markup[] {
 }
 
 /**
- * The night-only (#2590), clock and full-bleed switches (#1766). Device-local like the select
+ * The night-only (#2590), clock, full-bleed (#1766) and zoom (#2126) switches. Device-local like the select
  * above; the screensaver reads them when it next starts, which is what the
  * toast says, since nothing on this page changes visibly.
  */
@@ -171,6 +173,14 @@ function deviceDisplayRows({ screensaverOn = true, isAdmin = false }: { screensa
           description: t('settings.screensaverCoverHint'),
           descriptionId: 'screensaver-cover-hint',
           attrs: { id: 'screensaver-cover-toggle', 'aria-describedby': 'screensaver-cover-hint' },
+        })}
+        ${settingSwitchRowTemplate({
+          label: t('settings.screensaverZoomLabel'),
+          checked: isScreensaverZoomOn(),
+          icon: 'zoom-in',
+          description: t('settings.screensaverZoomHint'),
+          descriptionId: 'screensaver-zoom-hint',
+          attrs: { id: 'screensaver-zoom-toggle', 'aria-describedby': 'screensaver-zoom-hint' },
         })}`}
 `;
 }
@@ -242,4 +252,5 @@ function bindDeviceDisplay(container: HTMLElement) {
   bindScreensaverSwitch(container.querySelector('#screensaver-night-only-toggle'), setScreensaverNightOnly);
   bindScreensaverSwitch(container.querySelector('#screensaver-clock-toggle'), setScreensaverClockOn);
   bindScreensaverSwitch(container.querySelector('#screensaver-cover-toggle'), setScreensaverCoverOn);
+  bindScreensaverSwitch(container.querySelector('#screensaver-zoom-toggle'), setScreensaverZoomOn);
 }
