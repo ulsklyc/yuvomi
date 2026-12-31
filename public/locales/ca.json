@@ -3925,6 +3925,8 @@
         "backupSchedulerFailedPushBody": "La còpia de seguretat automàtica no s'ha fet. Obre {{path}} per veure'n el motiu.",
         "calendarReauthPushTitle": "Cal tornar a connectar el calendari",
         "calendarReauthPushBody": "{{provider}} ja no accepta l'inici de sessió desat i la sincronització del calendari està en pausa. Torna a connectar-lo a {{path}}.",
+        "calendarConnectionFailingPushTitle": "La connexió del calendari segueix fallant",
+        "calendarConnectionFailingPushBody": "{{name}} no s'ha pogut sincronitzar diverses vegades seguides. Comprova-ho a {{path}}.",
         "twoFactorAlreadyEnabled": "L'autenticació de doble factor ja està activada. Torna a carregar la pàgina per veure'n l'estat actual.",
         "twoFactorSetupExpired": "La configuració ha caducat. Cancel·la-la i torna-la a començar.",
         "oidcLinkErrorNotConfigured": "L'SSO ja no està configurat en aquest servidor.",

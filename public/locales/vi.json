@@ -3925,6 +3925,8 @@
         "backupSchedulerFailedPushBody": "Bản sao lưu tự động đã không chạy. Mở {{path}} để xem lý do.",
         "calendarReauthPushTitle": "Cần kết nối lại lịch",
         "calendarReauthPushBody": "{{provider}} không còn chấp nhận phiên đăng nhập đã lưu nên việc đồng bộ lịch đang tạm dừng. Kết nối lại tại {{path}}.",
+        "calendarConnectionFailingPushTitle": "Kết nối lịch liên tục thất bại",
+        "calendarConnectionFailingPushBody": "{{name}} đã không đồng bộ được nhiều lần liên tiếp. Hãy kiểm tra tại {{path}}.",
         "twoFactorAlreadyEnabled": "Xác thực hai bước đã được bật. Tải lại trang để xem trạng thái hiện tại.",
         "twoFactorSetupExpired": "Phiên thiết lập đã hết hạn. Hãy hủy và bắt đầu lại.",
         "oidcLinkErrorNotConfigured": "SSO không còn được thiết lập trên máy chủ này.",

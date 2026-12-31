@@ -3925,6 +3925,8 @@
         "backupSchedulerFailedPushBody": "La sauvegarde automatique n’a pas été effectuée. La raison se trouve dans {{path}}.",
         "calendarReauthPushTitle": "Calendrier à reconnecter",
         "calendarReauthPushBody": "{{provider}} n'accepte plus la connexion enregistrée, la synchronisation du calendrier est donc en pause. Reconnectez-le dans {{path}}.",
+        "calendarConnectionFailingPushTitle": "La connexion du calendrier échoue de façon répétée",
+        "calendarConnectionFailingPushBody": "{{name}} n'a pas pu se synchroniser plusieurs fois de suite. Vérifiez-le dans {{path}}.",
         "twoFactorAlreadyEnabled": "L'authentification à deux facteurs est déjà activée. Rechargez la page pour voir l'état actuel.",
         "twoFactorSetupExpired": "La configuration a expiré. Annulez-la et recommencez.",
         "oidcLinkErrorNotConfigured": "Le SSO n'est plus configuré sur ce serveur.",

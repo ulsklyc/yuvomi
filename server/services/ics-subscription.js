@@ -65,6 +65,29 @@ function icsFailure(message, code, params) {
 }
 
 /**
+ * Keeps the "keeps failing" streak of a subscription (#3663): consecutive failed
+ * scheduled attempts, read by connection-failure-notice.js. `null` is a clean run
+ * and re-arms the notice for the next streak. Never throws: a sync must not fail
+ * over its own bookkeeping.
+ * @param {Connection} database
+ * @param {number} subId
+ * @param {unknown} error
+ */
+function recordSyncAttempt(database, subId, error) {
+  try {
+    // Nothing to reset: an unchanged sync must stay as unwritten as before this streak
+    // existed (test:ics-sub holds every run that touched no row to at most one write).
+    database.prepare(error
+      ? 'UPDATE ics_subscriptions SET consecutive_failures = consecutive_failures + 1 WHERE id = ?'
+      : `UPDATE ics_subscriptions SET consecutive_failures = 0, failure_notified = 0
+         WHERE id = ? AND (consecutive_failures IS NOT 0 OR failure_notified IS NOT 0)`
+    ).run(subId);
+  } catch (err) {
+    log.error(`Failed to record the sync-failure streak of subscription ${subId}:`, err?.message || err);
+  }
+}
+
+/**
  * Reads or expands a foreign calendar; one that asks for too much
  * (IcsLimitError) becomes a case the page can name. Which limit it was, and its
  * number, stay in the message.
@@ -283,13 +306,18 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     try { result = await fetchAndParse(sub.url, sub.etag, sub.last_modified); }
     catch (err) {
       log.warn(`Subscription ${sub.id} (${sub.name}): fetch failed - ${err.message}`);
+      // Thrown further (rethrowFetch): the outer catch below records it once and rethrows.
+      // Swallowed here (the scheduler, nobody waiting): record it directly, since nothing
+      // downstream will see this error.
       if (rethrowFetch) throw err;
+      recordSyncAttempt(database, sub.id, err);
       return;
     }
 
     if (result.notModified) {
       database.prepare(`UPDATE ics_subscriptions SET last_sync = ? WHERE id = ?`)
         .run(new Date().toISOString(), sub.id);
+      recordSyncAttempt(database, sub.id, null);
       return;
     }
 
@@ -459,6 +487,13 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     const summary = `Subscription ${sub.id} (${sub.name}): ${flatEvents.length} events seen, ${changedEvents} changed.`;
     if (changedEvents > 0) log.info(summary);
     else log.debug(summary);
+    recordSyncAttempt(database, sub.id, null);
+  } catch (err) {
+    // Past the fetch (parsing, expansion limits, the write itself): still a failed attempt
+    // for the "keeps failing" streak (#3663), even though it has no `rethrowFetch` gate -
+    // recorded once here, then rethrown exactly as before this streak existed.
+    recordSyncAttempt(database, sub.id, err);
+    throw err;
   } finally { syncingNow.delete(sub.id); }
 }
 

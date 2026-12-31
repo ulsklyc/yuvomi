@@ -3925,6 +3925,8 @@
         "backupSchedulerFailedPushBody": "The automatic backup did not run. Open {{path}} to see why.",
         "calendarReauthPushTitle": "Calendar needs reconnecting",
         "calendarReauthPushBody": "{{provider}} no longer accepts the saved sign-in, so calendar sync is paused. Reconnect it under {{path}}.",
+        "calendarConnectionFailingPushTitle": "Calendar connection keeps failing",
+        "calendarConnectionFailingPushBody": "{{name}} has failed to sync several times in a row. Check it under {{path}}.",
         "twoFactorAlreadyEnabled": "Two-factor authentication is already enabled. Reload the page to see the current state.",
         "twoFactorSetupExpired": "The setup has expired. Cancel and start it again.",
         "oidcLinkErrorNotConfigured": "SSO is no longer set up on this server.",

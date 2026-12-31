@@ -4161,6 +4161,8 @@
         "backupSchedulerFailedPushBody": "Автоматичне резервне копіювання не виконано. Причину вказано в {{path}}.",
         "calendarReauthPushTitle": "Потрібно повторно підключити календар",
         "calendarReauthPushBody": "{{provider}} більше не приймає збережений вхід, тому синхронізацію календаря призупинено. Підключіть його знову: {{path}}.",
+        "calendarConnectionFailingPushTitle": "Підключення календаря постійно не вдається",
+        "calendarConnectionFailingPushBody": "{{name}} не вдалося синхронізувати кілька разів поспіль. Перевірте це в {{path}}.",
         "twoFactorAlreadyEnabled": "Двофакторна автентифікація вже увімкнена. Перезавантажте сторінку, щоб побачити поточний стан.",
         "twoFactorSetupExpired": "Термін налаштування минув. Скасуйте його й почніть знову.",
         "oidcLinkErrorNotConfigured": "SSO більше не налаштовано на цьому сервері.",
