@@ -533,7 +533,11 @@ async function syncUntracked(database, subscriptionId, { rethrowFetch = false } 
  */
 /** @param {Connection} database */
 function withAssignees(database, sub, ids = readDefaultAssignees(database, 'subscription', sub.id)) {
-  return { ...sub, ...assigneeFields(ids) };
+  // consecutive_failures/failure_notified (#3663) are internal retry/notice
+  // bookkeeping, not part of the API surface - same as the CalDAV accounts'
+  // own failure columns, which stay out of listAccounts()'s explicit column list.
+  const { consecutive_failures: _consecutiveFailures, failure_notified: _failureNotified, ...rest } = sub;
+  return { ...rest, ...assigneeFields(ids) };
 }
 
 /**
