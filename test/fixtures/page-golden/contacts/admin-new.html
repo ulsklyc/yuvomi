@@ -761,7 +761,7 @@
               Weitere Angaben
             </span>
             <span class="form-advanced__hint">
-              Adresse, Geburtstag, Notizen
+              Adresse, Geburtstag, Namensreihenfolge, Notizen
             </span>
           </span>
           <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
@@ -855,6 +855,22 @@
             <p class="form-hint">
               Erscheint über den Geburtstags-Import auch im Kalender.
             </p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cm-name-order">
+              Namensreihenfolge
+            </label>
+            <select class="form-input" id="cm-name-order">
+              <option :selected value>
+                Wie im Haushalt
+              </option>
+              <option value="given_first">
+                Vorname zuerst
+              </option>
+              <option value="family_first">
+                Nachname zuerst
+              </option>
+            </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="cm-notes">
