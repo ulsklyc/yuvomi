@@ -32,6 +32,10 @@ export const FEED_DEFAULT_LIMIT = 500;
 export const FEED_MAX_LIMIT = 1000;
 export const FEED_RETENTION_DAYS = 90;
 
+/** Lengths of the external identity of an imported vital or activity (#4155). */
+export const MAX_EXTERNAL_SOURCE = 100;
+export const MAX_EXTERNAL_ID = 200;
+
 /** Status of a dose-log entry. */
 export const LOG_STATUS = ['taken', 'skipped', 'pending'];
 

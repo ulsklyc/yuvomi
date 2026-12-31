@@ -2,10 +2,13 @@ import { op, idParam, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { DATE_PATTERN, DATETIME_PATTERN, OPTIONAL_DATE_PATTERN, OPTIONAL_DATETIME_PATTERN, TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import {
-  CYCLE_SETTING_RANGES, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT, FEED_RETENTION_DAYS, LAB_FLAGS, LOG_STATUS, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS, MAX_LOG_PORTIONS, MAX_NUTRIENT, MAX_OFFSET_DAYS,
-  MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES, NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS,
-  SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, SUMMARY_AREAS, VISIBILITIES,
+  CYCLE_SETTING_RANGES, FEED_DEFAULT_LIMIT, FEED_MAX_LIMIT, FEED_RETENTION_DAYS, LAB_FLAGS, LOG_STATUS,
+  MAX_EXTERNAL_ID, MAX_EXTERNAL_SOURCE, MAX_ICON, MAX_INTERVAL_HOURS, MAX_INTERVAL_MONTHS,
+  MAX_LOG_PORTIONS, MAX_NUTRIENT, MAX_OFFSET_DAYS, MAX_SCHEDULES_ON_CREATE, MAX_TYPE, MAX_UNIT, MEAL_TYPES,
+  NUTRIENT_KEYS, NUTRITION_VISIBILITIES, PREVENTION_KINDS, SCOPE_KEY_PATTERN, FLAT_SCOPE_KEYS, SUMMARY_AREAS,
+  VISIBILITIES,
 } from '../../services/health-fields.js';
+import { MAX_HEALTH_IMPORT } from '../array-limits.js';
 import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
 import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
@@ -192,6 +195,83 @@ const SUBJECT_ID = idParam('subjectId', 'The person being cared for, plain decim
 // ---------------------------------------------------------------------------
 // Vitalwerte, Medikamente, Labor, Aktivitaeten
 // ---------------------------------------------------------------------------
+
+const identity = (/** @type {number} */ max, /** @type {string} */ description) => ({ type: 'string', minLength: 1, maxLength: max, description: `${description} At most ${max} characters.` });
+const EXTERNAL_IDENTITY = {
+  external_source: identity(MAX_EXTERNAL_SOURCE, 'Where the sample comes from, e.g. `health-connect`. Trimmed, case-sensitive.'),
+  external_id: identity(MAX_EXTERNAL_ID, 'The id of the sample in that source, the same on every send. Trimmed, case-sensitive.'),
+};
+
+const ACTIVITY_UNITS = ' `duration_min` is in minutes, `distance_km` in kilometres, `calories` is energy burnt in kcal, `intensity` is free text.';
+
+const IMPORT_RULES = ` Up to ${MAX_HEALTH_IMPORT} records, for one person: the optional top-level \`user_id\` (403 without a care grant), never a \`user_id\` on a record. Fields and checks are those of the single create, and every record also names \`external_source\` and \`external_id\`. A record without \`visibility\` takes the owner's default.
+
+**Sending a sample again.** A sample is known by person, \`external_source\` and \`external_id\`, separately for vitals and for activities. A known one is \`skipped\` with the \`id\` of the stored row and nothing about it changes, not even when the values differ or somebody edited it in Yuvomi; this holds within one batch too (the first one wins). Rows without an external identity never match. A sample deleted in Yuvomi is forgotten with its row: sending it again creates it again. A bridge that should respect deletions reads them from \`deleted\` of the change feed (ids, kept for 90 days) and stops sending those samples.
+
+**One bad record refuses the batch.** The answer is 400 and nothing is stored. A record that fails the schema is named in \`fields[].path\` (\`body/records/3/value_num\`); one that fails a later check is named in \`params.index\` (counted from 0), with the \`reason\` of the single create. Drop or correct it and send the batch again. A body over the server's size limit is 413: send smaller batches.
+
+The answer is 201 when at least one row was created, else 200. Lists and the change feed return \`external_source\` and \`external_id\` to everyone who may read the row (\`null\` for rows without them). A PATCH cannot change them.`;
+
+const IMPORT_ANSWER = {
+  type: 'object',
+  properties: {
+    data: {
+      type: 'object',
+      properties: {
+        created: { type: 'integer' },
+        skipped: { type: 'integer' },
+        results: {
+          type: 'array',
+          description: 'One entry per record, in input order.',
+          items: {
+            type: 'object',
+            properties: {
+              index: { type: 'integer' },
+              status: { type: 'string', enum: ['created', 'skipped'] },
+              id: { type: 'integer', description: 'The new row, or the stored one.' },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+/**
+ * @param {string} summary
+ * @param {object} fields - of one record, as the single create takes them
+ * @param {string[]} required
+ * @param {string} rules
+ */
+const importOperation = (summary, fields, required, rules) => {
+  const answer = (/** @type {string} */ description) => ({ description, content: { 'application/json': { schema: IMPORT_ANSWER } } });
+  return withValidationRefusal(op({
+    summary,
+    tag: 'Health',
+    stateChanging: true,
+    requestBody: body({
+      required: ['records'],
+      properties: {
+        user_id: OWNER,
+        records: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_HEALTH_IMPORT,
+          items: { type: 'object', required: [...required, 'external_source', 'external_id'], properties: { ...fields, ...EXTERNAL_IDENTITY } },
+        },
+      },
+    }),
+    responses: {
+      200: answer('Every record was already stored.'),
+      201: answer('At least one row was created.'),
+      401: { $ref: '#/components/responses/Unauthorized' },
+      403: { $ref: '#/components/responses/Forbidden' },
+      413: { description: 'The body is over the size limit of the server.' },
+      500: { $ref: '#/components/responses/InternalServerError' },
+    },
+    description: withOrder((rules + IMPORT_RULES).trim()),
+  }));
+};
 
 const VITAL_FIELDS = {
   type: text(MAX_TYPE, 'The metric: `bp`, `glucose`, `weight`, `height`, `head_circumference`, `spo2`, `temp`, `sleep` or `mood`; anything else is refused. An older row keeps its own on a PATCH that does not change it.', { nullable: false }),
@@ -517,6 +597,9 @@ function healthRecordPaths() {
       })),
       post: checked({ summary: 'Create a vital measurement', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'measured_at'], properties: { ...VITAL_FIELDS, type: VITAL_TYPE, user_id: OWNER } }), description: (WALL_CLOCK_INPUT + VITAL_LIMITS).trim() }),
     },
+    '/api/v1/health/vitals/import': {
+      post: importOperation('Import vital measurements without duplicates', { ...VITAL_FIELDS, type: VITAL_TYPE }, ['type', 'measured_at'], WALL_CLOCK_INPUT + VITAL_LIMITS),
+    },
     '/api/v1/health/vitals/{id}': {
       patch: checked({ summary: 'Update a vital measurement', tag: 'Health', params: [VITAL_ID], stateChanging: true, requestBody: body({ properties: VITAL_FIELDS }), description: `${PARTIAL} \`null\` or \`""\` clears a value, the unit or the note; \`type\` and \`measured_at\` cannot be cleared.${WALL_CLOCK_INPUT}${VITAL_LIMITS}` }),
       delete: checked({ summary: 'Delete a vital measurement', tag: 'Health', params: [VITAL_ID], stateChanging: true }),
@@ -636,6 +719,9 @@ function healthRecordPaths() {
     '/api/v1/health/activities': {
       get: withFeed(checked({ summary: 'List activities', tag: 'Health', params: [PERSON_QUERY, typeQuery('activities'), ...boundQueries('performed_at'), ...FEED_QUERIES], description: `Scoped to the viewer.\n\n${feedNote('/api/v1/health/activities')}` })),
       post: checked({ summary: 'Create an activity', tag: 'Health', stateChanging: true, requestBody: body({ required: ['type', 'performed_at'], properties: { ...ACTIVITY_FIELDS, user_id: OWNER } }), description: WALL_CLOCK_INPUT.trim() }),
+    },
+    '/api/v1/health/activities/import': {
+      post: importOperation('Import activities without duplicates', ACTIVITY_FIELDS, ['type', 'performed_at'], WALL_CLOCK_INPUT + ACTIVITY_UNITS),
     },
     '/api/v1/health/activities/{id}': {
       patch: checked({ summary: 'Update an activity', tag: 'Health', params: [ACTIVITY_ID], stateChanging: true, requestBody: body({ properties: ACTIVITY_FIELDS }), description: `${PARTIAL}${WALL_CLOCK_INPUT}` }),

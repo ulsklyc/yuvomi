@@ -103,6 +103,25 @@ export const isVitalType = (type) => Object.hasOwn(VITAL_UNITS, String(type));
 export const VITAL_TYPE_ERROR = `type must be one of: ${Object.keys(VITAL_UNITS).join(', ')}.`;
 
 /**
+ * Returns the error message and reason for an unaccepted unit (#2375).
+ * @param {string[]} accepted - from vitalUnitError
+ * @returns {{ error: string, reason: string }}
+ */
+export function vitalUnitRefusal(accepted) {
+  const hint = accepted.length ? `Use one of: ${accepted.join(', ')}.` : 'It takes no unit.';
+  return { error: `Unit not accepted for this measurement. ${hint}`, reason: 'health_vital_unit_invalid' };
+}
+
+/**
+ * Answers 400 with a refusal of a new or changed measurement.
+ * @param {any} res
+ * @param {{ error: string, reason?: string }} refusal
+ */
+export function sendVitalRefusal(res, { error, reason }) {
+  return res.status(400).json({ error, code: 400, reason });
+}
+
+/**
  * Lehnt eine Einheit ab, die niemand kennt (#2375). `error` nennt API-Nutzern
  * die angenommenen Einheiten, die App zeigt zum `reason` ihren Satz.
  *
@@ -110,8 +129,24 @@ export const VITAL_TYPE_ERROR = `type must be one of: ${Object.keys(VITAL_UNITS)
  * @param {string[]} accepted - aus vitalUnitError
  */
 export function refuseVitalUnit(res, accepted) {
-  const hint = accepted.length ? `Use one of: ${accepted.join(', ')}.` : 'It takes no unit.';
-  return res.status(400).json({ error: `Unit not accepted for this measurement. ${hint}`, code: 400, reason: 'health_vital_unit_invalid' });
+  return sendVitalRefusal(res, vitalUnitRefusal(accepted));
+}
+
+/**
+ * Returns the error message and reason for an impossible measurement (#1909).
+ * @param {'bp_order'|'out_of_range'} kind - from vitalLimitError
+ * @param {{type: string, unit?: string|null}} m - the checked measurement
+ * @returns {{ error: string, reason: string }}
+ */
+export function vitalLimitRefusal(kind, { type, unit }) {
+  if (kind === 'bp_order') {
+    return { error: 'Systolic must be greater than diastolic.', reason: 'health_vital_bp_order' };
+  }
+  // Ohne Einheit geprueft: sagen, in welcher, sonst ist "5,5 unmoeglich" fuer
+  // einen Client in mmol/L nicht zu verstehen.
+  const units = own(VITAL_UNITS, type) ?? [];
+  const readAs = !unit && units.length > 1 ? ` No unit was sent, so it was read as ${units[0]}.` : '';
+  return { error: `Value is outside the possible range.${readAs}`, reason: 'health_vital_out_of_range' };
 }
 
 /**
@@ -122,13 +157,6 @@ export function refuseVitalUnit(res, accepted) {
  * @param {'bp_order'|'out_of_range'} kind - aus vitalLimitError
  * @param {{type: string, unit?: string|null}} m - die gepruefte Messung
  */
-export function refuseImpossibleVital(res, kind, { type, unit }) {
-  if (kind === 'bp_order') {
-    return res.status(400).json({ error: 'Systolic must be greater than diastolic.', code: 400, reason: 'health_vital_bp_order' });
-  }
-  // Ohne Einheit geprueft: sagen, in welcher, sonst ist "5,5 unmoeglich" fuer
-  // einen Client in mmol/L nicht zu verstehen.
-  const units = own(VITAL_UNITS, type) ?? [];
-  const readAs = !unit && units.length > 1 ? ` No unit was sent, so it was read as ${units[0]}.` : '';
-  return res.status(400).json({ error: `Value is outside the possible range.${readAs}`, code: 400, reason: 'health_vital_out_of_range' });
+export function refuseImpossibleVital(res, kind, m) {
+  return sendVitalRefusal(res, vitalLimitRefusal(kind, m));
 }

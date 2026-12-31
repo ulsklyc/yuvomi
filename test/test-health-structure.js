@@ -65,6 +65,7 @@ const EXPECTED = [
   // vitals
   'GET /vitals',
   'POST /vitals',
+  'POST /vitals/import',
   'PATCH /vitals/:id',
   'DELETE /vitals/:id',
   // medications + schedules + logs
@@ -99,6 +100,7 @@ const EXPECTED = [
   // activities
   'GET /activities',
   'POST /activities',
+  'POST /activities/import',
   'PATCH /activities/:id',
   'DELETE /activities/:id',
   // CSV-Übersichts-Exporte

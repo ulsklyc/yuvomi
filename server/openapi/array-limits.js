@@ -129,3 +129,10 @@ export const MAX_QUICK_LINK_ORDER = 100;
 
 /** Rows of one bank file import (#1000); the client reads no more (MAX_IMPORT_ROWS in public/utils/bank-csv.ts). */
 export const MAX_BUDGET_IMPORT_ROWS = 3000;
+
+/**
+ * Vitals or activities in one import request (#4155). A sample is a few hundred
+ * bytes, so a full batch stays far below the body limit; a bridge with more
+ * sends the next batch.
+ */
+export const MAX_HEALTH_IMPORT = 500;
