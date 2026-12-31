@@ -23,11 +23,16 @@ const { openEventDetail } = await import('../public/pages/calendar/detail.ts');
 const { mayChangeEvent } = await import('../public/pages/calendar/constants.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.ts');
 const { copiedSyncTarget } = await import('../public/shared/sync-target.ts');
+const { litDocument } = await import('./lit-document.mjs');
+const { fmtLocation: realFmtLocation } = await import('../public/utils/html.ts');
 
-// Der Kalender-Chip der Leseansicht wird als Knoten gebaut.
+// Der Kalender-Chip der Leseansicht wird als Knoten gebaut; der Kommentar-Thread
+// (#3799) zeichnet mit lit-html in das Dokument von lit-html.
 globalThis.document = globalThis.document ?? /** @type {any} */ ({
   createElement: () => ({ style: { setProperty() {} }, dataset: {}, append() {}, appendChild() {}, setAttribute() {} }),
   createTextNode: (/** @type {string} */ text) => text,
+  createDocumentFragment: () => litDocument.createDocumentFragment(),
+  importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
 });
 
 // Der Loader stubt utils/html.ts; hier gilt die eine Regel, auf die es ankommt.
@@ -130,6 +135,18 @@ test('das Formular ist ein neuer Termin mit den Werten des Vorkommens', async ()
   assert.match(html, /<option value="assignees" selected/);
 });
 
+test('a yearly day: the form starts from the title without the years of this one day (#3789)', async () => {
+  const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.ts');
+  const shown = localizeBirthdayEvent({ ...OCCURRENCE, all_day: 1, start_datetime: '2026-10-09', end_datetime: null, birthday_name: 'Wedding', birthday_date: '2016-10-09', birthday_event_kind: 'anniversary' });
+  assert.match(shown.title, /TitleYears/, 'on the day itself the count is shown');
+  const edit = String(calendar.buildEventModalContent(/** @type {any} */ ({ mode: 'edit', event: shown })));
+  for (const html of [edit, (await duplicate(shown)).content]) {
+    const title = String(fieldValue(html, 'modal-title'));
+    assert.match(title, /anniversaryCalendarEventTitle/);
+    assert.doesNotMatch(title, /Years/, 'saving stores this title for every year');
+  }
+});
+
 test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
   /** @type {string | null} */
   let rule = 'unset';
@@ -140,6 +157,16 @@ test('nicht kopiert: Wiederholung, Stichtag, Anhang, Loeschen', async () => {
   assert.doesNotMatch(content, /id="modal-countdown"[^>]*checked/);
   assert.doesNotMatch(content, /plan\.pdf/);
   assert.doesNotMatch(content, /id="modal-delete"/);
+});
+
+test('#4098: the copy of a marker is a marker, and the open part of the form shows it', async () => {
+  let open = false;
+  hooks.__advancedSection = (/** @type {string} */ inner, /** @type {{ open: boolean }} */ options) => { open = options.open; return inner; };
+  const { content } = await duplicate({ ...OCCURRENCE, description: '', visibility: 'all', attachment_name: null, attachment_document_id: null, is_marker: 1 });
+  delete hooks.__advancedSection;
+  assert.match(content, /id="modal-marker"[^>]*checked/);
+  assert.equal(open, true);
+  assert.doesNotMatch((await duplicate(OCCURRENCE)).content, /id="modal-marker"[^>]*checked/);
 });
 
 test('eigene Erinnerungen reisen als Abstand zum Beginn mit; eine nach dem Beginn faellt weg', async () => {
@@ -170,6 +197,10 @@ test('Rechte: folgt dem Schreibrecht am Kalender, nicht dem Recht am Original', 
   const foreign = { ...OCCURRENCE, assigned_users: [] };
   const writer = await detailOf(foreign, { modules: { calendar: 'write' }, capabilities });
   assert.equal(mayChangeEvent(/** @type {any} */ (foreign)), false, 'das Original ist gesperrt');
+  // Zugewiesen gibt das Recht, nur im fremden Geburtstag genannt nicht (#2233) - wie am Server.
+  const named = { ...foreign, assigned_to: ME, assigned_users: [{ id: ME }] };
+  assert.equal(mayChangeEvent(/** @type {any} */ (named)), true);
+  assert.equal(mayChangeEvent(/** @type {any} */ ({ ...named, named_in_birthday: true })), false);
   assert.ok(writer.action, 'wer schreiben darf, darf duplizieren');
   assert.equal(writer.action.more, true, 'seltene Handlung: wie bei Rezepten im Mehr-Menue');
   // Nur-lesen-Mitglied und Wandtablett (dessen Rechte stehen auf read).
@@ -242,4 +273,42 @@ test('ein Termin aus einem nicht geteilten Abo wird als "Nur ich" kopiert, sonst
   assert.equal(chosen((await duplicate({ ...abo, subscription_shared: 0 })).content), 'private', 'nur das Abo verbarg den Termin, und die Kopie hat keines');
   assert.equal(chosen((await duplicate(abo)).content), 'private', 'ohne Angabe die engere');
   assert.equal(chosen((await duplicate({ ...abo, subscription_shared: 1 })).content), 'all');
+});
+
+/** @param {() => Promise<unknown>} run */
+async function withRealFormat(run) {
+  const prev = hooks.__fmtLocation;
+  assert.equal(realFmtLocation('a;b'), 'a, b', 'the real fmtLocation, not the stub');
+  hooks.__fmtLocation = realFmtLocation;
+  try { await run(); } finally { hooks.__fmtLocation = prev; }
+}
+
+test('#3935: duplicating an event keeps a meeting link location intact and folds lines for the single-line input', async () => {
+  await withRealFormat(async () => {
+    for (const [stored, expected] of [
+      // Pure URL with ; and , stays byte-for-byte identical; ICS escapes are decoded.
+      ['https://video.example/join?room=alpha;token=a,b', 'https://video.example/join?room=alpha;token=a,b'],
+      ['https://video.example/join?room=alpha\\;token=a\\,b', 'https://video.example/join?room=alpha;token=a,b'],
+      // Mixed text + URL keeps the URL verbatim and collapses line breaks to a space.
+      ['Room A\nhttps://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room A\r\nhttps://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room A\\nhttps://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room A \n\n  https://video.example/join?a=1;b=2,3', 'Room A https://video.example/join?a=1;b=2,3'],
+      ['Room 3\\nwww.meet.example/x?a=1;b=2,3', 'Room 3 www.meet.example/x?a=1;b=2,3'],
+      ['Room 3,www.meet.example/x;y=1', 'Room 3,www.meet.example/x;y=1'],
+      ['https://video.example/join?a=1;b=2,3\nRoom A', 'https://video.example/join?a=1;b=2,3 Room A'],
+      // Plain multiline addresses keep their single-line comma formatting.
+      ['12 Main St\nParis', '12 Main St, Paris'],
+      ['Rathaus\\nMarktplatz 1\\, 12345 Musterstadt', 'Rathaus, Marktplatz 1, 12345 Musterstadt'],
+      // Empty and missing locations stay empty.
+      [null, ''],
+      [undefined, ''],
+      ['', ''],
+      ['   ', ''],
+      ['\n\r  ', ''],
+    ]) {
+      const modal = await duplicate({ ...OCCURRENCE, location: stored });
+      assert.equal(fieldValue(modal.content, 'modal-location'), expected, `location: ${String(stored)}`);
+    }
+  });
 });

@@ -36,7 +36,7 @@ const publicDir = fileURLToPath(new URL('./public', import.meta.url));
 
 // TEST LAYOUT for the browser suites (test:document-guards, test:fasting-browser):
 // YUVOMI_BUILD_LAYOUT=modules. Those suites import modules by their source
-// path inside the running app (`await import('/components/modal.js')`) and need
+// path inside the running app (`await import('/components/modal/index.js')`) and need
 // the SAME instance the app uses - a bundle has no file at that path. Here every
 // module keeps its path (Rolldown `preserveModules`), the module scripts of
 // index.html are the entries, and index.html is copied with the built names of

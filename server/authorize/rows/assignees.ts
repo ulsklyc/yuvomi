@@ -105,3 +105,18 @@ export function assignableRowVisible(
     `SELECT 1 FROM ${assignTable} WHERE ${assignCol} = ? AND user_id = ?`
   ).get(row.id, viewerId);
 }
+
+/**
+ * Do the same people see both loaded event rows? Asked before something written at one
+ * row of a series is stored on another (#3799).
+ */
+export function sameEventAudience(database: Database, a: AssignableRow, b: AssignableRow): boolean {
+  if (a.visibility !== b.visibility) return false;
+  if (a.visibility === 'all') return true;
+  if (a.created_by !== b.created_by) return false;
+  if (a.visibility === 'private') return true;
+  const assigned = (id: unknown) => (database.prepare(
+    'SELECT user_id FROM event_assignments WHERE event_id = ? ORDER BY user_id'
+  ).all(id) as { user_id: number }[]).map((row) => row.user_id).join(',');
+  return assigned(a.id) === assigned(b.id);
+}

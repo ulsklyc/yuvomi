@@ -11,8 +11,9 @@ import { periodStepperHtml } from '/utils/period-stepper.ts';
 import { swapRegion } from '/utils/content-swap.ts';
 import { wireTablist } from '/utils/tablist.ts';
 import { installPopoverMenus } from '/utils/popover-menu.ts';
-import { filterButtonHtml } from '/utils/filter-sheet.ts';
+import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.ts';
 import { attachSegmentIndicator, afterGlideStart } from '/utils/segment-indicator.ts';
+import { afterNextPaint } from '/utils/row-fill.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.ts';
 import { dateText } from '/utils/date-format.ts';
 import { moduleAccess } from '/permissions.ts';
@@ -25,7 +26,7 @@ import { scheduleOwnerName } from './overlays.ts';
 import { reloadForView } from './data.ts';
 import { openLocalCalendarsModal } from './local-calendars.ts';
 import { openCalendarFilters } from './filters-sheet.ts';
-import { ONE_ROW_MEDIA, updateLabel, viewMenuLabel } from './period-title.ts';
+import { ONE_ROW_MEDIA, updateLabel, viewMenuLabel, widestPeriodTitle } from './period-title.ts';
 import { closeCalendarSearch, onCalendarSearchInput } from './search.ts';
 import { goToday, navigate } from './navigation.ts';
 import { renderView, viewSwapDirection } from './views/dispatch.ts';
@@ -174,11 +175,7 @@ export function toolbarHtml({ filterCount = 0, statusHtml = '', searchValue = ''
         ${filterButtonHtml({
           id: 'cal-filters',
           count: filterCount,
-          labels: {
-            title: t('calendar.filters'),
-            open: t('calendar.filtersOpen'),
-            active: (count) => t('calendar.filtersActive', { count }),
-          },
+          labels: filterButtonLabels(),
           className: 'cal-toolbar__filter-btn',
         })}
         <span id="cal-search-live" class="sr-only" role="status" aria-live="polite"></span>
@@ -285,6 +282,20 @@ export function openScheduleWarnings(anchor: HTMLElement | undefined) {
 /** Welches Markup ein Kopf zuletzt bekam (renderToolbar baut Gleiches nicht neu). */
 const builtToolbars = new WeakMap();
 
+const filterButtonLabels = () => ({
+  title: t('calendar.filters'),
+  open: t('calendar.filtersOpen'),
+  active: (count: number) => t('calendar.filtersActive', { count }),
+});
+
+/** The count on the filter button alone; the next renderToolbar() builds the head anew. */
+export function syncFilterCount() {
+  const bar = calState._container?.querySelector<HTMLElement>('#cal-toolbar');
+  if (!bar) return;
+  syncFilterButton(bar.querySelector<HTMLElement>('#cal-filters'), activeFilterCount(), filterButtonLabels());
+  builtToolbars.delete(bar);
+}
+
 export function renderToolbar() {
   const bar = calState._container!.querySelector<HTMLElement>('#cal-toolbar');
   if (!bar) return;
@@ -376,10 +387,13 @@ export function renderToolbar() {
       // Frame Vorlauf, danach laeuft sie im Compositor weiter.
       await afterGlideStart();
       await reloadForView();
-      await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => {
-        updateLabel();
-        renderView();
-      }, { direction });
+      // One part per frame (#2358): the title, then the view, then what stands
+      // beside it (renderView `staged`). Together they held the old picture.
+      updateLabel();
+      await afterNextPaint();
+      // Another view was chosen meanwhile: that change draws.
+      if (state.view !== view) return;
+      await swapRegion(calState._container!.querySelector<HTMLElement>('#cal-body'), () => renderView({ staged: true }), { direction });
     },
   } as Parameters<typeof wireTablist>[1]);
   // Die Ansichtswahl gleitet wie jede Segment-Leiste (D8). Der Kopf wird bei
@@ -397,6 +411,7 @@ export function renderToolbar() {
 // breiter, und bei 1440 fehlten damit 9px zur einen Zeile. „Suchen…" steht
 // auch in 152px mit Lupe und Polster ganz da.
 const SEARCH_MIN_PX = 152;
+const ROUNDING_PX = 4;
 
 /* DIE KOMPAKTE EINE ZEILE (Critique R21, D9: "Kalenderkopf bei 1280 einzeilig,
  * Suche als Icon-Knopf"). Bei 1280 fehlten der einen Zeile 153px (de): sie
@@ -410,6 +425,8 @@ const SEARCH_MIN_PX = 152;
 export function syncToolbarFit(bar: HTMLElement) {
   if (!bar?.isConnected) return;
   const wide = window.matchMedia?.(ONE_ROW_MEDIA).matches;
+  const period = bar.querySelector<HTMLElement>('.page-toolbar__center');
+  period?.style?.removeProperty('--period-room'); // measured is the need, not the room it was given
   if (!wide) {
     bar.classList.remove('cal-toolbar--one-row', 'cal-toolbar--compact', 'page-toolbar--status-icon');
     return;
@@ -446,6 +463,23 @@ export function syncToolbarFit(bar: HTMLElement) {
   bar.classList.toggle('cal-toolbar--one-row', full || compact || compactIcon);
   bar.classList.toggle('cal-toolbar--compact', compact || compactIcon);
   bar.classList.toggle('page-toolbar--status-icon', compactIcon || (statusSave > 0 && !full && !compact && rowNeed > inner));
+  if (full) keepPeriodRoom(bar, period, inner - rowNeed - barRest - SEARCH_MIN_PX);
+  else if (compact) keepPeriodRoom(bar, period, inner - rowNeed + manageFree - barRest - searchIconWidth(bar));
+}
+
+/**
+ * WHAT STANDS BEHIND THE PERIOD STANDS STILL ACROSS THE VIEWS TOO (#2358). The titles
+ * differ in width, and each change of view moved the view tabs from under the pointer.
+ * The period slot keeps room for the widest title, as far as the one row has it to
+ * spare: it never costs the row, and the search field keeps its smallest width.
+ */
+function keepPeriodRoom(bar: HTMLElement, period: HTMLElement | null, spare: number) {
+  const lbl = bar.querySelector<HTMLElement>('#cal-label');
+  if (!period?.style || !lbl) return;
+  // The widths behind `spare` are rounded and leave out the border of the tabs: a room
+  // set to the last pixel would break the compact row, where nothing can shrink.
+  const more = Math.min(spare - ROUNDING_PX, widestPeriodTitle(lbl) - lbl.getBoundingClientRect().width);
+  period.style.setProperty('--period-room', `${Math.floor(period.getBoundingClientRect().width + Math.max(0, more))}px`);
 }
 
 /** Breite der Zeichen-Form des Status (Zielgroesse am Zeiger, --target-md). */

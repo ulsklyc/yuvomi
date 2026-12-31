@@ -171,8 +171,10 @@ const SHARED_USER_COLUMNS = new Set([
   'budget_series_responsibles.user_id',
   'budget_subscriptions.created_by',
   'budget_subscriptions.owner_id',
+  'birthday_people.user_id',
   'calendar_events.assigned_to',
   'calendar_events.created_by',
+  'comments.user_id',
   'display_accounts.created_by',
   'event_assignments.user_id',
   'expense_activity.actor_id',
@@ -214,13 +216,13 @@ const SHARED_USER_COLUMNS = new Set([
   'note_categories.created_by',
   'note_category_assignments.assigned_by',
   'notes.created_by',
+  'oauth_clients.created_by',
   'outlook_accounts.owner_user_id',
   'pantry_items.created_by',
   'pantry_product_matches.confirmed_by',
   'pantry_products.created_by',
   'paperless_view_folders.created_by',
   'quick_links.created_by',
-  'recipe_ingredient_pantry_matches.confirmed_by',
   'recipe_provider_accounts.created_by',
   'recipes.created_by',
   'recurring_expenses.created_by',
@@ -243,6 +245,7 @@ const SHARED_USER_COLUMNS = new Set([
   'settlements.payer_id',
   'shopping_lists.created_by',
   'shopping_stores.created_by',
+  'shopping_usual_ingredients.created_by',
   'split_expense_guest_users.created_by',
   'task_assignments.user_id',
   'task_comments.user_id',
@@ -301,7 +304,8 @@ test('ein Konto mit je einer Zeile in JEDER privaten Spalte wird geloescht', () 
     for (const col of COLUMNS.filter((c) => c.private)) insertRow(col.table, col.column, id);
   });
   for (const col of COLUMNS.filter((c) => c.private)) {
-    assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM "${col.table}" WHERE "${col.column}" = ?`).get(id).n, 1,
+    // Mindestens eine: eine Teilnahme an den Praemien legt ueber ihren Trigger auch einen Zaehler an (#3982).
+    assert.ok(db.prepare(`SELECT COUNT(*) AS n FROM "${col.table}" WHERE "${col.column}" = ?`).get(id).n >= 1,
       `Vorbedingung: ${col.key} hat eine Zeile`);
   }
   assert.deepEqual(userTraces(db, id), [], 'private Zeilen sind keine Spur');
@@ -469,6 +473,7 @@ const SECRET_COLUMNS = {
   'users.cycle_feed_token': 'ended: auf NULL gesetzt',
   'users.schedule_feed_token': 'ended: auf NULL gesetzt',
   'users.waste_feed_token': 'ended: auf NULL gesetzt',
+  'users.meal_feed_token': 'ended: auf NULL gesetzt',
   'api_tokens.token_hash': 'ended: revoked_at fuer Subjekt UND Aussteller',
   'api_tokens.token_prefix': 'no-secret: Anzeigehilfe zum Token darueber',
   'password_resets.token_hash': 'ended: geloescht',
@@ -486,6 +491,19 @@ const SECRET_COLUMNS = {
   'outlook_accounts.token_expiry': 'no-secret: Ablaufzeit',
   'caldav_accounts.password': 'household: Zugang zu einem fremden Kalenderdienst',
   'carddav_accounts.password': 'household: Zugang zu einem fremden Adressbuchdienst',
+  'health_feed_state.secret': 'household: seals the cursors of the health change feed; opens nothing without a session or token',
+  'oauth_clients.secret_hash': 'household: hash of the secret of an app the administrators registered; opens nothing without the consent of a person',
+  'oauth_clients.token_endpoint_auth_method': 'no-secret: how such an app identifies itself',
+  'oauth_connections.grant_hash': 'ended: revoked with the connection (server/oauth/revoke.ts)',
+  'oauth_records.id_hash': 'ended: codes, tokens and answered requests of the account are deleted',
+  'oauth_records.grant_hash': 'ended: deleted with the record',
+  'oauth_records.payload': 'ended: deleted with the record; the keys of codes, tokens and requests are taken out before it is written',
+  'oauth_signing_key.private_jwk': 'household: signing key of the OAuth server; the tokens it gives out are not signed',
+  'idempotency_keys.request_hash': 'no-secret: recognises a repeated request',
+  'outlook_event_links.content_hash': 'no-secret: recognises a changed event',
+  'waste_sources.content_hash': 'no-secret: recognises a changed calendar file',
+  'passkey_challenges.session_hash': 'no-secret: binds a challenge of some minutes to its session',
+  'passkey_challenges.client_hash': 'no-secret: limits the challenges per sender',
   'dms_accounts.api_token': 'household: Zugang zu einem fremden Dokumentendienst',
   'paperless_live_settings.token_mode': 'no-secret: selects shared or personal authentication for a household connection',
   'paperless_user_tokens.api_token': 'ended: personal DMS credentials are deleted on deactivation and cascade on deletion',
@@ -494,7 +512,7 @@ const SECRET_COLUMNS = {
 };
 
 test('jede Spalte, die ein Geheimnis traegt, steht im Inventar - und keine darin ist erfunden', () => {
-  const looksSecret = /token|secret|password|code_hash|p256dh|^auth$|^oidc_sub$/i;
+  const looksSecret = /token|secret|password|_hash$|p256dh|^auth$|^oidc_sub$|^payload$|^private_/i;
   const found = [];
   for (const name of ALL_TABLES) {
     if (name.startsWith('search_index')) continue;
@@ -527,6 +545,7 @@ test('was beim Deaktivieren als "ended" gilt, ist danach wirklich weg', () => {
     insertRow('notification_channels', 'user_id', id);
     insertRow('user_totp', 'user_id', id);
     insertRow('user_recovery_codes', 'user_id', id);
+    insertRow('oauth_connections', 'user_id', id, { scopes: '[]' });
     insertRow('display_pairing_codes', 'created_by', id, { user_id: display, expires_at: '2999-01-01T00:00:00Z' });
     insertRow('display_devices', 'user_id', display);
   });
@@ -552,6 +571,8 @@ test('was beim Deaktivieren als "ended" gilt, ist danach wirklich weg', () => {
   assert.equal(n('SELECT COUNT(*) AS n FROM sessions WHERE sid IN (?, ?)', `pending-${id}`, `linking-${id}`), 0,
     'auch die Sitzungen, die das Konto nur im Wartezustand oder im Verknuepfungs-Lauf nennen');
   assert.equal(sessionsOf(id), 0);
+  assert.equal(n('SELECT COUNT(*) AS n FROM oauth_connections WHERE user_id = ? AND revoked_at IS NULL', id), 0);
+  assert.equal(n('SELECT COUNT(*) AS n FROM oauth_connections WHERE user_id = ?', id), 1, 'widerrufen, nicht geloescht');
   // kept:
   assert.equal(user.password_hash, hashBefore);
   assert.equal(user.oidc_sub, `sub-${id}`);

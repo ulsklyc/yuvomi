@@ -462,6 +462,13 @@
                       Kategorien verwalten
                     </span>
                   </button>
+                  <button class="popover-menu__item" id="budget-import-csv" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="upload">
+                    </i>
+                    <span>
+                      CSV importieren
+                    </span>
+                  </button>
                   <a class="budget-csv-export popover-menu__item" href="/api/v1/budget/export?month=2026-03&amp;scope=mine" role="menuitem">
                     <i aria-hidden="true" class="icon-md" data-lucide="download">
                     </i>
@@ -703,9 +710,9 @@
           </div>
           <div class="cat-manager__groups" id="cat-manager-groups">
             <section class="cat-group" data-group="expense">
-              <h4 class="cat-group__title">
+              <h3 class="cat-group__title">
                 Ausgaben
-              </h4>
+              </h3>
               <ul class="cat-list">
                 <li class="cat-row" data-key="housing">
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">
@@ -3056,9 +3063,9 @@
               </form>
             </section>
             <section class="cat-group" data-group="income">
-              <h4 class="cat-group__title">
+              <h3 class="cat-group__title">
                 Einnahmen
-              </h4>
+              </h3>
               <ul class="cat-list">
                 <li class="cat-row" data-key="Erwerbseinkommen">
                   <button class="cat-row__name" data-action="rename" title="Zum Umbenennen tippen" type="button">

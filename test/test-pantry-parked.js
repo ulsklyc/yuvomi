@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import {
   G, storage, OUTBOX, parked, P, BUTTER_ID, until, drain, gate, stubServer, takePanel, stage, cleanup, butter, take, quiet,
 } from './pantry-take-harness.js';
-import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, sentOf } from './pantry-parked-harness.js';
+import { leavePantry, fire, parkBehindUndo, PARKED_BEHIND_UNDO, nextLoad, sentBeforePagehide, DROPPED, UNCLEAR, sentOf } from './pantry-parked-harness.js';
 
 /** The write queue, to tell an entry kept for nobody signed in from one kept for a busy batch. */
 const WQ = /** @type {any} */ (await import('../public/pages/pantry/write-queue.ts'));
@@ -699,7 +699,7 @@ test('#3594: a step sent on pagehide and refused with 409 after the page is gone
       server.refuse.patch = 409; // read by nobody: the gate stays shut until the page is gone
       const list = parked();
       assert.deepEqual(sentOf(), [[150, 1]], 'parked while the request is out');
-      assert.deepEqual(await loadAfter(list, stock, version), [DROPPED], `${stock} v${version}`);
+      assert.deepEqual(await loadAfter(list, stock, version), [UNCLEAR], `${stock} v${version}`);
     } finally {
       cleanup();
     }
@@ -746,7 +746,7 @@ test('#3594: an earlier step landed with its answer lost, then pagehide: the ste
     assert.deepEqual(sentOf(), [[50, 1]]);
     // Released with the old page: the server refuses v1, and nobody is left to retry.
     server.refuse.patch = 409;
-    assert.deepEqual(await loadAfter(parked(), 150, 2), [DROPPED]);
+    assert.deepEqual(await loadAfter(parked(), 150, 2), [UNCLEAR]);
   } finally {
     cleanup();
   }
@@ -808,7 +808,7 @@ test('#3594: two entries for one batch: a landed notice says nothing and does no
   try {
     assert.deepEqual(await loadAfter([notice, notice], 150, 3), []);
     cleanup();
-    assert.deepEqual(await loadAfter([notice, { ...notice, sent: 50 }], 150, 3), [DROPPED], 'the other one did not land');
+    assert.deepEqual(await loadAfter([notice, { ...notice, sent: 50 }], 150, 3), [UNCLEAR], 'the other one did not land');
     cleanup();
     // A notice without a version (unversioned server) compares the quantity only.
     assert.deepEqual(await loadAfter([{ ...notice, sentVersion: undefined }], 150, 9), []);
@@ -822,6 +822,43 @@ test('#3594: two entries for one batch: a landed notice says nothing and does no
     await until(() => server.log.length === 1 && quiet(server)(), 'the parked step to be written');
     assert.deepEqual(server.log, ['patch 150 keepalive']);
     assert.deepEqual(page.toasts, []);
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3706: a notice for a step that went out says its outcome is unclear, not that it wasn\u2019t sent', async () => {
+  try {
+    const notice = { batch: BUTTER_ID, notice: true, sent: 50, sentVersion: 3, step: 1, at: 1_000_000, user: 4 };
+    assert.deepEqual(await loadAfter([notice], 250, 1), [UNCLEAR], 'sent but refused: unclear, not "wasn\u2019t sent"');
+  } finally {
+    cleanup();
+  }
+});
+
+test('#3706: one batch never sent, another sent and unclear: one message, each in its own wording', async () => {
+  const milk = { id: 8, product_id: 71, name: 'Milk', quantity: 5, unit: 'pcs', min_quantity: null, expires_on: null, category: 'Sonstiges', location_id: null };
+  try {
+    // Storage holds both entries before the load, so the page's own replay on
+    // load is the only one that ever runs (as loadAfter() does above).
+    storage.set(OUTBOX, JSON.stringify([
+      // Butter: a plain replay, too old to be written - never sent.
+      { ...PARKED_BEHIND_UNDO, at: 0, page: 'tab-1' },
+      // Milk: a notice for a step sent on pagehide, refused once the page was gone.
+      { batch: 8, notice: true, sent: 4, sentVersion: 1, step: 1, at: 1_000_000, page: 'tab-2', user: 4 },
+    ]));
+    const page = stage(220, 2);
+    const server = stubServer(250, 1);
+    P.setUserForTest(4);
+    server.refuse.patch = 409;
+    await P.loadPantry();
+    P.state.items.push(milk);
+    P.replayParkedSteps(1_000_000 + 60_000);
+    await until(quiet(server), 'nothing on its way');
+    await drain();
+    assert.deepEqual(page.toasts.map((/** @type {any} */ toast) => toast.msg),
+      [`${DROPPED} pantry.parkedStepUnclear{"name":"Milk"}`], 'a second toast would end the first');
+    assert.deepEqual(parked(), []);
   } finally {
     cleanup();
   }

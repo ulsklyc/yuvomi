@@ -26,6 +26,26 @@ function storageKey(meId: number | null | undefined): string {
   return `${KEY_PREFIX}:${meId ?? 'anon'}`;
 }
 
+/** Reads a strictly positive integer `?person=<id>` query parameter, or null. */
+export function readHealthPersonParam(search: string | null | undefined): number | null {
+  if (!search) return null;
+  const raw = new URLSearchParams(search).get('person');
+  if (!raw || !/^[1-9]\d*$/.test(raw)) return null;
+  const id = Number(raw);
+  return Number.isSafeInteger(id) ? id : null;
+}
+
+/** Takes `person` out of the address when somebody else is chosen: a reload keeps the choice (#1951). */
+export function dropPersonFromAddress(): void {
+  const { location, history } = globalThis;
+  const params = new URLSearchParams(location?.search ?? '');
+  if (!params.has('person')) return;
+  params.delete('person');
+  const search = params.toString();
+  const url = `${location.pathname}${search ? `?${search}` : ''}${location.hash}`;
+  history?.replaceState?.({ ...(history.state ?? {}), path: url }, '', url);
+}
+
 /** Die gewaehlte Person dieser Sitzung, oder null. */
 export function readHealthPerson(meId: number | null | undefined): number | null {
   try {

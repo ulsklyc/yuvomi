@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, confirmOverModal, openModal, beginModalOpen } from '/components/modal.js';
+import { closeModal, confirmOverModal, openModal, beginModalOpen } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';

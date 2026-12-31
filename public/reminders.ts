@@ -14,7 +14,7 @@ import { toastSurface, capPersistentToasts } from '/utils/toast-surface.ts';
 import { dashboardRequest, fetchPendingReminders, forgetPendingReminders } from '/utils/dashboard-widgets.ts';
 import { wallShowsOn } from '/utils/wall-mode.ts';
 import { navigate } from '/shell/navigation.ts';
-import { closeModal, isModalParked } from '/components/modal.js';
+import { closeModal, isModalParked } from '/components/modal/index.ts';
 import { isAskingToLeave } from '/utils/leave-guard.ts';
 
 // --------------------------------------------------------
@@ -42,6 +42,7 @@ interface Reminder {
   cycle_owner_name?: string | null;
   assigned_from?: number | null;
   prevention_subject_name?: string | null;
+  note?: string | null;
   move_notice?: { reason: string; item_name: string; back_list_name: string; target_list_name: string } | null;
 }
 
@@ -50,6 +51,10 @@ let _pollTimer: ReturnType<typeof setInterval> | null = null;
  * stellt dieselbe Zeile auf den naechsten Durchgang (#3813); die id allein hielte den
  * fuer schon gezeigt. */
 const _shown = new Map<number, string>();
+/** What tells one showing of a reminder from the next. A meal reminder moved within the
+ * past keeps its row under another time and was told already; moved ahead, or set anew,
+ * it is a new row (server/services/meal-reminders.js), so its id says enough (#1702). */
+const showing = (r: Reminder) => (r.entity_type === 'meal' ? 'shown' : r.remind_at ?? '');
 let _isInitialized = false;
 let _deferredRetries = 0;
 
@@ -98,20 +103,27 @@ async function openReminderPage(url: string, opened: () => void): Promise<void> 
   const before = location.pathname;
   await navigate(url);
   if (call !== _lastOpened) return;
-  // The page may refuse to be left (utils/leave-guard.ts), and navigate() does not say so.
-  if (location.pathname === before && !isPath(url, before)) return;
+  const reached = location.pathname;
+  // The page may refuse to be left (utils/leave-guard.ts), or another navigation may overtake
+  // this one, and navigate() does not say so (#3863). A page may send on to another of its own
+  // area (`/health/fasting` to `/health` without fasting): that one counts as reached.
+  if (!isPath(url, reached) && (reached === before || areaOf(url) !== areaOf(reached))) return;
   opened();
 }
 
-const isPath = (url: string, path: string): boolean => url.split('?')[0] === path;
+const isPath = (url: string, path: string): boolean => url.split(/[?#]/)[0] === path;
+
+/** `/health/fasting?tab=1` -> `health` */
+const areaOf = (url: string): string => url.split(/[/?#]/)[1] ?? '';
 
 const isAppUrl = (url: unknown): url is string => typeof url === 'string' && url.startsWith('/') && !url.startsWith('//');
 
 /**
  * A tap on a push message: the service worker hands over the address (sw.js,
- * notificationclick) and loads it itself when the window does not take it or
- * does not answer. Apart from init(): the reminders do not run for every
- * account, nor before the server has confirmed the session (#3834).
+ * notificationclick) and loads it itself only when the window says that it does
+ * not take it, never when it stays silent. Apart from init(): the reminders do
+ * not run for every account, nor before the server has confirmed the session
+ * (#3834).
  */
 function answerPushTaps(isSignedIn: () => boolean): void {
   navigator.serviceWorker?.addEventListener('message', (event: MessageEvent) => {
@@ -219,8 +231,8 @@ function createBellSvg() {
  *
  * KEINE ZAHL MEHR AN DIESER STELLE: hier stand "exakt drei", waehrend die
  * Tabelle unten laengst mehr trug - dieselbe Drift, gegen die die Modulliste
- * in CLAUDE.md bewusst keine Zahl nennt. Die Vollstaendigkeit haelt ein Guard
- * in test/test-frontend-audit.js, nicht dieser Satz.
+ * in CLAUDE.md bewusst keine Zahl nennt. Die Vollstaendigkeit haelt
+ * test:fasting-reminders, nicht dieser Satz.
  *
  * GEBURTSTAGE SPRECHEN MIT DER STIMME DES KALENDERS, und das ist richtig:
  * `syncBirthdayReminder` (server/services/birthdays.js) haengt die Erinnerung an
@@ -263,6 +275,7 @@ const REMINDER_ORIGINS: Record<string, ReminderOrigin> = {
   // den Namen des Moduls statt "Erinnerung" (`toastTitleKey`). Das Ziel setzt
   // der Server (`target_url`, die Liste, auf die der Artikel zurueckging).
   shopping_move_returned:  { accent: 'var(--module-shopping)',  icon: 'shopping-cart', labelKey: 'nav.shopping', toastTitleKey: 'nav.shopping', sentence: true, url: '/shopping' },
+  meal:                    { accent: 'var(--module-meals)',     icon: 'utensils',      labelKey: 'nav.meals',    url: '/meals' },
 };
 
 function reminderTargetUrl(reminder: Reminder): string | null {
@@ -293,7 +306,7 @@ function createOriginSeal(entityType: string) {
  * Verarbeitet eine Liste fälliger Erinnerungen und zeigt Toast + Browser-Notification.
  */
 function processReminders(reminders: Reminder[]) {
-  const newOnes = reminders.filter((r) => _shown.get(r.id) !== (r.remind_at ?? ''));
+  const newOnes = reminders.filter((r) => _shown.get(r.id) !== showing(r));
   if (!newOnes.length) return;
 
   let deferred = false;
@@ -307,7 +320,7 @@ function processReminders(reminders: Reminder[]) {
     // Aufruf. Wer sich das Ungezeigte merkt, zeigt es nie wieder - die
     // Erinnerung war für diese Sitzung verbraucht, ohne je erschienen zu sein.
     if (!showReminderToast(reminder)) { deferred = true; return; }
-    _shown.set(reminder.id, reminder.remind_at ?? '');
+    _shown.set(reminder.id, showing(reminder));
     const labelKey = REMINDER_ORIGINS[reminder.entity_type]?.labelKey;
     showBrowserNotification(
       labelKey ? t(labelKey) : t('reminders.toastTitle'),
@@ -394,8 +407,13 @@ function moveReturnedBody(reminder: Reminder): string | null {
   });
 }
 
+function mealReminderBody(reminder: Reminder): string | null {
+  if (reminder.entity_type !== 'meal' || !reminder.note) return null;
+  return reminder.entity_title ? `${reminder.entity_title} - ${reminder.note}` : reminder.note;
+}
+
 function reminderBody(reminder: Reminder): string {
-  return moveReturnedBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
+  return moveReturnedBody(reminder) ?? mealReminderBody(reminder) ?? fastingReminderBody(reminder) ?? cycleReminderBody(reminder) ?? reminder.entity_title ?? '';
 }
 
 /**

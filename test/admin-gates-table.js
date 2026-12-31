@@ -118,6 +118,7 @@ export const ROWS = [
     ['POST', '/users', '/users', {}],
     ['PATCH', '/users/:id', `/users/${NO_ID}`, {}],
     ['DELETE', '/users/:id', `/users/${NO_ID}`],
+    ['POST', '/users/:id/reactivate', `/users/${NO_ID}/reactivate`],
   ]),
   // --- server/index.js -------------------------------------------------------
   ...middlewareRows('server/index.js', '', ADMIN_REQUIRED, [
@@ -326,6 +327,7 @@ export const ROWS = [
     ['tasks_show_creator', 'x'],
     ['tasks_default_points', 'x'],
     ['tasks_late_decay_enabled', 'x'],
+    ['ai_connect_enabled', 'x'],
     ['countdown_grace_days', 'x'],
     ['weather_units', 'x'],
     ['holiday_public_color', 'x'],
@@ -367,6 +369,12 @@ export const ROWS = [
     ['PUT', '/storage/config', '/storage/config', { selected_upload_backend: 'x' }],
     ['POST', '/storage/test', '/storage/test', {}],
   ]),
+  // Behind the household switch, which the suite turns on: without it these addresses answer 404.
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'DELETE /connections', method: 'DELETE', path: '/api/v1/oauth/connections', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'GET /status', method: 'GET', path: '/api/v1/oauth/status', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'GET /clients', method: 'GET', path: '/api/v1/oauth/clients', expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'POST /clients', method: 'POST', path: '/api/v1/oauth/clients', body: {}, expect: ADMIN_REQUIRED },
+  { form: 'requireAdmin', file: 'server/routes/oauth.ts', key: 'DELETE /clients/:id', method: 'DELETE', path: `/api/v1/oauth/clients/${NO_ID}`, expect: ADMIN_REQUIRED },
 ];
 
 /**

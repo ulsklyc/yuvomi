@@ -5,7 +5,7 @@
 import { t } from '/i18n.js';
 import { mountMasterDetail, detailPaneHeaderEl } from '/utils/master-detail.ts';
 import { detailFooterEl, withPrimaryEdit, closeDetailView, openDetailView } from '/components/detail-view/index.ts';
-import { beginModalOpen } from '/components/modal.js';
+import { beginModalOpen } from '/components/modal/index.ts';
 import { syncRowMode } from './list.ts';
 import { state, recipesMod, recipesHooks } from '../state.ts';
 import { readOnly } from '../access.ts';

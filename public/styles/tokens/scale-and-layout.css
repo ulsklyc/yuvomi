@@ -146,6 +146,14 @@
    * endet bei 34px; die Display-Stufen sind exklusiv fuer Anzeigewerte auf dem
    * Wandtablet (DESIGN.md). */
 
+  /* The root size under larger text (#2886, reset.css): every rem step grows by it.
+   * The tokens below hold the roles that stay at their default px size (at the 20px root). */
+  --root-size-large: 125%;
+  --type-page-title-large: 1.7rem;     /* 34px at 20px root */
+  --type-toolbar-title-large: 1.1rem;  /* 22px at 20px root */
+  --type-micro-large: 0.55rem;         /* 11px at 20px root */
+  --text-xs-large: 0.6rem;             /* 12px at 20px root */
+
   /* Line-Heights */
   --line-height-tight:   1.21;   /* Large Title 34/41 */
   --line-height-snug:    1.3;
@@ -436,7 +444,7 @@
    * Bahn waechst zwischen den beiden Grenzen mit der Flaeche mit. Die Schwelle,
    * ab der die Detailspalte erscheint, steht als Wert hier, damit sie einen
    * Namen hat - `@container` kann keine Variable lesen, die Regel in layout.css
-   * schreibt sie deshalb aus, und test:frontend-audit (PAGE-019) haelt beide
+   * schreibt sie deshalb aus, und test:page-frame (PAGE-019) haelt beide
    * gleich.
    *
    * 65rem = 1040px Modulflaeche: ein 1280er-Laptop (1060px neben der
@@ -493,7 +501,7 @@
    *    -Margin oder eine Breitenbegrenzung beisteuern.
    * 2. GENAU EINMAL PRO AHNENKETTE: wer darunter noch einmal horizontal
    *    polstert, addiert die Ränder (16px-Versatz im Budget, #577).
-   * Guard: `page-inline-pad contract` in test/test-frontend-audit.js. */
+   * Guard: die #577-Faelle in test/test-control-cascade-pages.js. */
   --page-inline-pad: max(
     var(--page-gutter),
     calc((100% - var(--content-max-width)) / 2)
@@ -539,7 +547,7 @@
    * und schnitt das Dashboard-Raster mitten in einer Widget-Reihe ab. Nötig ist
    * nicht „nie verdeckt", sondern „nie unerreichbar"; die Begründung samt
    * Messung steht an der Regel in layout.css. ENTFALLEN bleibt --fab-lane
-   * (Guard in test-frontend-audit.js).
+   * (keine Gasse in der Zeile: test-control-cascade-pages.js).
    *
    * AUF DEM TELEFON GIBT ES DIESE ZONE NICHT MEHR (2026-08-10).
    * Der FAB sass dort ueber der Bottom-Nav und hielt sich einen Streifen ueber
@@ -628,6 +636,8 @@
   --sidebar-shadow-dark:   var(--_sidebar-shadow-dark);
   --safe-area-inset-top:    env(safe-area-inset-top, 0px);
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-inset-left:   env(safe-area-inset-left, 0px);
+  --safe-area-inset-right:  env(safe-area-inset-right, 0px);
 
   /* --------------------------------------------------------
    * 14. Übergänge

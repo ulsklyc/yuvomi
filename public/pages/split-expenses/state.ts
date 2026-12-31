@@ -78,6 +78,10 @@ export const splitState: SplitModuleState = {
   // Ausgabe gerade moeglich ist (Archiv an/aus) - der Kopfknopf gehoert budget.js.
   _onAddableChange: null,
 
+  // Ebenso, wenn ein Schritt hier Buchungen im Budget angelegt oder entfernt hat
+  // (Einnahme aus einer Zahlung, #3997): Monat und Salden gehoeren dem Budget.
+  _onBudgetEntriesChange: null,
+
   // Die Gruppenwahl ist schmal EINE Zeile (R16): die aktive Gruppe als Kopf,
   // die Liste samt Suche, „+" und Aktiv/Archiviert klappt darunter auf. Der
   // Merker gilt nur fuer die schmale Bauart (split-expenses.css); breit steht

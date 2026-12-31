@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
 import { draw } from '/utils/lit-draw.ts';
-import { beginModalOpen, openModal as openSharedModal } from '/components/modal.js';
+import { beginModalOpen, openModal as openSharedModal } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { mayMatchIngredient } from '../access.ts';
@@ -16,7 +16,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { redrawStock } from '../stock-refresh.ts';
 import { openMatchIngredients } from '../views/pantry-match.ts';
 import { recipesMod } from '../state.ts';
-import type { DialogHandle } from '/components/modal.js';
+import type { DialogHandle } from '/components/modal/index.ts';
 import type { PantryChoice, Recipe, RecipeIngredient } from '../types.ts';
 
 export async function openPantryMatchModal(recipe: Recipe, ingredientName: string) {

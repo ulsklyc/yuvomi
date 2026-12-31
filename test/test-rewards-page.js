@@ -609,6 +609,29 @@ test('a money amount is refused with the shared sentence, in the steps the serve
   } finally { g.__tDict = before; }
 });
 
+test('#1775: das Teilnehmer-Blatt speichert jeden Haken sofort und fragt beim Schliessen nicht', async () => {
+  await withRewards({ participants: [{ ...EMMA, id: 2, enabled: 1 }, { ...LEO, id: 3, enabled: 0 }] }, async (page) => {
+    /** @type {any[]} */
+    const opened = [];
+    const before = hooks.__openModal;
+    hooks.__openModal = (/** @type {any} */ config) => { opened.push(config); };
+    try {
+      const { openParticipantsModal } = await import('../public/pages/rewards/dialogs/participants.ts');
+      await openParticipantsModal();
+      assert.equal(opened[0]?.dirtyGuard, false, 'nichts zu verwerfen, also keine Rueckfrage');
+      const panel = /** @type {any} */ (page.doc.createElement('div'));
+      page.doc.body.appendChild(panel);
+      opened[0].mount(panel);
+      opened[0].onSave(panel);
+      const toggle = panel.querySelector('[data-participant="3"]');
+      toggle.checked = true;
+      toggle.dispatchEvent(/** @type {any} */ ({ type: 'change' }));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepEqual(page.sent.at(-1), { path: '/rewards/participants/3', body: { enabled: true } });
+    } finally { hooks.__openModal = before; }
+  });
+});
+
 test('#1503: der Einloese-Dialog sperrt, was nicht reicht, nennt die fehlenden Punkte und waehlt, was reicht', async () => {
   const EIS = { id: 8, name: 'Eis', cost: 20, is_active: 1, remaining: null };
   await withRewards({ overview: { me: 1, balances: [EMMA, LEO], catalog: [KINO, EIS] }, catalog: [KINO, EIS] }, async (page) => {

@@ -30,6 +30,7 @@ import {
   householdTimeZone, localToUTC, shiftDateKey, storedToInstantMs, utcToWall,
 } from '../utils/timezone.js';
 import { activeAccountSql } from './account-state.js';
+import { peopleOfImportedBirthdays } from './birthday-people.ts';
 import { getUpcomingEvents } from './calendar-event-reader.js';
 import { defaultProviders, sendToChannel } from './channel-delivery.js';
 import { householdDisabledModules } from './household-modules.js';
@@ -134,13 +135,15 @@ function eventLines(db: Database, userId: number, now: Date, day: string, zone: 
   const events = getUpcomingEvents(db, {
     userId, reader: personReader(userId), now, fromToday: true, windowDays: 1, limit: Infinity,
   } as unknown as Parameters<typeof getUpcomingEvents>[1]) as unknown as {
-    title: string; start_datetime: string; end_datetime: string | null; all_day: number; assigned_users_json?: string | null;
+    id: number; title: string; start_datetime: string; end_datetime: string | null; all_day: number; assigned_users_json?: string | null;
   }[];
+  const birthdayPeople = peopleOfImportedBirthdays(db);
   const allDay: string[] = [];
   const timed: string[] = [];
   for (const event of events) {
-    const people = event.assigned_users_json ? JSON.parse(event.assigned_users_json) as { id: number }[] : [];
-    if (people.length && !people.some(({ id }) => Number(id) === userId)) continue;
+    const assigned = event.assigned_users_json ? JSON.parse(event.assigned_users_json) as { id: number }[] : [];
+    const people = [...assigned.map(({ id }) => Number(id)), ...(birthdayPeople.get(Number(event.id)) ?? [])];
+    if (people.length && !people.includes(userId)) continue;
     const wholeDay = Boolean(event.all_day);
     const start = storedToInstantMs(wholeDay ? event.start_datetime.slice(0, 10) : event.start_datetime, zone);
     if (start === null || start >= to) continue;

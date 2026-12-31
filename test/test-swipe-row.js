@@ -202,3 +202,18 @@ test('reduzierte Bewegung: keine Ausfahrt, dieselbe Aktion', async () => {
   assert.equal(s.card.style.transform, '');
   assert.equal(s.panels['.trail'].classList.contains('swipe-reveal--run'), false);
 });
+
+test('R22-F F2.1: eine Zeile, die nach jedem Happen erneut verdrahtet wird, bekommt ihre Zuhoerer einmal', () => {
+  /** @type {Record<string, number>} */
+  const bound = {};
+  const row = /** @type {any} */ ({ dataset: {}, classList: classList(), addEventListener: (/** @type {string} */ type) => { bound[type] = (bound[type] ?? 0) + 1; }, querySelector: () => null, querySelectorAll: () => [] });
+  const list = { querySelectorAll: () => [row] };
+  const wire = () => wireSwipeRows(list, { card: '.card', trailing: { reveal: '.trail', run: () => {} } });
+  wire();
+  assert.deepEqual(bound, {}, 'ein Platzhalter ohne Karte bleibt offen');
+  row.querySelector = () => ({ style: {} });
+  wire();
+  wire();
+  assert.ok(bound.touchstart, 'Reichweite');
+  assert.deepEqual([...new Set(Object.values(bound))], [1]);
+});

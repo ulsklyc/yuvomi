@@ -119,8 +119,11 @@ function makeDb() {
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
       -- D6-Betreuungs-Fan-out: processDueNotifications() selektiert
       -- r.assigned_from ungeachtet des entity_type, also muss die Spalte hier stehen.
-      assigned_from INTEGER REFERENCES users(id) ON DELETE SET NULL
+      assigned_from INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      note TEXT
     );
+    -- Die CASE-Zweige fuer 'meal' (#1702).
+    CREATE TABLE meals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, date TEXT);
     -- Gleiche Bauart wie schedule_reminder_entries darueber: die
     -- CASE-Zweige fuer 'waste_pickup' in processDueNotifications() lesen beide
     -- Tabellen, also muessen beide hier stehen. Fehlten sie, brach der ganze

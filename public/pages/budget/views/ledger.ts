@@ -15,6 +15,7 @@ import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.ts';
 import { renderAvatarStack } from '/components/user-multi-select.ts';
 import { compareMembers, memberRanks, memberRankOf } from '/utils/member-order.ts';
 import { state, budgetMod, budgetHooks } from '../state.ts';
+import { searchingLedger } from '../tabs.ts';
 import { readOnly } from '../read-only.ts';
 import { categoryLabel, subcategoryLabel } from '../categories.ts';
 import { accountName, sumText } from '../accounts.ts';
@@ -40,12 +41,32 @@ export async function runLedgerSearch(value: string | null | undefined): Promise
   if (await loadLedgerSearch(query)) paintLedger();
 }
 
-/** Nur die Liste und die Statuszeile neu - Kopf, Bilanz und Suchfeld bleiben stehen. */
+/**
+ * Hits come from every month, so the month's figures and its stepper step aside
+ * while they stand (#1505). Nothing is rebuilt, the search field stays.
+ */
+function syncSearchScope(panel: HTMLElement): void {
+  const searching = searchingLedger();
+  panel.querySelectorAll<HTMLElement>('.budget-overview__aside, .budget-subcategory-breakdown').forEach((el) => { el.hidden = searching; });
+  budgetHooks.syncPeriod!();
+}
+
+/**
+ * Nur die Liste, die Statuszeile und der Monatsbezug neu - Kopf und Suchfeld bleiben stehen.
+ * In one column the figures stand above the field; the panel scrolls with them, as far as it
+ * can. Last, because the length of the new list decides how far that is.
+ */
 function paintLedger(): void {
+  const panel = budgetMod._container?.querySelector<HTMLElement>('.budget-tab-panel--budget');
+  const field = panel?.querySelector('#budget-ledger-search');
+  const top = field?.getBoundingClientRect().top ?? 0;
+  if (panel) syncSearchScope(panel);
   const list = budgetMod._container?.querySelector('#budget-list');
   if (list) draw(list, renderEntries());
   const status = budgetMod._container?.querySelector('#budget-ledger-status');
   if (status) status.textContent = ledgerStatusText();
+  const moved = (field?.getBoundingClientRect().top ?? 0) - top;
+  if (panel && moved) panel.scrollTop += moved;
 }
 
 export function ledgerStatusText() {
@@ -143,7 +164,7 @@ export function visibleEntries({ ignoreSubcategory = false }: { ignoreSubcategor
         (user) => user.id === state.responsibleFilterId
       );
 
-    const matchesCategory = !state.categoryFilter || budgetChartCategory(entry) === state.categoryFilter;
+    const matchesCategory = state.categoryFilter == null || budgetChartCategory(entry) === state.categoryFilter;
 
     const filter = state.subcategoryFilter;
     const matchesSubcategory = ignoreSubcategory
@@ -191,7 +212,7 @@ export function renderEntries(): Markup {
   const rows = sortLedger(visibleEntries(), ledgerSort()) as BudgetEntry[];
   if (!rows.length) {
     const activeFilters = [];
-    if (state.categoryFilter) {
+    if (state.categoryFilter != null) {
       activeFilters.push(categoryFilterLabel());
     }
     if (state.responsibleFilterId != null) {

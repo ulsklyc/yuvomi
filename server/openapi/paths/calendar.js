@@ -23,6 +23,8 @@ const SUBSCRIPTION_NOT_FOUND = apiError('Subscription not found (reason `calenda
 const SUBSCRIPTION_NOT_YOURS = apiError('The subscription belongs to another member: only its creator or an admin may change it.');
 const CALENDAR_NOT_FOUND = apiError('Local calendar not found (reason `calendar_calendar_not_found`).');
 const EVENT_NOT_FOUND = apiError('Calendar event not found (reason `calendar_event_not_found`).');
+const COMMENT_NOT_FOUND = apiError('The event or the comment does not exist or is not visible to the caller.');
+const NOT_THE_AUTHOR = apiError('The caller did not write the comment (deleting it is also open to an administrator), or may only read the calendar.');
 
 // The provider routes (#2810, group 10b). An operation without path, query or
 // body keeps its answers without the 400 of the check.
@@ -120,6 +122,12 @@ const UNREADABLE_INPUT = ' An assignee id without an account is rejected with 40
   + 'no bytes (`attachment_data: the file is empty.`), more than the upload limit (`attachment_data: the file may be at most 5 MB.`, '
   + 'the number follows `MAX_UPLOAD_MB`) and bytes that do not match the type '
   + '(`attachment_data: the content does not match the declared file type.`). Nothing is written or uploaded.';
+const END_BEFORE_START_INPUT = ' An `end_datetime` before `start_datetime` is rejected with 400 '
+  + '(`end_datetime: the end cannot be before the start.`, `reason: calendar_end_before_start`) for both timed and all-day events; '
+  + 'values with `Z` or an offset are compared as household wall time, which is what gets stored: in the hour a clock change repeats, an end that is later in time '
+  + 'but earlier on the clock is rejected too. For all-day events only the date counts. '
+  + 'An omitted or null end and an end equal to the start are accepted. PUT checks the resulting pair only when '
+  + 'the request changes the start, the end or `all_day`, so an event already stored that way stays editable.';
 const SERIES_END_INPUT = ' A `recurrence_rule` whose `UNTIL` day lies before the start day is rejected with 400 '
   + '(`recurrence_rule: the series ends before the start date.`, `reason: calendar_series_ends_before_start`); an `UNTIL` on the start day is a series with one '
   + 'occurrence and is accepted. PUT checks this only when the request changes the rule or the start day, so an '
@@ -176,7 +184,7 @@ function calendarEventListPaths() {
         operationId: 'createCalendarEvent',
         tag: 'Calendar',
         stateChanging: true,
-        description: 'Supports optional document-storage attachments via `attachment_name`, `attachment_mime`, `attachment_size`, and `attachment_data` (base64 data URL). New attachments are linked through `attachment_document_id`; legacy events may still return `attachment_data`. Set `target_caldav_account_id` and `target_caldav_calendar_url` to push the event to a CalDAV calendar (omit or null for a local-only event).' + ATTACHMENT_RIGHTS + DATETIME_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
+        description: 'Supports optional document-storage attachments via `attachment_name`, `attachment_mime`, `attachment_size`, and `attachment_data` (base64 data URL). New attachments are linked through `attachment_document_id`; legacy events may still return `attachment_data`. Set `target_caldav_account_id` and `target_caldav_calendar_url` to push the event to a CalDAV calendar (omit or null for a local-only event).' + ATTACHMENT_RIGHTS + DATETIME_INPUT + END_BEFORE_START_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarEventCreateInput'),
         responses: {
           201: {
@@ -224,7 +232,7 @@ function calendarEventListPaths() {
       get: withValidationRefusal(op({
         summary: 'List public & school holidays in a date range',
         tag: 'Calendar',
-        description: 'Reads cached OpenHolidays entries that overlap `from`/`to`. Returns `{ data: [{ id, type (`public`|`school`), start_date, end_date, name, color }] }`. Empty when no holiday country is configured, and when `from` lies after `to`.',
+        description: 'Reads cached OpenHolidays entries that overlap `from`/`to`. Returns `{ data: [{ id, type (`public`|`school`), start_date, end_date, name, color, regions? }] }`. `regions` (short codes such as `DE-BY`, `AT`, or a group code when two groups share a subdivision) is included only when more than one holiday region is configured; the same holiday on the same days in several regions is one entry that names them all. Empty when no holiday country is configured, and when `from` lies after `to`.',
         params: [
           dayParam('from', 'First day, `YYYY-MM-DD`.', true),
           dayParam('to', 'Last day, `YYYY-MM-DD`.', true),
@@ -424,11 +432,16 @@ function calendarLocalCalendarPaths() {
   };
 }
 
+/** How the last run of a CalDAV direction ended for an account (#3530). */
+const caldavOutcome = (/** @type {string} */ what) => `Each account carries how its last ${what} run ended: \`lastErrorReason\` (null after a clean run, else \`remote_auth_failed\`, \`remote_http_status\`, \`remote_unreachable\`, \`remote_redirect_refused\`, \`remote_failed\`, \`caldav_sync_calendar_unreadable\`, \`caldav_sync_nothing_listed\` or \`caldav_sync_failed\`), \`lastErrorParams\` (\`{ status }\` for \`remote_http_status\`) and \`lastErrorAt\`. The calendar and the reminder run keep theirs apart.`;
+const OUTCOME_HIDDEN = 'A request without administrative access to integrations (a paired display, a scoped token) gets the accounts without these three.';
+const CALDAV_RUN = 'Answers 200 even when an account failed: `data.failedAccounts` lists `{ id, name, reason, params? }`, empty when all went through (#3530).';
+
 /** `/api/v1/calendar/caldav/accounts` to `/api/v1/calendar/caldav/reminders/status`. */
 function calendarCaldavPaths() {
   return {
     '/api/v1/calendar/caldav/accounts': {
-      get: op({ summary: 'List CalDAV accounts', tag: 'Calendar', admin: true }),
+      get: op({ summary: 'List CalDAV accounts', tag: 'Calendar', admin: true, description: caldavOutcome('calendar') }),
       post: op({ summary: 'Create CalDAV account', tag: 'Calendar', admin: true, stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavAccountCreateInput'), description: 'Response: { data: { accountId, calendars } }.', responses: answers({ ...OK, 409: apiError('An account with this URL and username is already connected (reason `caldav_account_exists`).'), 502: REMOTE_REFUSED }) }),
     },
     '/api/v1/calendar/caldav/accounts/{id}': {
@@ -440,7 +453,7 @@ function calendarCaldavPaths() {
         params: [idParam()],
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/CaldavAccountUpdateInput'),
-        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 502: REMOTE_REFUSED }),
+        responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND, 409: apiError('Another account already has this URL and username (reason `caldav_account_exists`), or the account changed while its connection was tested (reason `caldav_account_changed`).'), 502: REMOTE_REFUSED }),
       }),
       delete: op({ summary: 'Delete CalDAV account', tag: 'Calendar', admin: true, params: [idParam(), DELETE_EVENTS_PARAM], stateChanging: true, responses: answers({ ...OK, 404: CALDAV_ACCOUNT_NOT_FOUND }) }),
     },
@@ -456,10 +469,10 @@ function calendarCaldavPaths() {
       patch: op({ summary: 'Enable or disable a CalDAV calendar', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavCalendarSelectionInput'), description: 'Response: { data: { success, removed } }.', responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_CALENDAR_NOT_FOUND }) }),
     },
     '/api/v1/calendar/caldav/sync': {
-      post: op({ summary: 'Run CalDAV event sync', tag: 'Calendar', admin: true, stateChanging: true }),
+      post: op({ summary: 'Run CalDAV event sync', tag: 'Calendar', admin: true, stateChanging: true, description: CALDAV_RUN }),
     },
     '/api/v1/calendar/caldav/status': {
-      get: op({ summary: 'Get CalDAV event sync status', tag: 'Calendar' }),
+      get: op({ summary: 'Get CalDAV event sync status', tag: 'Calendar', description: `${caldavOutcome('calendar')} ${OUTCOME_HIDDEN}` }),
     },
     '/api/v1/calendar/caldav/accounts/{id}/reminder-lists': {
       get: op({
@@ -473,10 +486,10 @@ function calendarCaldavPaths() {
       patch: op({ summary: 'Enable/disable a CalDAV reminder list, set its target module and default assignees', tag: 'Calendar', admin: true, params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavReminderListUpdateInput'), responses: answers({ ...OK, 404: CALDAV_ACCOUNT_OR_REMINDER_LIST_NOT_FOUND }), description: 'Body: { listUrl, enabled?, targetModule?, defaultAssigneeUserIds? }. `defaultAssigneeUserIds` (#1221): household members a task gets when the sync first imports it from this list (the first one primary); an existing task keeps its assignment, including an empty one, and nothing goes back to the server. Only for a list mapped to tasks. `GET` returns them per list as `defaultAssigneeUserIds`. Changing `targetModule` keeps the entries the list had in the old module, but they no longer sync, and their waiting changes and deletions are dropped; `data.released` counts them (#3111).' }),
     },
     '/api/v1/calendar/caldav/reminders/sync': {
-      post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true }),
+      post: op({ summary: 'Run CalDAV reminders sync', tag: 'Calendar', admin: true, stateChanging: true, description: CALDAV_RUN }),
     },
     '/api/v1/calendar/caldav/reminders/status': {
-      get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar' }),
+      get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar', description: `${caldavOutcome('reminder')} ${OUTCOME_HIDDEN}` }),
     },
   };
 }
@@ -619,6 +632,14 @@ function calendarEventPaths() {
         },
       }),
     },
+    '/api/v1/calendar/{id}/comments': {
+      get: op({ summary: 'List comments on a calendar event', tag: 'Calendar', params: [idParam()], responses: answers({ ...OK, 404: EVENT_NOT_FOUND }), description: 'Oldest first. Anyone who may see the event may read its comments. The comments of a recurring event belong to the whole series; only those stored on a row the caller sees are listed. A paired display reads under the wall rule.' }),
+      post: op({ summary: 'Comment on a calendar event', tag: 'Calendar', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/EventCommentInput'), responses: answers({ 201: { description: 'Comment created' }, 403: FORBIDDEN, 404: EVENT_NOT_FOUND }), description: 'Body: { comment }. `@Name` mentions are read from the text and push-notify the mentioned members that may see the event. Nothing is written to a synced calendar.' }),
+    },
+    '/api/v1/calendar/{id}/comments/{commentId}': {
+      patch: op({ summary: 'Edit an event comment', tag: 'Calendar', params: [idParam(), idParam('commentId', 'Comment ID')], stateChanging: true, requestBody: jsonBody('#/components/schemas/EventCommentInput'), responses: answers({ ...OK, 403: NOT_THE_AUTHOR, 404: COMMENT_NOT_FOUND }), description: 'Body: { comment }. The author only; sets updated_at.' }),
+      delete: op({ summary: 'Delete an event comment', tag: 'Calendar', params: [idParam(), idParam('commentId', 'Comment ID')], stateChanging: true, responses: answers({ ...OK, 403: NOT_THE_AUTHOR, 404: COMMENT_NOT_FOUND }), description: 'The author, or an admin moderating.' }),
+    },
     '/api/v1/calendar/{id}': {
       get: op({
         summary: 'Get calendar event',
@@ -642,7 +663,7 @@ function calendarEventPaths() {
         tag: 'Calendar',
         params: [idParam()],
         stateChanging: true,
-        description: 'Supports document-storage attachments. Omit attachment fields to preserve the current attachment, send new `attachment_data` to create and link a document, or set `remove_attachment` to true to unlink it without deleting the library document. Legacy events may still return `attachment_data`. A recurrence-rule or anchor change that would orphan linked replacements returns 409 with `calendar_override_orphans` and the exact `orphaned_override_count`; retry with the same value in `confirmed_orphan_count` to preserve those replacements as standalone events. The same confirmation is required before assigning an outbound target to a series with linked replacements. Changing a mirrored field (title, description, location, color, all-day, start/end, recurrence) of an event synced to Google pushes the change there, and switching `target_google_calendar_id` moves it to the other Google calendar. The remote call runs after the response and is retried by the next sync run if it fails. PUT stores the validated start and end, exactly as POST does; up to v2.68.0 it wrote the raw request value. `start_datetime` may be omitted to keep it, but an empty or null start is rejected with 400; an empty or null `end_datetime` clears the end.' + ATTACHMENT_RIGHTS + DATETIME_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
+        description: 'Supports document-storage attachments. Omit attachment fields to preserve the current attachment, send new `attachment_data` to create and link a document, or set `remove_attachment` to true to unlink it without deleting the library document. Legacy events may still return `attachment_data`. A recurrence-rule or anchor change that would orphan linked replacements returns 409 with `calendar_override_orphans` and the exact `orphaned_override_count`; retry with the same value in `confirmed_orphan_count` to preserve those replacements as standalone events. The same confirmation is required before assigning an outbound target to a series with linked replacements. Changing a mirrored field (title, description, location, color, all-day, start/end, recurrence) of an event synced to Google pushes the change there, and switching `target_google_calendar_id` moves it to the other Google calendar. The remote call runs after the response and is retried by the next sync run if it fails. PUT stores the validated start and end, exactly as POST does; up to v2.68.0 it wrote the raw request value. `start_datetime` may be omitted to keep it, but an empty or null start is rejected with 400; an empty or null `end_datetime` clears the end.' + ATTACHMENT_RIGHTS + DATETIME_INPUT + END_BEFORE_START_INPUT + SERIES_END_INPUT + UNREADABLE_INPUT,
         requestBody: jsonBody('#/components/schemas/CalendarEventUpdateInput'),
         responses: {
           200: {
@@ -719,6 +740,7 @@ const NOT_OWNER = '`not_owner` (403, without the module\'s `*_edit_others` capab
 const EVENT_GONE = '`calendar_event_not_found` (404, the event does not exist or is not visible to the caller)';
 const SERIES_GONE = '`calendar_series_not_found` (404, the series does not exist or is not visible to the caller)';
 const SELECTED_CALENDAR_GONE = '`calendar_selected_calendar_not_found` (400, the `local_calendar_id` names a local calendar that no longer exists)';
+const EVENT_END_CASE = '`calendar_end_before_start` (400, `end_datetime` lies before `start_datetime`)';
 const SERIES_CASES = '`calendar_series_no_occurrence` (400, the `recurrence_rule` has no occurrence on or after the start date), '
   + '`calendar_series_ends_before_start` (400, its `UNTIL` lies before the start day)';
 // Die Verwaltung der eigenen Kalender und die Liste der Sync-Ziele brauchen
@@ -796,7 +818,7 @@ const CASE_REASONS = {
     put: `${CALDAV_ACCOUNT_GONE}, `
       + '`caldav_no_fields_to_update` (400, no field was supplied to change), '
       + '`caldav_no_calendars` (400, the server answered, but the account has no calendars), '
-      + `\`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
+      + `\`caldav_account_exists\` (409, another account already has this URL and username), \`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
     delete: CALDAV_ACCOUNT_GONE,
   },
   '/api/v1/calendar/caldav/accounts/{id}/calendars': {
@@ -816,10 +838,15 @@ const CASE_REASONS = {
     get: `${CALDAV_ACCOUNT_GONE}; ${REMOTE_FAILURE}`,
     patch: `${ASSIGNEE_REASONS}, \`reminder_list_assignee_not_tasks\` (400, default assignees for a list mapped to shopping), ${CALDAV_ACCOUNT_GONE}, \`caldav_reminder_list_not_found\` (404, no reminder list with this URL belongs to this account)`,
   },
-  '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}` },
+  '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}` },
+  '/api/v1/calendar/{id}/comments': { get: EVENT_GONE, post: EVENT_GONE },
+  '/api/v1/calendar/{id}/comments/{commentId}': {
+    patch: `${EVENT_GONE}, \`calendar_comment_not_found\` (404, the comment is not there - deleted in the meantime)`,
+    delete: `${EVENT_GONE}, \`calendar_comment_not_found\` (404, the comment is not there - deleted in the meantime)`,
+  },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
-    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
+    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${EVENT_END_CASE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}, ${ICLOUD_REMOVAL_REASONS}`,
     delete: `${NOT_OWNER}, ${EVENT_GONE}, \`calendar_foreign_series_occurrence\` (409, a changed occurrence of a series in a synced calendar)`,
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {

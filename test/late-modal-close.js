@@ -16,7 +16,7 @@
  *
  * GESCHUETZT ist ein Schliessen, das den vor der Anfrage gemerkten Kontext
  * mitgibt (`closeModal({ force: true, context })`, die Regel steht in
- * components/modal.js), und jeder Aufruf, vor dem seit der Antwort der
+ * components/modal/), und jeder Aufruf, vor dem seit der Antwort der
  * Oeffnungswunsch gefragt wird: `const wish = beginModalOpen()` vor der Anfrage,
  * `if (wish.aborted) return;` danach (fuer das Oeffnen der einzige Schutz: es
  * nimmt keinen Kontext). Sein Signal faellt mit jedem Dialog, der inzwischen

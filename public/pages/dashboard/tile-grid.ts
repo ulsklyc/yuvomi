@@ -75,6 +75,8 @@ export const TILE_PARTS = Object.freeze({
   statusLine: 35.5,
   statusChip: 46,
   healthNone: 23.5,
+  healthCareRow: 44,
+  healthCareGap: 8,
   cycleRing: 60,
   cycleInfo: 44.6,
   cycleDate: 21.1,
@@ -128,6 +130,10 @@ export const TILE_PARTS = Object.freeze({
   shoppingNothing: 23.5,
   metricCard: 119,
   metricGap: 20,
+  // Value and note of a figure: a row of cards with care rows only has neither.
+  metricFigure: 53,
+  // The fourth grid row of a card (frame-and-grid.css): its gap, and the margin above the care rows.
+  metricCareGap: 4,
   quickLinksPad: 12,
   quickLinkTile: 100.3,
   quickLinkGap: 8,

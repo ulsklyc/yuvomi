@@ -520,6 +520,7 @@ test('PUT /:id: laufende Dokumentlöschung lässt Buchung unverändert', async (
  * Legt ein Darlehen samt bezahlter Rate und gekoppeltem Budget-Eintrag an (#638/#859).
  * Das Vorzeichen des Eintrags folgt der Richtung - genau so, wie der Loans-Router
  * bucht; die Rate selbst bleibt positiv (CHECK amount > 0).
+ * @param {{ direction?: string, amount?: number, date?: string, total?: number, currency?: string | null, rate?: number | null }} [options]
  */
 function loanWithPayment({ direction = 'lent', amount = 100, date, total = 1000, currency = null, rate = null } = {}) {
   const loan = db.prepare(`INSERT INTO budget_loans (title, borrower, total_amount, installment_count, start_month, created_by, direction, currency, exchange_rate)
@@ -537,6 +538,101 @@ function loanWithPayment({ direction = 'lent', amount = 100, date, total = 1000,
               VALUES (?,1,?,?,?,?)`).run(loan, amount, date, eid, A).lastInsertRowid;
   return { loan, eid, pid };
 }
+
+test('PUT /:id: ein unveraenderter Betrag laesst die Rate stehen, wenn das Konto inzwischen die Darlehenswaehrung traegt (#4045)', async () => {
+  // 100 EUR Rate, gebucht als 110 auf einem Dollar-Konto (Kurs 1,1). Das Konto
+  // wird danach auf EUR umgestellt. Nur der Titel aendert sich: die Rate bleibt 100.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'EUR', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 100, date: '2033-05-20', currency: 'EUR', rate: 1.1 });
+  db.prepare('UPDATE budget_entries SET amount = -110, account_id = ? WHERE id = ?').run(account, eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -110, title: 'Rate, nur der Titel' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.amount, -110, 'der gebuchte Betrag bleibt');
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 100,
+    'die Rate bleibt 100, obwohl das Konto heute EUR ist');
+});
+
+test('PUT /:id: ein unveraenderter Betrag laesst die Rate stehen, wenn das Konto inzwischen die Haushaltswaehrung traegt (#4045)', async () => {
+  // 100 USD Rate, gebucht als 100 auf einem Dollar-Konto. Das Konto wird danach
+  // auf EUR umgestellt, der feste Kurs des Darlehens ist 0,9.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'EUR', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 100, date: '2033-05-21', currency: 'USD', rate: 0.9 });
+  db.prepare('UPDATE budget_entries SET account_id = ? WHERE id = ?').run(account, eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -100, title: 'Rate, nur der Titel' } });
+  assert.equal(r.status, 200);
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 100);
+});
+
+test('PUT /:id: ein unveraenderter Betrag rundet die Rate nicht neu (#4045)', async () => {
+  // 33,33 USD zu 0,5 stehen als 16,67 EUR in der Buchung; zurueckgerechnet waeren es 33,34.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 33.33, date: '2033-05-22', currency: 'USD', rate: 0.5 });
+  db.prepare('UPDATE budget_entries SET amount = -16.67 WHERE id = ?').run(eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -16.67, title: 'Rate, nur der Titel' } });
+  assert.equal(r.status, 200);
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 33.33);
+});
+
+test('PUT /:id: ein geaenderter Betrag folgt der heutigen Kontowaehrung, nicht dem gebuchten Kurs (#4045)', async () => {
+  // 100 EUR Rate, gebucht als 110 auf einem Dollar-Konto, das heute EUR traegt.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'EUR', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 100, date: '2033-05-23', currency: 'EUR' });
+  db.prepare('UPDATE budget_entries SET amount = -110, account_id = ? WHERE id = ?').run(account, eid);
+
+  const r = await call('PUT', `/${eid}`, { body: { amount: -120 } });
+  assert.equal(r.status, 200);
+  assert.equal(db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount, 120);
+});
+
+test('PUT /:id: bei einer verteilten Serie zaehlt der volle Betrag, nicht der Monatsanteil (#4045)', async () => {
+  // Rate 1200, jaehrlich verteilt: die Buchung traegt 100 im Monat und 1200 voll.
+  const spread = (/** @type {string} */ date) => {
+    const made = loanWithPayment({ direction: 'borrowed', amount: 1200, total: 5000, date });
+    db.prepare(`UPDATE budget_entries SET amount = -100, recurrence_full_amount = -1200, is_recurring = 1,
+                recurrence_interval = 'yearly', recurrence_virtual = 1 WHERE id = ?`).run(made.eid);
+    return made;
+  };
+  const paid = (/** @type {any} */ pid) => db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount;
+
+  const same = spread('2033-05-24');
+  assert.equal((await call('PUT', `/${same.eid}`, { body: { amount: -1200, title: 'nur der Titel' } })).status, 200);
+  assert.equal(paid(same.pid), 1200, 'der volle Betrag blieb gleich');
+
+  const changed = spread('2033-05-25');
+  assert.equal((await call('PUT', `/${changed.eid}`, { body: { amount: -100, recurrence_virtual: false } })).status, 200);
+  assert.equal(paid(changed.pid), 100, 'aus 1200 wurden 100, auch wenn das der Monatsanteil war');
+});
+
+test('PUT /:id: nach dem Ende der Verteilung zaehlt der Betrag der Buchung, nicht der alte volle (#4045)', async () => {
+  // 1200 EUR Rate, gebucht als 1320 auf einem Dollar-Konto. Erst verteilt, dann ueber
+  // "alle kuenftigen" nicht mehr: die vergangene Buchung behaelt den Monatsanteil 110.
+  db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('currency', 'EUR')").run();
+  const account = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('USD', 'USD', ?)").run(A).lastInsertRowid;
+  const { eid, pid } = loanWithPayment({ direction: 'borrowed', amount: 1200, total: 5000, date: '2020-05-20', currency: 'EUR' });
+  db.prepare('UPDATE budget_entries SET amount = -1320, account_id = ? WHERE id = ?').run(account, eid);
+  const paid = () => db.prepare('SELECT amount FROM budget_loan_payments WHERE id = ?').get(pid).amount;
+  const row = () => db.prepare('SELECT amount, recurrence_virtual AS spread FROM budget_entries WHERE id = ?').get(eid);
+  const yearly = { is_recurring: true, recurrence_interval: 'yearly' };
+
+  assert.equal((await call('PUT', `/${eid}`, { body: { ...yearly, recurrence_virtual: true } })).status, 200);
+  assert.deepEqual({ ...row() }, { amount: -110, spread: 1 });
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -1320, title: 'nur der Titel' } })).status, 200);
+  assert.equal(paid(), 1200, 'verteilt: der volle Betrag blieb gleich');
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -1430 } })).status, 200);
+  assert.equal(paid(), 1300, 'verteilt und geaendert: 1430 zum gebuchten Kurs 1,1');
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -1320 } })).status, 200);
+
+  assert.equal((await call('PUT', `/${eid}/series`, { body: { recurrence_interval: 'yearly', recurrence_virtual: false } })).status, 200);
+  assert.deepEqual({ ...row() }, { amount: -110, spread: 0 });
+  assert.equal((await call('PUT', `/${eid}`, { body: { amount: -110, title: 'wieder nur der Titel' } })).status, 200);
+  assert.equal(paid(), 1200, 'die Rate bleibt stehen');
+});
 
 test('PUT /:id: Rate eines aufgenommenen Kredits bleibt korrigierbar (#859)', async () => {
   // Der gemeldete Bug: Seit die Richtung existiert (#638), bucht eine Rate auf einen
@@ -587,6 +683,8 @@ test('PUT /:id: die Rest-Grenze greift auch bei einem aufgenommenen Kredit', asy
 test('PUT /:id: aufgenommener Kredit in Fremdwährung - Kurs und Vorzeichen greifen zusammen', async () => {
   // 1 USD = 0,50 EUR. 100 EUR Ausgabe entsprechen 200 USD Rate.
   const { eid, pid } = loanWithPayment({ direction: 'borrowed', date: '2033-06-07', currency: 'USD', rate: 0.5 });
+  // Gebucht sind 100 USD als 50 EUR; der Betrag aendert sich also wirklich (#4045).
+  db.prepare('UPDATE budget_entries SET amount = -50 WHERE id = ?').run(eid);
   const r = await call('PUT', `/${eid}`, { body: { amount: -100 } });
   assert.equal(r.status, 200);
   assert.equal(r.body.data.amount, -100, 'Eintrag bleibt eine Ausgabe in Budget-Währung');
@@ -1238,6 +1336,66 @@ test('GET /summary: erwartete Buchungen zählen nicht mit, werden aber ausgewies
   // Auch die Kategorie-Aufschlüsselung darf die erwartete Buchung nicht führen.
   const food = r.body.data.byCategory.find((c) => c.category === 'food');
   assert.equal(food.total, -40);
+});
+
+/** Ein Konto in `currency`; waehlbar sind die dreistelligen Waehrungen heute nicht. */
+function currencyAccount(/** @type {string} */ currency) {
+  return Number(db.prepare("INSERT INTO budget_accounts (name, type, currency, created_by) VALUES (?, 'checking', ?, ?)")
+    .run(`Konto ${currency}`, currency, A).lastInsertRowid);
+}
+
+test('#4006: PUT /:id laesst den Betrag in Ruhe und speichert einen gesendeten in den Stellen des Kontos', async () => {
+  const [kwd, eur] = [currencyAccount('KWD'), currencyAccount('EUR')];
+  const id = insertEntry({ title: 'a', amount: 1.234, date: '2038-05-01', account_id: kwd });
+  const amountAfter = async (/** @type {object} */ body) => {
+    const r = await call('PUT', `/${id}`, { body });
+    assert.equal(r.status, 200);
+    return r.body.data.amount;
+  };
+  assert.equal(await amountAfter({ title: 'b' }), 1.234);
+  assert.equal(await amountAfter({ amount: -2.3456 }), -2.346);
+  // Das Konto derselben Anfrage zaehlt, nicht das bisherige.
+  assert.equal(await amountAfter({ amount: 1.234, account_id: eur }), 1.23);
+  assert.equal(await amountAfter({ amount: 1.234, account_id: kwd }), 1.234);
+  assert.equal(await amountAfter({ amount: 1.234, account_id: null }), 1.23);
+});
+
+test('#4006: another account alone still rounds to its decimals', async () => {
+  const id = insertEntry({ title: 'a', amount: 1.234, date: '2038-05-03', account_id: currencyAccount('KWD') });
+  const r = await call('PUT', `/${id}`, { body: { account_id: currencyAccount('EUR') } });
+  assert.equal(r.body.data.amount, 1.23);
+});
+
+test('#4006: a series on a three-decimal account, restarted with its own amount, leaves changed occurrences alone', async () => {
+  const kwd = currencyAccount('KWD');
+  const anchor = insertSeries('three decimals', '2090-01-01', ['2090-02-01', '2090-03-01']);
+  db.prepare('UPDATE budget_entries SET amount = 1.234, account_id = ? WHERE id = ? OR recurrence_parent_id = ?').run(kwd, anchor, anchor);
+  assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: false } })).status, 200);
+  db.prepare('UPDATE budget_entries SET amount = 2.5 WHERE recurrence_parent_id = ?').run(anchor);
+  assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: true, amount: 1.234 } })).status, 200);
+  assert.deepEqual(db.prepare('SELECT DISTINCT amount FROM budget_entries WHERE recurrence_parent_id = ?').pluck().all(anchor), [2.5]);
+});
+
+test('#4006: a series on a three-decimal account, restarted with its own amount through /series as well', async () => {
+  const kwd = currencyAccount('KWD');
+  const anchor = insertSeries('three decimals', '2090-01-01', ['2090-02-01', '2090-03-01']);
+  db.prepare('UPDATE budget_entries SET amount = 1.234, account_id = ? WHERE id = ? OR recurrence_parent_id = ?').run(kwd, anchor, anchor);
+  assert.equal((await call('PUT', `/${anchor}`, { body: { is_recurring: false } })).status, 200);
+  db.prepare('UPDATE budget_entries SET amount = 2.5 WHERE recurrence_parent_id = ?').run(anchor);
+  const [occurrence] = db.prepare('SELECT id FROM budget_entries WHERE recurrence_parent_id = ?').pluck().all(anchor);
+  const r = await call('PUT', `/${occurrence}/series`, { body: { is_recurring: true, amount: 1.234 } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(db.prepare('SELECT DISTINCT amount FROM budget_entries WHERE recurrence_parent_id = ?').pluck().all(anchor), [2.5]);
+  assert.equal(db.prepare('SELECT amount FROM budget_series WHERE anchor_id = ?').pluck().get(anchor), 1.234);
+});
+
+test('#4006: PATCH /:id/confirm speichert den korrigierten Betrag in den Stellen des Kontos', async () => {
+  for (const [currency, expected] of [['KWD', -1.235], ['EUR', -1.23]]) {
+    const id = insertEntry({ amount: -5, date: '2038-05-02', is_pending: 1, account_id: currencyAccount(String(currency)) });
+    const r = await call('PATCH', `/${id}/confirm`, { body: { amount: 1.2346 } });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.data.amount, expected, String(currency));
+  }
 });
 
 test('PATCH /:id/confirm: bucht und übernimmt den korrigierten Betrag', async () => {

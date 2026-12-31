@@ -45,7 +45,7 @@ export function getBudgetMode() {
 }
 
 /** Betrachtende User-ID (Session oder Token-Auth). requireAuth setzt authUserId immer. */
-function viewerId(req) {
+export function viewerId(req) {
   return req.authUserId || req.session.userId;
 }
 
@@ -925,14 +925,15 @@ export function toBudgetAmount(amount, loan) {
  * kennt: dann gibt es keine richtige Zahl, und der Aufrufer lehnt ab.
  * @param {ReturnType<typeof import('../../db.js').get>} database  die Verbindung des Aufrufers
  */
-export function loanEntryRate(database, loan, accountId, { bookedRate = null } = {}) {
+export function loanEntryRate(database, loan, accountId, { bookedRate = null, amountUnchanged = false } = {}) {
   const base = budgetCurrency();
   const target = accountId != null ? budgetAccountCurrency(accountId) : base;
+  const validBooked = bookedRate > 0 && Number.isFinite(bookedRate) ? bookedRate : null;
+  if (amountUnchanged && validBooked) return validBooked; // vor Konto, Kurs und Rundung von heute (#4045)
   if (target === (loan?.currency || base)) return 1;
   if (target === base) return loanRate(loan);
-  // Eine schon gebuchte Rate behaelt ihren Kurs: der Cache aendert sich, die
-  // Buchung nicht (Codex zu #2302).
-  if (bookedRate > 0 && Number.isFinite(bookedRate)) return bookedRate;
+  // Gebucht bleibt gebucht: der Cache aendert sich, die Buchung nicht (Codex zu #2302).
+  if (validBooked) return validBooked;
   const onward = cachedRate(database, base, target);
   return onward == null ? null : loanRate(loan) * onward;
 }

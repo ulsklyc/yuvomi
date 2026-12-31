@@ -246,7 +246,10 @@ New code must not introduce legacy aliases. Reference page already omits `.page-
 
 ### Audit invariants
 
-Enforced in [`test/test-frontend-audit.js`](../test/test-frontend-audit.js):
+Enforced on the drawn pages in [`test/test-page-frame.js`](../test/test-page-frame.js); PAGE-005,
+PAGE-008 and PAGE-016 (in both) in
+[`test/test-frontend-audit.js`](../test/test-frontend-audit.js), and the router half of PAGE-012 in
+[`test/test-shell-motion.js`](../test/test-shell-motion.js):
 
 | ID | Invariant |
 |----|-----------|
@@ -285,10 +288,10 @@ a route, without anyone adding it anywhere.
 Three pages predate the contract and do not satisfy it yet:
 
 ```js
-const COMPOSITION_PENDING = new Set(['shopping.js', 'meals.js', 'settings.js']);
+export const COMPOSITION_PENDING = Object.freeze(['meals', 'settings', 'shopping']);
 ```
 
-That list lives in `test/test-frontend-audit.js`, and a second test fails if it
+That list lives in `test/composition-pending.js`, and `test/test-page-frame.js` fails if it
 grows. Migrating a page is therefore a deletion: remove the line, and the page is
 held to the same rules as the rest. Progress is visible in the guard rather than
 in a table that has to be kept honest by hand.

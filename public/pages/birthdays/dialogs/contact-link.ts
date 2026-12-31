@@ -3,17 +3,18 @@
  */
 
 import { api } from '/api.js';
-import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
+import { swapFieldsKeepingDirtyBase } from '/components/modal/index.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { t, getLocale } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { moduleAccess } from '/permissions.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.ts';
+import { isBirthdayKind } from '/shared/yearly-day-kinds.ts';
 import { state } from '../state.ts';
 import { mayChangeBirthday } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
-import type { Birthday } from '../types.ts';
+import type { Birthday, ImportCandidates } from '../types.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
 
@@ -41,10 +42,14 @@ export function mayLinkContacts(birthday: Partial<Birthday> | null) {
  * The hint says whether the date follows the contact: only an imported entry
  * nobody re-dated does (#2124), a link made here never does.
  */
-export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
+export function contactLinkFieldHtml(birthday: Partial<Birthday> | null, kind: unknown = birthday?.kind ?? 'birthday') {
+  const isBirthday = isBirthdayKind(kind);
   const current = birthday?.contact_id
     ? html`<option value=${String(birthday.contact_id)} selected>${birthday.contact_name || t('birthdays.contactSuggestLabel')}</option>`
     : nothing;
+  const hintKey = !isBirthday
+    ? 'birthdays.contactLinkHintYearlyDay'
+    : (birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint');
   return html`
     <div class="form-group" id="bd-contact-group">
       <label class="form-label" for="bd-contact">${t('birthdays.contactLinkLabel')}</label>
@@ -52,36 +57,32 @@ export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
         <option value="">${t('birthdays.contactLinkNone')}</option>
         ${current}
       </select>
-      <p class="form-hint" id="bd-contact-hint">${t(birthday?.contact_id && birthday.date_follows_contact ? 'birthdays.contactLinkHintFollows' : 'birthdays.contactLinkHint')}</p>
+      <p class="form-hint" id="bd-contact-hint">${t(hintKey)}</p>
     </div>`;
 }
 
 /**
- * Reicht die verknuepfbaren Kontakte nach: jeder, der noch keinen Geburtstag
- * traegt, dazu der eigene. Die Kandidatenliste des Imports kennt beides
- * (`already_imported`, auch fuer Kontakte ohne Datum). Nachgereichte
- * Optionen sind keine Eingabe - der Tausch laeuft deshalb ueber
- * `swapFieldsKeepingDirtyBase`, sonst fragte das Schliessen nach Aenderungen,
- * die niemand gemacht hat. Gibt es nichts zu verknuepfen, faellt das Feld weg.
- * Ein Fehler beim Laden laesst die Auswahl stehen, wie sie ist.
+ * Re-renders contact link options from fetched candidates. Birthdays exclude
+ * contacts that already have a birthday; non-birthday yearly days may link to
+ * any contact (#3789).
  */
-export async function fillContactLinkOptions(panel: HTMLElement, select: HTMLSelectElement, birthday: Birthday | null) {
-  let candidates;
-  try {
-    candidates = (await api.get('/birthdays/import/candidates')).data ?? {};
-  } catch {
-    return;
-  }
+export function applyContactLinkOptions(
+  panel: HTMLElement,
+  select: HTMLSelectElement,
+  candidates: ImportCandidates,
+  birthday: Birthday | null,
+  { allowAlreadyImported = false } = {},
+) {
   if (!select.isConnected) return;
   const current = birthday?.contact_id ?? null;
   const linkable = [...(candidates.withBirthday ?? []), ...(candidates.withoutBirthday ?? [])]
-    .filter((c) => !c.already_imported || c.id === current)
+    .filter((c) => allowAlreadyImported || !c.already_imported || c.id === current)
     .sort((a, b) => String(a.name).localeCompare(String(b.name), getLocale(), { sensitivity: 'base' }));
   swapFieldsKeepingDirtyBase(panel, () => {
-    if (!linkable.length && !current) {
-      select.closest('#bd-contact-group')?.remove();
-      return;
-    }
+    const group = select.closest<HTMLElement>('#bd-contact-group');
+    // Nothing to link hides the field. The rows below still run: a contact chosen
+    // for another kind of day would be sent from the hidden field (#4107).
+    if (group) group.hidden = !linkable.length && !current;
     // Die Wahl bleibt, solange es sie noch gibt - nach einer Absage (409,
     // Kontakt weg) faellt sie auf "Keiner".
     const keep = select.value;
@@ -95,6 +96,27 @@ export async function fillContactLinkOptions(panel: HTMLElement, select: HTMLSel
     select.replaceChildren(option('', t('birthdays.contactLinkNone')), ...linkable.map((c) => option(String(c.id), c.name)));
     select.value = stillThere ? keep : '';
   });
+}
+
+/**
+ * Reicht die verknuepfbaren Kontakte nach: jeder, der noch keinen Geburtstag
+ * traegt, dazu der eigene (fuer andere Jahrestage jeder Kontakt). Gibt es nichts
+ * zu verknuepfen, wird das Feld ausgeblendet.
+ */
+export async function fillContactLinkOptions(
+  panel: HTMLElement,
+  select: HTMLSelectElement,
+  birthday: Birthday | null,
+  { allowAlreadyImported = false } = {},
+): Promise<ImportCandidates | null> {
+  let candidates: ImportCandidates;
+  try {
+    candidates = (await api.get('/birthdays/import/candidates')).data ?? {};
+  } catch {
+    return null;
+  }
+  applyContactLinkOptions(panel, select, candidates, birthday, { allowAlreadyImported });
+  return candidates;
 }
 
 /**

@@ -20,9 +20,10 @@ import { withTx } from '../db/tx.ts';
 import { VISIBILITY_VALUES, visibleWhere } from '../authorize/index.ts';
 import * as outbound from './calendar-outbound/index.js';
 import { backToLocal } from './calendar-prune.js';
+import { withoutNamed } from './birthday-people.ts';
 import { setEventAssignments } from './event-assignments.ts';
 import { appleCredentials } from './apple-credentials.js';
-import { storeImportedExceptions } from './imported-occurrence-key.js';
+import { startReread, storeImportedExceptions } from './imported-occurrence-key.js';
 import { rekeySeriesAfterUpdate } from './calendar-occurrence-overrides.js';
 import { householdTimeZone } from '../utils/timezone.js';
 import { collectionUrlOf, sameObjectAddress } from '../utils/caldav-client.js';
@@ -297,8 +298,10 @@ export function keepExceptions(conn, eventId, ev) {
   if (!ev.rrule || !ev.exdates?.length) return;
   withTx(conn, () => {
     const here = readEvent(conn, eventId);
+    // Steht der Start hier noch in der Lesart bis #4086, gehoeren die Schluessel zu ihr.
+    const { dtstart: start, dtend: end } = startReread(here, ev) ? ev.formerTimes : ev;
     const there = {
-      ...here, start_datetime: ev.dtstart, end_datetime: ev.dtend, all_day: ev.allDay ? 1 : 0,
+      ...here, start_datetime: start, end_datetime: end, all_day: ev.allDay ? 1 : 0,
       recurrence_rule: ev.rrule, tzid: ev.tzid ?? null,
     };
     const setClock = conn.prepare('UPDATE calendar_events SET start_datetime = ?, end_datetime = ?, all_day = ?, recurrence_rule = ?, tzid = ? WHERE id = ?');
@@ -356,8 +359,11 @@ function followSeries(conn, series, { mayWidenAttachment }) {
   // Von weit nach eng geordnet. Hier wird geschrieben, wer es sehen soll,
   // nicht entschieden, wer es sehen darf.
   const level = (/** @type {any} */ row) => VISIBILITY_VALUES.indexOf(row.visibility);
-  const people = /** @type {any[]} */ (conn.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').all(series.id))
-    .map((row) => row.user_id);
+  // Ohne die, die nur ein Geburtstag nennt (#2233): am Vorkommen gäbe ihnen die Zuweisung ein Recht.
+  const people = withoutNamed(conn, series.id, /** @type {any[]} */ (
+    conn.prepare('SELECT user_id FROM event_assignments WHERE event_id = ?').all(series.id)
+  ).map((row) => row.user_id));
+  const primary = series.assigned_to == null ? null : (withoutNamed(conn, series.id, [series.assigned_to])[0] ?? people[0] ?? null);
   for (const row of occurrencesAnywhere(conn, series)) {
     const narrowed = !everyoneSees(conn, row.id);
     const chosen = !!row.user_modified && narrowed;
@@ -366,7 +372,7 @@ function followSeries(conn, series, { mayWidenAttachment }) {
     if (ownChoice || (open && !narrowed)) continue;
     conn.prepare('UPDATE calendar_events SET created_by = ? WHERE id = ?').run(series.created_by, row.id);
     conn.prepare('UPDATE calendar_events SET visibility = ?, assigned_to = ? WHERE id = ?')
-      .run(series.visibility, open ? row.assigned_to : series.assigned_to, row.id);
+      .run(series.visibility, open ? row.assigned_to : primary, row.id);
     if (!open) setEventAssignments(conn, row.id, people, { mayWidenAttachment, previous: { visibility: row.visibility } });
   }
 }

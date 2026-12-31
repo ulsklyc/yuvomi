@@ -12,7 +12,7 @@ import { navigate } from '/shell/navigation.ts';
 import { elementsOf, type Markup } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { dateTimeText } from '/utils/date-format.ts';
-import { confirmModal } from '/components/modal.js';
+import { confirmModal } from '/components/modal/index.ts';
 import { withBusy } from '/utils/tactile.ts';
 import { buildAssigneeMenu } from '/settings/assignee-menu.ts';
 import { createInlineError } from '/settings/components.ts';
@@ -169,7 +169,7 @@ export function buildCalendarAssigneeMenu({ source, externalId, currentIds, host
 export function providerCard({ id, name, legacy = false }: { id: string; name: string; legacy?: boolean }, body: Markup): HTMLElement {
   const [card] = elementsOf(html`<div class="settings-card settings-provider" id="${id}-panel"
     ><div class="settings-provider__header"
-      ><h4 class="settings-provider__name">${name}</h4
+      ><h3 class="settings-provider__name">${name}</h3
       >${legacy
         ? html`<span class="badge badge--warning settings-provider__badge settings-legacy-badge">${t('settings.legacy')}</span>`
         : html`<span class="badge badge--neutral settings-provider__badge">${t('settings.providerSpecific')}</span>`

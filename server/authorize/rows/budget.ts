@@ -214,6 +214,7 @@ export function maskBudgetEntry<T extends BudgetRow>(row: T, viewerId: unknown, 
   delete masked.documents;
   delete masked.inventory_items;
   delete masked.recurrence_rule;
+  delete masked.series_start_date;
   // Eine Darlehensrate ist dieselbe Art Verknuepfung: Titel und Partner des
   // Darlehens nennen den Zweck woertlich, die IDs fuehren zu ihm. Eine Rate
   // erbt die Stufe ihres Darlehens, laesst sich aber einzeln auf

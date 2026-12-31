@@ -22,7 +22,7 @@ import { appStylesheets } from './page-golden.js';
 process.env.DB_PATH = process.env.DB_PATH || ':memory:';
 
 const MODULE = '/components/detail-view/index.js';
-const MODAL = '/components/modal.js';
+const MODAL = '/components/modal/index.js';
 const FOCUS = '/components/dialog-focus.js';
 const MARKUP = '<img src=x onerror="window.__xss=1">&amp;';
 const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';

@@ -357,6 +357,13 @@
                       Kategorien verwalten
                     </span>
                   </button>
+                  <button class="popover-menu__item" id="budget-import-csv" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="upload">
+                    </i>
+                    <span>
+                      CSV importieren
+                    </span>
+                  </button>
                   <a class="budget-csv-export popover-menu__item" href="/api/v1/budget/export?month=2026-03&amp;scope=mine" role="menuitem">
                     <i aria-hidden="true" class="icon-md" data-lucide="download">
                     </i>
@@ -612,7 +619,7 @@
             *
           </span>
         </label>
-        <yuvomi-datepicker class="ydp" id="bt-date" type="date" value="2026-03-02">
+        <yuvomi-datepicker class="ydp" id="bt-date" required type="date" value="2026-03-02">
           <div class="ydp__fields">
             <div class="ydp__sub ydp__sub--date">
               <input :value="02.03.2026" aria-invalid="false" aria-label="Datum *" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="TT.MM.JJJJ" type="text">
@@ -650,7 +657,7 @@
                 *
               </span>
             </label>
-            <select class="form-input" id="bt-category">
+            <select class="form-input" id="bt-category" required>
               <option disabled value>
                 Kategorie wählen
               </option>
@@ -686,6 +693,9 @@
           <div class="form-group" id="bt-subcategory-group">
             <label class="form-label" for="bt-subcategory">
               Unterkategorie
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
             </label>
             <select class="form-input" id="bt-subcategory" required>
               <option :selected disabled value>
@@ -708,9 +718,6 @@
           <div class="form-group">
             <label class="form-label" for="bt-visibility">
               Sichtbarkeit
-              <span aria-hidden="true" class="required-marker">
-                *
-              </span>
             </label>
             <select class="form-input" id="bt-visibility">
               <option :selected value="private">

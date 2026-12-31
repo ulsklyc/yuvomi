@@ -218,7 +218,7 @@ function validateOccurrenceMutationBody(
     if (result.error) errors.push('recurrence_rule is invalid.');
     else values.recurrence_rule = result.value;
   }
-  for (const field of ['all_day', 'countdown', 'visibility']) {
+  for (const field of ['all_day', 'countdown', 'is_marker', 'visibility']) {
     if (Object.hasOwn(body, field)) values[field] = body[field];
   }
   const assignments = validateOccurrenceAssignments(database, body.assigned_to);
@@ -414,7 +414,7 @@ function followingChanges(body: any, validated: any, targets: ReturnType<typeof 
   const changes: Record<string, any> = {};
   for (const field of [
     'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
-    'location', 'color', 'visibility', 'countdown', 'recurrence_rule',
+    'location', 'color', 'visibility', 'countdown', 'is_marker', 'recurrence_rule',
     'local_calendar_id',
   ]) {
     if (Object.hasOwn(body, field)) {
@@ -458,7 +458,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       const { values: validated } = mutation;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       const errors = vAttachment.error ? [...mutation.errors, vAttachment.error] : mutation.errors;
       if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
 
@@ -480,7 +480,7 @@ function registerOccurrenceUpdateRoute(router: any) {
       const changes: Record<string, any> = {};
       for (const field of [
         'title', 'description', 'start_datetime', 'end_datetime', 'all_day',
-        'location', 'color', 'visibility', 'countdown',
+        'location', 'color', 'visibility', 'countdown', 'is_marker',
       ]) {
         if (Object.hasOwn(req.body, field)) {
           changes[field] = validated[field];
@@ -594,7 +594,7 @@ function registerFollowingUpdateRoute(router: any) {
       const { caldavProvided, googleProvided, vCaldav, vGoogle, vOutlook } = targets;
       // Ein Anhang, den die Route nicht nehmen kann, ist eine 400 vor jedem
       // Hochladen und Schreiben (#2810); bis dahin warf parseAttachment (500).
-      const vAttachment = parseAttachment(req.body.attachment_data);
+      const vAttachment = parseAttachment(req.body.attachment_data, req.body.attachment_name);
       const errors = [
         ...mutation.errors,
         ...[vCaldav, vGoogle, vOutlook, vAttachment].filter(Boolean),

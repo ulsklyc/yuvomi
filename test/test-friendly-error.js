@@ -46,6 +46,7 @@ test('eine Absage mit bekanntem Grund behaelt ihren genaueren Satz', async () =>
     ['task_locked', 'tasks.errorLocked'],
     ['recipe_mirrored', 'recipes.errorMirrored'],
     ['csrf_invalid', 'common.errorFormExpired'],
+    ['cross_module_access', 'common.errorCrossModuleAccess'],
   ]) {
     assert.equal(REFUSAL_MESSAGES.get(reason), key);
     // So kommt der Fehler aus api.js: message und data.error tragen schon den Satz.
@@ -57,7 +58,7 @@ test('eine Absage mit bekanntem Grund behaelt ihren genaueren Satz', async () =>
 
 test('ein unbekannter Grund reicht nie den Satz des Servers durch', async () => {
   const { unhandledErrorSentence } = await load();
-  for (const reason of ['some_future_reason', 'cross_module_access', '__proto__', 'constructor', 'toString', '', 7, null]) {
+  for (const reason of ['some_future_reason', '__proto__', 'constructor', 'toString', '', 7, null]) {
     const text = 'A sentence this client has never seen.';
     assert.equal(
       unhandledErrorSentence({ status: 403, message: text, data: { error: text, code: 403, reason } }),
@@ -164,7 +165,7 @@ test('errorSentence: Absage, Offline und Restore sagen ihren eigenen Satz', asyn
     assert.equal(errorSentence(answer(403, SERVER_TEXT, reason)), key, reason);
   }
   // Eine Absage ohne Satz zu ihrem Grund: der eine allgemeine Satz der Absage.
-  assert.equal(errorSentence(answer(403, SERVER_TEXT, 'cross_module_access'), 'shopping.duplicateError'), 'common.errorNoPermission');
+  assert.equal(errorSentence(answer(403, SERVER_TEXT, 'display_account'), 'shopping.duplicateError'), 'common.errorNoPermission');
   assert.equal(errorSentence(answer(403, SERVER_TEXT)), 'common.errorNoPermission');
   assert.equal(errorSentence({ status: 0 }), 'common.errorOfflineMutation');
   assert.equal(errorSentence(answer(503, SERVER_TEXT, 'restore_in_progress')), 'common.errorRestoreInProgress');
@@ -268,8 +269,10 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
   // dass eine ECHTE Antwort sie traegt, misst test:recipes-errors.
   const recipesServer = ['../server/routes/recipes.js', '../server/routes/meals.js'].map(read).join('\n');
   // Die Abos ebenso; dass eine ECHTE Antwort sie traegt, misst
-  // test:subscriptions-errors.
-  const subscriptionsServer = read('../server/routes/subscriptions.js');
+  // test:subscriptions-errors, bei den frueheren Zahlungen (#1056)
+  // test:subscription-history.
+  const subscriptionsServer = ['../server/routes/subscriptions.js', '../server/routes/subscription-helpers.ts', '../server/routes/subscription-history.ts']
+    .map(read).join('\n');
   // Inventar, Notizen, Kontakte und Geburtstage ebenso (dazu die Dienste, die
   // den Grund an ihre Route zurueckgeben); dass eine ECHTE Antwort ihn traegt,
   // misst test:inventory-notes-errors.
@@ -317,6 +320,9 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // eine Pruefung steht im Dienst, die Erinnerungsliste in ihrer Route; die
     // echte Antwort misst test:sync-default-assignees.
     '../server/services/default-assignees.js', '../server/routes/calendar/caldav.js',
+    // Wie der letzte Lauf eines CalDAV-Kontos ausging (#3530), in der 200-Antwort;
+    // die echte Antwort misst test:caldav.
+    '../server/services/caldav-outcome.js',
     // Toasts der Einstellungen (#1909). Abo-Quelle und Stichwort misst
     // test:sync-default-assignees bzw. test:tasks-errors, Outlook
     // test:calendar-routes, Mitglied entfernen test:user-deactivation.
@@ -351,10 +357,15 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // follow-up 5b): the answer is built in the service; the real answers
     // measure test:shopping-routes, test:meals-routes and test:recipes-routes.
     '../server/services/kitchen-handover.js',
+    // Generic schema.org JSON-LD recipe URL importer (#1890); the real answers
+    // measure test/test-recipe-url-import.js.
+    '../server/services/recipe-url-import.js',
     // A changed occurrence of a synced series (#3760): refused where the
     // deletion is queued; the real answer measures test:synced-series-object.
     '../server/services/calendar-outbound/queue.js',
-  ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
+  ].map(read).join('\n')
+    .replace(/RecipeUrlImportError\([^)]*?,\s*\d+,\s*'([a-z_]+)'/g, "reason: '$1'")
+    .replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
     // A reason the request schema names (`x-reason`, #2810): since group 2A
     // step (b) the address checks of the recipe providers stand only there.
     // The real answer, with `fields`, measures test:recipe-provider-routes.
@@ -397,6 +408,7 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'documents_folder_not_found', 'documents_selected_folder_not_found', 'documents_document_not_found',
     'dms_account_not_found', 'dms_document_not_found',
     'recipes_recipe_not_found', 'recipes_ingredient_not_found', 'recipes_selected_pantry_item_not_found',
+    'pantry_target_not_found',
     'meals_selected_recipe_not_found',
     'subscriptions_subscription_not_found', 'subscriptions_category_not_found', 'subscriptions_payment_method_not_found',
     'subscriptions_selected_category_not_found', 'subscriptions_selected_payment_method_not_found',
@@ -419,7 +431,8 @@ test('isGone: nur die bekannten "gibt es nicht mehr"-Gruende, nie der blanke Sta
     'rewards_money_account_not_found', 'rewards_money_plan_not_found',
     'quick_links_link_not_found',
     'recipe_providers_account_not_found',
-    'calendar_calendar_not_found', 'calendar_event_not_found', 'calendar_selected_calendar_not_found',
+    'calendar_calendar_not_found', 'calendar_event_not_found', 'calendar_comment_not_found',
+    'calendar_selected_calendar_not_found',
     'caldav_account_not_found', 'outlook_account_not_found',
     'displays_display_not_found', 'displays_device_not_found',
   ].sort());
@@ -742,6 +755,7 @@ test('die Faelle der Einstellungen haben ihren Satz, und die Toasts sagen ihn (#
     ['members_username_invalid', 'settings.memberErrorUsernameInvalid'],
     ['members_username_taken', 'settings.memberErrorUsernameTaken'],
     ['members_member_not_found', 'settings.memberErrorGone'],
+    ['account_already_active', 'settings.memberAlreadyActiveError'],
     ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
     ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
     // SSO-Verknuepfung im Konto-Blatt (#1909); die echte Antwort misst

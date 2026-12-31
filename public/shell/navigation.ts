@@ -26,6 +26,8 @@ interface NavigationShell {
 const slot = shellSlot<NavigationShell>('navigation');
 
 export const registerNavigation = slot.register;
+/** For shared parts that also run without a router: null there (./slot.ts, peek). */
+export const peekNavigation = slot.peek;
 
 export const navigate: Navigate = (path, userOrPushState, pushState) => slot.get().navigate(path, userOrPushState, pushState);
 export const openSearch = (): void => slot.get().openSearch();

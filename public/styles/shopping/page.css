@@ -1,0 +1,536 @@
+/* Part of shopping.css, which lists the parts in cascade order. */
+@layer pages {
+/* --------------------------------------------------------
+ * Modul-Akzent
+ * -------------------------------------------------------- */
+.shopping-page {
+  /* Geteilter Küchen-Akzent, siehe --module-kitchen in tokens.css. */
+  --module-accent: var(--module-kitchen);
+}
+
+/* --------------------------------------------------------
+ * Seiten-Layout
+ * -------------------------------------------------------- */
+.shopping-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
+   * direkten Kindern. Die 720er-Lesespalte der Liste (unten) bleibt
+   * davon unberührt und sitzt weiterhin an derselben Stelle. */
+  /* overflow:clip inside overflow:auto (.app-content) triggers iOS WebKit blank-screen on scroll.
+   * overflow:hidden provides identical clipping without the compositor bug. */
+  overflow: hidden;
+}
+
+@media (min-width: 1024px) {
+  .shopping-page {
+    height: 100%;
+  }
+}
+
+/* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
+ * kitchen-tabs.css und gewann dort per Spezifitaet; in `pages`
+ * gewaenne `.shopping-page { height: 100% }` jede Spezifitaet, also steht die
+ * Regel jetzt bei ihrer Seite (Phase 4, Einkauf PR 2). */
+.has-kitchen-tabs .shopping-page {
+  height: calc(100% - var(--kitchen-tabs-height));
+}
+
+/* --------------------------------------------------------
+ * Listen-Tabs (horizontal scroll)
+ * -------------------------------------------------------- */
+.list-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* KONTEXTZEILE DES KUECHENKOPFS (Kopfregel mobil, 2026-09-26). Die Leiste
+   * steht im __center-Slot einer .page-toolbar und bringt deshalb weder Rand,
+   * Grund noch Seitenpolster mit - die Kopfzeile traegt alle drei, wie in den
+   * drei Geschwister-Tabs. Vorher war sie selbst die Zeile, mit eigenem Grund,
+   * eigener Unterkante und einem klebenden Menue am Ende. */
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Luft fuer den Fokusring: ein waagerechter Scroller clippt senkrecht mit.
+   * Der negative Rand gibt sie der Kopfzeile zurueck, die Hoehe bleibt. */
+  padding: var(--space-1);
+  margin: calc(-1 * var(--space-1));
+}
+
+.list-tabs-bar::-webkit-scrollbar { display: none; }
+
+/* KEIN GLYPH VOR DEN KAPSELN: ein nicht tippbares `list`-Zeichen davor sieht aus
+ * wie ein Menue (A4, P3). Die Kapseln sagen selbst, dass sie Listen sind, und
+ * die Kopfzeile grenzt sie von der Kuechen-Leiste ab. */
+
+.list-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1.5px solid var(--color-border);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  /* Benannt statt `all`: der Chip wechselt auf Hover und im Aktivzustand genau
+   * diese drei. `all` zieht implizit auch Layout-Properties mit - im Modul wurden
+   * sonst 0 animierte Layout-Properties gemessen, diese drei Stellen waren die
+   * einzige Lücke in der Zusage (Critique 2026-07-30). */
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  min-height: var(--target-base);
+}
+
+/* Die Listen-Kapseln stehen im Kopf neben "..." und "+ Artikel" - am Zeiger
+ * ab 1024px dieselben 40px wie ihre Nachbarn (R22, D8; vorher 44). */
+@media (min-width: 1024px) and (hover: hover) {
+  .list-tab {
+    min-height: var(--target-md);
+  }
+}
+
+.list-tab:hover:not(.list-tab--active) {
+  border-color: var(--color-text-secondary);
+  color: var(--color-text-primary);
+}
+
+/* Aktive Liste: Modul-Akzent GEFÜLLT - die eine Segment-Sprache der Shell
+ * (DESIGN.md „Segmented Controls", Muster .sub-tab--active). Die
+ * Listen-Auswahl steht direkt unter der Küchen-Tab-Leiste, die seit dem
+ * HIG-Rollout gefüllt ist; eine 14 %-Tönung darunter las sich als zweiter,
+ * schwächerer Zustandsbegriff für dieselbe Handlung.
+ *
+ * Die ~3.5:1 aus dem Absatz darüber galten vor den Familientönen (v2.1.0):
+ * heute hält selbst der rohe Ton 5.04:1 hell und 4.82:1 dunkel, die
+ * --tint-ink-Mischung 7.37:1 / 6.61:1. Der Ton darf deshalb wieder Tinte sein,
+ * und der Zustand kommt aus der erhabenen Pille (tokens.css, Abschnitt 6c).
+ *
+ * SEIT R24 (E3) DIE FLAECHE DES AKTIVEN REITERS: die Listen-Kapseln sind
+ * Reiter (welche Liste), keine Ansichtswahl, und stehen direkt unter der
+ * Kuechen-Leiste - dort trug der aktive Reiter jetzt die getoente Kapsel, die
+ * Liste darunter noch den weissen Daumen mit Ring. Zwei Zustandsbilder
+ * uebereinander fuer dieselbe Frage. Jetzt dieselbe getoente Kapsel ohne Ring
+ * (sub-tabs.css, `.sub-tab--active`). */
+.list-tab--active {
+  background-color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-state), transparent);
+  box-shadow: none;
+  border-color: transparent;
+  color: color-mix(in srgb, var(--module-accent, var(--color-accent)) var(--tint-ink), var(--color-text-primary));
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Neutrale Marke auf der getoenten Kapsel - gleiche Rechnung wie
+ * .sub-tab--active .sub-tab__badge (R24, E3): eine Toenung auf der Toenung
+ * naennte den Modulton zweimal blass. Die fruehere Umkehr (weiss auf Vollton)
+ * waere eine weisse Marke auf heller Flaeche. */
+.list-tab--active .list-tab__count {
+  background-color: var(--color-fill-well);
+  color: var(--color-text-primary);
+}
+
+.list-tab__count {
+  background-color: color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: var(--radius-full);
+  padding: var(--space-px) var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.list-tab__new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--target-base);
+  height: var(--target-base);
+  border-radius: var(--radius-full);
+  border: 1.5px dashed var(--color-border);
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+  min-height: var(--target-lg);
+}
+
+/* DESKTOP-KOPF AUF DEM REFERENZMASS (Critique 2026-09-26, R1-Folge). Seit
+ * die Listenleiste im __center-Slot des Kuechenkopfs steht, bestimmt ihr
+ * hoechstes Kind die Zeile: der Neu-Knopf mit 48px machte den Einkaufskopf 4px
+ * hoeher als Essensplan, Rezepte, Vorrat und Dokumente (Zeile 73 statt 69px),
+ * und er stand als 44x48-Oval neben 44px-Kapseln. Am Desktop hat er die Hoehe
+ * der Kapseln; mobil bleibt die Touch-Hoehe. */
+@media (min-width: 1024px) {
+  .list-tab__new {
+    min-height: var(--target-base);
+  }
+}
+
+/* Am Zeiger mit den Kapseln auf --target-md (R22, D8, Regel bei `.list-tab`). */
+@media (min-width: 1024px) and (hover: hover) {
+  .list-tab__new {
+    width: var(--target-md);
+    height: var(--target-md);
+    min-height: var(--target-md);
+  }
+}
+
+.list-tab__new:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* Aktionen der GEWAEHLTEN Liste: das Werkzeugmenue im __actions-Slot des
+ * Kopfs (`.page-tools-btn`, utils/popover-menu.ts), zu dem auch das Umbenennen
+ * gehoert - den Namen traegt der aktive Chip, einen eigenen Listenkopf gibt es
+ * nicht (Keine-sichtbare-Titelwiederholung-Regel, DESIGN.md). Der Traeger
+ * selbst ist nur ein Flex-Rahmen, damit der Router den Primaerknopf daneben
+ * andocken kann, ohne ihn hinauszuwerfen. */
+.shopping-tools {
+  display: flex;
+  align-items: center;
+}
+
+.shopping-tools:empty {
+  display: none;
+}
+
+/* --------------------------------------------------------
+ * Übernahme-Dialog „Einkauf → Vorrat"
+ * -------------------------------------------------------- */
+
+.pantry-transfer__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+.pantry-transfer__intro {
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.pantry-transfer__mode-btn {
+  flex: 0 0 auto;
+}
+
+.pantry-step {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pantry-step__header {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pantry-step__progress {
+  font-size: var(--type-secondary);
+  color: var(--color-text-secondary);
+}
+
+.pantry-step__item-name {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pantry-step__item-raw {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+}
+
+.pantry-step__split-status {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-fill-well);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-step__fields {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.pantry-step__qty {
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-step__candidates {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-height: min(38vh, 300px);
+  overflow-y: auto;
+}
+
+.pantry-step__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+@media (hover: hover) {
+  .pantry-step__option:hover {
+    background: var(--color-surface-hover);
+  }
+}
+
+.pantry-step__option--selected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-raised);
+}
+
+.pantry-step__option--mismatch {
+  border-style: dashed;
+}
+
+.pantry-step__radio {
+  margin-top: var(--space-1);
+  flex-shrink: 0;
+  accent-color: var(--color-accent);
+}
+
+.pantry-step__option-main {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.pantry-step__option-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pantry-step__option-name {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.pantry-step__option-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-step__badge {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-fill-well);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.pantry-step__badge--warn {
+  background: var(--color-danger-light);
+  color: var(--color-danger-ink);
+}
+
+.pantry-step__empty {
+  margin: 0;
+  padding: var(--space-2) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary);
+}
+
+.pantry-step__rows {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pantry-step__location-group,
+.pantry-step__expires-field {
+  margin: 0;
+}
+
+.pantry-step__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--type-secondary);
+}
+
+.pantry-step__midsplit-body {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.pantry-step__midsplit-footer {
+  flex-wrap: wrap;
+}
+
+.pantry-transfer__list {
+  margin: var(--space-2) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  /* Lange Einkäufe scrollen im Dialog statt ihn über den Bildschirm zu treiben;
+   * Kopf, Lagerort-Auswahl und Fußzeile bleiben dadurch immer erreichbar. */
+  max-height: min(46vh, 380px);
+  overflow-y: auto;
+}
+
+/* Name | Menge | Einheit | Lagerort auf einer Zeile, solange der Dialog sie
+ * traegt; darunter steht der Name allein oben und die drei Felder teilen sich
+ * die zweite Zeile (R23, D3: der Lagerort kam als viertes Feld dazu). Gefragt
+ * wird die Breite der LISTE, nicht die des Viewports - die massgebliche Breite
+ * ist die des Modals. Ein Raster statt Umbruch: mit vier Feldern brach die
+ * Flex-Zeile auf einem Telefon dreizeilig und jede Zeile anders. */
+.pantry-transfer__list {
+  container-type: inline-size;
+  container-name: pantry-transfer;
+}
+
+.pantry-transfer__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 8rem) minmax(0, 10rem);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@container pantry-transfer (max-width: 34rem) {
+  .pantry-transfer__row {
+    grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1.3fr);
+    row-gap: var(--space-1);
+  }
+
+  .pantry-transfer__name {
+    grid-column: 1 / -1;
+  }
+
+  /* Zwischen zwei Artikeln mehr Luft als zwischen Name und Feldern derselben
+   * Zeile - sonst liest sich der Name als Ueberschrift der Felder darueber. */
+  .pantry-transfer__row + .pantry-transfer__row {
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+}
+
+.pantry-transfer__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pantry-transfer__qty {
+  font-variant-numeric: tabular-nums;
+}
+
+.shopping-import-meals-form {
+  display: grid;
+  /* Feldtakt des Dialogs (layout.css "EIN FELDTAKT IM DIALOG"). */
+  gap: var(--space-4);
+}
+
+/* Zutaten zum Abwaehlen (#3792). Der Dialog rollt, nicht die Liste. */
+.shopping-import-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopping-import-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target-base);
+  cursor: pointer;
+}
+
+.shopping-import-row input {
+  flex: none;
+  width: var(--space-5);
+  height: var(--space-5);
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.shopping-import-items__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.shopping-import-items__quantity {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.shopping-import-items__usual {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.shopping-usual {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.shopping-usual-form {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.shopping-usual-form .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shopping-usual-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shopping-usual-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+}
+
+.shopping-usual-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.shopping-usual__empty {
+  margin: 0;
+}
+}

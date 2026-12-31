@@ -368,6 +368,7 @@ export interface HealthHooks {
   reloadMeds: (() => Promise<void>) | null;
   renderMedsShell: (() => void) | null;
   reloadLabs: (() => Promise<void>) | null;
+  refreshLabs: (() => Promise<void>) | null;
   renderLabsShell: (() => void) | null;
   reloadActivity: (() => Promise<void>) | null;
   renderActivityShell: (() => void) | null;
