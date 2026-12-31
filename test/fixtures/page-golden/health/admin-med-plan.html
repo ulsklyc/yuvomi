@@ -1243,9 +1243,12 @@
                   <label class="form-label" for="sched-dose">
                     Dosis
                   </label>
-                  <input :value class="form-input" id="sched-dose" inputmode="decimal" min="0" step="any" type="number">
+                  <input :value aria-describedby="sched-dose-hint" class="form-input" id="sched-dose" inputmode="decimal" min="0" step="any" type="number">
                 </div>
               </div>
+              <p class="form-hint" id="sched-dose-hint">
+                Vom Bestand geht nur die Dosis ab. Ohne Angabe bleibt der Bestand unverändert.
+              </p>
               <div class="form-field">
                 <span class="form-label">
                   Wochentage
