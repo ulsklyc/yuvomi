@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { openTransferDialog, transferFields, wireTransferForm } from './transfer.ts';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.ts';
 import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.ts';
-import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal/index.ts';
 import { reportFieldErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { html, nothing } from 'lit-html';
@@ -195,7 +195,7 @@ export function openBudgetModal({ mode, entry = null, initialType = '', period =
         * standen sofort offen, 36 % unter dem Falz, und der Fokus begann beim
         * Titel. Eine Buchung beginnt mit dem Betrag - er steht zuerst, gross
         * und mit Ziffern gleicher Breite, und bekommt den Erstfokus (das erste
-        * Feld des Dialogs, components/modal.js). Dann Titel, Kategorie, Datum
+        * Feld des Dialogs, components/modal/). Dann Titel, Kategorie, Datum
         * und - wo es Konten gibt - das Konto (R21). Was selten gesetzt wird
         * (Sichtbarkeit, Zustaendige, Serie, Belege), steht hinter „Weitere
         * Angaben" - beim Bearbeiten offen, sobald eines davon einen Wert traegt. */ nothing}

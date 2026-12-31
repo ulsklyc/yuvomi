@@ -4,9 +4,11 @@
  */
 
 import { todayKey as householdToday } from '../date.ts';
-import { periodDateRange, reconstructCycles } from './phases.ts';
+import { periodDateRange } from './phases.ts';
 import { dayKey, daysBetween, sortPeriodsAsc, mean } from './stats.ts';
-import { DEFAULT_PERIOD, flowLevel, normalizeSymptomEntries } from './vocabulary.ts';
+import { cycleReader } from './symptoms.ts';
+import { DEFAULT_PERIOD, flowLevel } from './vocabulary.ts';
+import type { CycleReader } from './symptoms.ts';
 import type { CycleDayLog, CyclePeriod, CycleSettingsInput, SymptomEntry } from './vocabulary.ts';
 
 export interface PeriodFlowStats {
@@ -141,28 +143,23 @@ export const PAIN_SYMPTOM_VALUES: readonly string[] = Object.freeze(['cramps', '
  *
  * @param settings - cycle_settings-Zeile (für luteal_length).
  */
-export function painSummary(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday()): PainSummary | null {
+export function painSummary(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, todayKey: string = householdToday(), reader: CycleReader = cycleReader(dayLogs, periods, settings)): PainSummary | null {
   const isPainEntry = (entry: SymptomEntry) => PAIN_SYMPTOM_VALUES.includes(entry.key);
-  const painEntriesOf = (log: CycleDayLog | null | undefined) => normalizeSymptomEntries(log?.symptoms).filter(isPainEntry);
+  const { cycles, rows } = reader.history();
+  if (!rows.some((row) => row.symptoms.some(isPainEntry))) return null;
 
-  const hasAnyPain = (dayLogs || []).some((log) => painEntriesOf(log).length > 0);
-  if (!hasAnyPain) return null;
-
-  const cycles = reconstructCycles(periods, settings);
   const today = dayKey(todayKey);
 
   // Schmerztage je rekonstruiertem Zyklus (ein Set aus Datumsschlüsseln - ein
   // Tag mit mehreren Schmerz-Symptomen zählt trotzdem nur einmal).
   const painDaysByCycle = cycles.map(() => new Set<string>());
   const intensities: number[] = [];
-  for (const log of (dayLogs || [])) {
-    if (!log?.log_date) continue;
-    const entries = painEntriesOf(log);
+  for (const { dateKey, symptoms, oldest } of rows) {
+    if (dateKey === null) continue;
+    const entries = symptoms.filter(isPainEntry);
     if (!entries.length) continue;
     for (const e of entries) if (e.intensity != null) intensities.push(e.intensity);
-    const dk = dayKey(log.log_date);
-    const idx = cycles.findIndex((c) => daysBetween(c.cycleStart, dk) >= 0 && daysBetween(dk, c.nextStart) > 0);
-    if (idx >= 0) painDaysByCycle[idx].add(dk);
+    if (oldest) painDaysByCycle[oldest.index].add(dateKey);
   }
 
   // Laufender Zyklus = der letzte rekonstruierte (dessen `nextStart` bei einer
@@ -219,14 +216,14 @@ const MIN_AVG_INTENSITY_FOR_PEAK_PAIN_DAY = 2;
  *
  * @param settings - cycle_settings-Zeile (für luteal_length).
  */
-export function peakPainDay(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}): PeakPainDay | null {
-  const allCycles = reconstructCycles(periods, settings);
+export function peakPainDay(dayLogs: readonly CycleDayLog[] | null | undefined, periods: readonly CyclePeriod[] | null | undefined, settings: CycleSettingsInput = {}, reader: CycleReader = cycleReader(dayLogs, periods, settings)): PeakPainDay | null {
+  const { cycles, rows } = reader.history();
   // Der letzte Eintrag ist der laufende Zyklus (siehe Dokblock) - hier immer
   // ausgeschlossen, unabhaengig von "heute", weil diese Funktion rein aus der
   // Historie ableitet; der Aufrufer vergleicht das Ergebnis selbst gegen den
   // aktuellen Zyklustag.
-  const pastCycles = allCycles.slice(0, -1);
-  if (pastCycles.length < MIN_CYCLES_FOR_PEAK_PAIN_DAY) return null;
+  const pastCount = cycles.length - 1;
+  if (pastCount < MIN_CYCLES_FOR_PEAK_PAIN_DAY) return null;
 
   // Eimer je (Symptom, Zyklustag): gradierte Intensitaeten + welche Zyklen
   // (per Index) ueberhaupt beigetragen haben - Letzteres zaehlt VERSCHIEDENE
@@ -234,20 +231,17 @@ export function peakPainDay(dayLogs: readonly CycleDayLog[] | null | undefined, 
   // einmal normalisiert vor, siehe normalizeSymptomEntries()).
   const buckets = new Map<string, { intensities: number[]; cycleIdxs: Set<number> }>();
   let maxDay = 0;
-  for (const log of (dayLogs || [])) {
-    if (!log?.log_date) continue;
-    const dk = dayKey(log.log_date);
-    const cycIdx = pastCycles.findIndex((c) => daysBetween(c.cycleStart, dk) >= 0 && daysBetween(dk, c.nextStart) > 0);
-    if (cycIdx < 0) continue;
-    const day = daysBetween(pastCycles[cycIdx].cycleStart, dk) + 1;
+  for (const { symptoms, oldest } of rows) {
+    if (!oldest || oldest.index >= pastCount) continue;
+    const { day } = oldest;
     if (day > maxDay) maxDay = day;
-    for (const entry of normalizeSymptomEntries(log.symptoms)) {
+    for (const entry of symptoms) {
       if (!PAIN_SYMPTOM_VALUES.includes(entry.key) || entry.intensity == null) continue;
       const key = `${entry.key}|${day}`;
       let b = buckets.get(key);
       if (!b) { b = { intensities: [], cycleIdxs: new Set() }; buckets.set(key, b); }
       b.intensities.push(entry.intensity);
-      b.cycleIdxs.add(cycIdx);
+      b.cycleIdxs.add(oldest.index);
     }
   }
 

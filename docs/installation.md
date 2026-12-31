@@ -10,7 +10,7 @@ node tools/installer/install-server.js
 # Open http://localhost:8090
 ```
 
-Requires Node.js 24.12 or newer on the host. The browser-based wizard is fully localized (27 languages, auto-detected from your browser), detects your container engine (Docker or Podman) first, then configures your `.env` - including optional reverse-proxy/HTTPS, Single Sign-On (OIDC), and automatic backups - starts the container, and creates your admin account. The engine still runs the app itself.
+Requires Node.js 24.12 or newer on the host. The browser-based wizard is fully localized (28 languages, auto-detected from your browser), detects your container engine (Docker or Podman) first, then configures your `.env` - including optional reverse-proxy/HTTPS, Single Sign-On (OIDC), and automatic backups - starts the container, and creates your admin account. The engine still runs the app itself.
 
 ### CLI Installer (Linux / macOS)
 
@@ -19,7 +19,7 @@ git clone https://github.com/ulsklyc/yuvomi.git && cd yuvomi
 bash install.sh
 ```
 
-The script checks prerequisites, generates security keys, asks for the base URL your household will use, configures optional integrations (weather via Open-Meteo coordinates, calendars, document storage), starts the container (Docker or Podman — auto-detected), and creates your admin account. Like the web installer, it is fully localized in 27 languages and auto-detects yours from the shell environment (`LANG`/`LC_ALL`).
+The script checks prerequisites, generates security keys, asks for the base URL your household will use, configures optional integrations (weather via Open-Meteo coordinates, calendars, document storage), starts the container (Docker or Podman — auto-detected), and creates your admin account. Like the web installer, it is fully localized in 28 languages and auto-detects yours from the shell environment (`LANG`/`LC_ALL`).
 
 Running it again on an existing installation is safe, in two ways:
 
@@ -28,7 +28,7 @@ Running it again on an existing installation is safe, in two ways:
 
 > **Base URL.** The script asks for the absolute origin your household will open (default `http://<host>:<port>`) and writes it as `BASE_URL`. Behind a reverse proxy, enter the public address there — for example `https://yuvomi.example.com`. Without it the server sends no password-reset or invitation emails at all, because it deliberately does not trust the request's `Host` header.
 
-Force a specific language with `--lang` (one of `de en es fr it sv el ru tr zh zh-Hant ja ar hi pt-BR pt uk pl nl cs vi hu ko id fa fil nb`):
+Force a specific language with `--lang` (one of `de en es fr it sv el ru tr zh zh-Hant ja ar hi pt-BR pt uk pl nl cs vi hu ko id fa fil nb ca`):
 
 ```bash
 bash install.sh --lang de
@@ -244,7 +244,7 @@ node tools/installer/install-server.js
 
 #### 3. Open the Wizard
 
-Open your browser and navigate to **http://localhost:8090**. The wizard detects your browser language (27 languages supported), verifies that a container engine is available (Docker with Compose v2, or Podman with `podman compose` / `podman-compose`), and reports an existing `.env` file as well as a running container before you start. The **simple setup** sets the public address (`BASE_URL`) to this computer's private address on your home network, for example `http://192.168.1.20:3000`, so invitation and password-reset links and the app on your phones work on the home Wi-Fi; it skips Docker bridges and VPN tunnels when it looks for that address, and the summary screen lets you change it. When it finds none, it says plainly that Yuvomi is then reachable only on this computer (`http://localhost:3000`). When it finds an existing `.env`, the **simple setup is disabled** and you continue with the advanced setup: the simple path writes fixed values for host, port, `SESSION_SECURE` and `TRUST_PROXY`, which would silently downgrade an installation that already runs behind a reverse proxy. The advanced setup instead fills its fields with the values from your `.env` - port, public address, exposure, timezone, weather, email, sign-on, storage and the rest - so whatever you leave untouched is written back unchanged, a hand-tuned `TRUST_PROXY=2` included, and the review page lists those values instead of "not set up". Passwords, client secrets and keys are never sent to the browser: their fields stay empty with the note "Current value is kept", and the installer puts the existing line back when it saves. The wizard then guides you through:
+Open your browser and navigate to **http://localhost:8090**. The wizard detects your browser language (28 languages supported), verifies that a container engine is available (Docker with Compose v2, or Podman with `podman compose` / `podman-compose`), and reports an existing `.env` file as well as a running container before you start. The **simple setup** sets the public address (`BASE_URL`) to this computer's private address on your home network, for example `http://192.168.1.20:3000`, so invitation and password-reset links and the app on your phones work on the home Wi-Fi; it skips Docker bridges and VPN tunnels when it looks for that address, and the summary screen lets you change it. When it finds none, it says plainly that Yuvomi is then reachable only on this computer (`http://localhost:3000`). When it finds an existing `.env`, the **simple setup is disabled** and you continue with the advanced setup: the simple path writes fixed values for host, port, `SESSION_SECURE` and `TRUST_PROXY`, which would silently downgrade an installation that already runs behind a reverse proxy. The advanced setup instead fills its fields with the values from your `.env` - port, public address, exposure, timezone, weather, email, sign-on, storage and the rest - so whatever you leave untouched is written back unchanged, a hand-tuned `TRUST_PROXY=2` included, and the review page lists those values instead of "not set up". Passwords, client secrets and keys are never sent to the browser: their fields stay empty with the note "Current value is kept", and the installer puts the existing line back when it saves. The wizard then guides you through:
 
 - Basics - domain/IP, HTTP host port (`OIKOS_HTTP_PORT`), timezone (`TZ`, which pre-sets the household zone; that one is changeable later under Settings → Account → Appearance → Region), how Yuvomi is exposed (`SESSION_SECURE`, `TRUST_PROXY`) and the public address (`BASE_URL`). The exposure choice follows the host you enter, and the wizard rejects an `http://` address combined with enforced secure cookies - nobody could sign in to that combination. A public address without `http://` or `https://` is refused with a message instead of being silently replaced by the address derived from host and port. A timezone the browser does not recognise (`Europe/Berln`) is refused on the spot instead of silently falling back to UTC
 - Security key generation (`SESSION_SECRET`, `DB_ENCRYPTION_KEY`) — on a re-run, keys already present in your `.env` are kept rather than regenerated, so running the wizard again on a live installation cannot lock you out of your encrypted database
@@ -305,10 +305,10 @@ docker compose up -d
 
 Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or install on the host, not even Node.js; the image carries the built app.
 
-> **Pinning a version.** Every release is also published under its exact version (`2.103.0`, never
-> moved). Two tags move: `2.102` follows the latest patch of that minor, `main` the current
+> **Pinning a version.** Every release is also published under its exact version (`2.104.0`, never
+> moved). Two tags move: `2.104` follows the latest patch of that minor, `main` the current
 > development state. To pin production to a known-good release,
-> set `image: ghcr.io/ulsklyc/yuvomi:2.103.0` in your compose file and bump it
+> set `image: ghcr.io/ulsklyc/yuvomi:2.104.0` in your compose file and bump it
 > deliberately; `latest` always points at the newest release.
 >
 > **Going back to an earlier release** is the same move in reverse: pin the previous tag and
@@ -324,7 +324,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > image you are about to run is one GitHub built from a release tag of this repository:
 >
 > ```bash
-> cosign verify ghcr.io/ulsklyc/yuvomi:2.103.0 \
+> cosign verify ghcr.io/ulsklyc/yuvomi:2.104.0 \
 >   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
 >   --certificate-identity-regexp '^https://github.com/ulsklyc/yuvomi/.github/workflows/docker-publish.yml@refs/tags/v'
 > ```
@@ -333,7 +333,7 @@ Docker pulls `ghcr.io/ulsklyc/yuvomi:latest` automatically. Nothing to build or 
 > anything else means the image is not one this repository released. The `main` tag is
 > signed too, under `refs/heads/main`, which the pattern above deliberately excludes. Tags
 > published before September 2026 carry no signature. Provenance and SBOM travel inside the
-> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.103.0 --format '{{ json .Provenance }}'`.
+> image: `docker buildx imagetools inspect ghcr.io/ulsklyc/yuvomi:2.104.0 --format '{{ json .Provenance }}'`.
 
 > **Verify a release tarball.** Releases from November 2026 on also carry the app as a tarball,
 > `yuvomi-<version>-dist.tar.gz` (one top-level folder `yuvomi-<version>/`), next to a
@@ -398,7 +398,7 @@ docker compose logs -f
 You should see output like:
 
 ```
-yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.103.0"}
+yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Server running on port 3000 | Version 2.104.0"}
 yuvomi  | {"ts":"...","level":"info","mod":"Yuvomi","msg":"Environment: production"}
 yuvomi  | {"ts":"...","level":"info","mod":"Sync","msg":"Auto-sync active every 15 minutes."}
 ```
@@ -640,7 +640,7 @@ All configuration happens in the `.env` file. The container reads these values o
 | `RATE_LIMIT_MAX_ATTEMPTS` | Max attempts per window and address on the credential routes: sign-in, the second factor, and password reset. An account also has a limit of its own, whatever address the attempts come from: 25 passwords and 10 second-factor codes in 15 minutes, or five and two times this value where that is more. "Forgot password" accepts 10 requests per name or address in 15 minutes, or two times this value where that is more | `5` | No |
 | `PASSKEYS_ENABLED` | `false` hides and disables passkeys. They also need an HTTPS origin in `BASE_URL` (`http://localhost` works for development); see [Passkeys](passkeys.md). | `true` | No |
 | `ENABLE_API_DOCS` | In production the `/docs` page returns `404` unless this is `true`; set to `true` to show it to signed-in admins. The OpenAPI document at `/api/v1/openapi.json` and `/openapi.json` stays available to signed-in admins either way. | `false` (`/docs` hidden) | No |
-| `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its `call_api_operation` bridge calls the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
+| `MCP_INTERNAL_BASE_URL` | Base URL the built-in MCP endpoint (`/mcp`) uses when its tools call the REST API back over loopback. Only needed when neither default reaches the app. | `BASE_URL`, otherwise `http://<BIND_ADDRESS>:<PORT>` (`127.0.0.1` while `BIND_ADDRESS` is unset) | No |
 
 Generate a secure `SESSION_SECRET`:
 
@@ -820,7 +820,9 @@ photos after five minutes without activity; each device can choose its own delay
 Account → This
 device**. The administration page can test the connection and
 open an immediate preview. An optional album UUID limits the selection; otherwise Yuvomi uses the
-whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions.
+whole accessible library. The Immich API key needs `asset.read` and `asset.view` permissions, also for an
+album; the user of the key needs access to it. A shared album shows the photos of everyone who
+added some.
 
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
@@ -1591,7 +1593,7 @@ A backup carries the encryption of the installation that wrote it, so a new inst
 Instead, restore with the old installation's key as the **backup key**:
 
 - **Settings → Household → Backup and restore:** upload the file. When it does not open with this installation's key, the dialog asks for the backup key - enter the old installation's `DB_ENCRYPTION_KEY` and restore again.
-- **API:** send the key as base64 of its UTF-8 bytes in the `X-Backup-Key` header of `POST /api/v1/backup/restore`. It is never read from the URL.
+- **API:** send the key as base64 of its UTF-8 bytes in the `X-Backup-Key` header of `POST /api/v1/backup/restore`. It is never read from the URL. The request needs a signed-in browser session with its CSRF token; an API token gets 403 with reason `browser_session_required`. For a script, use the CLI.
 - **CLI:** pass the key on stdin, never as an argument (it would show up in the process list):
 
   ```bash

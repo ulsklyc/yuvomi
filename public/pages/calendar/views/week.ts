@@ -13,9 +13,9 @@ import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';
 import { addDays, dayHeadingText, mobileWeekDays, startOfWeekOf } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
-import { bandSegments } from '../bands.ts';
+import { bandSegments, isMarkerEvent, markerBandSegments } from '../bands.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
-import { eventForChip, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
+import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
@@ -39,11 +39,12 @@ export function renderWeekView(container: HTMLElement) {
   // Mehrtaegige Termine laufen als EIN Band ueber ihre Spalten (bandSegments),
   // die Zellen darunter tragen nur noch, was an einem Tag steht.
   const band = bandSegments(days);
+  const markers = markerBandSegments(days);
   const alldayEvs: CalendarEvent[][] = days.map((d) =>
-    eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && !band.events.has(ev))
+    eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && !band.events.has(ev) && !markers.events.has(ev))
   );
   const timedEvs: CalendarEvent[][] = days.map((d) =>
-    eventsOnDay(d).filter((e: CalendarEvent) => !isAllDayLike(e))
+    eventsOnDay(d).filter((e: CalendarEvent) => !isAllDayLike(e) && !isMarkerEvent(e))
   );
   const layouts = timedEvs.map((events, i) => layoutOverlaps(events, days[i]));
   const schedule = days.map((d) => scheduleEntriesOnDay(d));
@@ -65,21 +66,52 @@ export function renderWeekView(container: HTMLElement) {
   // Zelle, die sie beruehren (`bandEvs`); erst aufgeklappt laufen sie wieder
   // als ein Band ueber ihre Spalten.
   const bandEvs: CalendarEvent[][] = days.map((d) => eventsOnDay(d).filter((ev: CalendarEvent) => isAllDayLike(ev) && band.events.has(ev)));
+  // Marker lanes fold the same way (#4098); in a cell they stand last, so that a
+  // folded cell shows an entry before it shows a thin line.
+  const markerEvs: CalendarEvent[][] = days.map((d) => eventsOnDay(d).filter((ev: CalendarEvent) => markers.events.has(ev)));
   const alldayCounts = days.map((d, i) => holidaysOnDay(d).length + scheduleChips[i].length
-    + waste[i].length + bandEvs[i].length + alldayEvs[i].length + tasksOnDay(d).length);
-  const alldayFolds = isMobile && (alldayCounts.some((n) => n > 1) || band.laneCount > 1);
+    + waste[i].length + bandEvs[i].length + alldayEvs[i].length + tasksOnDay(d).length + markerEvs[i].length);
+  const alldayFolds = isMobile && (alldayCounts.some((n) => n > 1) || band.laneCount + markers.laneCount > 1);
   const alldayOpen = alldayFolds && state.alldayExpanded;
-  const bandsFolded = alldayFolds && !alldayOpen;
-  const laneCount = bandsFolded ? 0 : band.laneCount;
-  const alldayMore = (n: number) => (alldayFolds && n > 1
-    ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${alldayOpen}"
-         aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
-    : '');
-  const alldayLabel = alldayFolds
-    ? `<button type="button" class="calendar-all-day-label calendar-all-day-label--toggle" data-allday-toggle aria-expanded="${alldayOpen}" style="grid-row:1 / -1">
-         <span>${t('calendar.allDayShort')}</span><i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
-       </button>`
-    : `<div class="calendar-all-day-label" style="grid-row:1 / -1">${t('calendar.allDayShort')}</div>`;
+  const alldayRowCount = (open: boolean) => (alldayFolds && !open ? 0 : band.laneCount + markers.laneCount) + 1;
+  // Folded and open are two drawings, not one with a class: a band is a lane of
+  // its own or an entry in each cell. The toggle draws the row again.
+  const alldayRowInner = (open: boolean) => {
+    const bandsFolded = alldayFolds && !open;
+    const markerLaneCount = bandsFolded ? 0 : markers.laneCount;
+    const cellRow = alldayRowCount(open);
+    const alldayMore = (n: number) => (alldayFolds && n > 1
+      ? `<button type="button" class="allday-more" data-allday-toggle aria-expanded="${open}"
+           aria-label="${esc(t('calendar.moreEvents', { count: n - 1 }))}">+${n - 1}</button>`
+      : '');
+    const alldayLabel = alldayFolds
+      ? `<button type="button" class="calendar-all-day-label calendar-all-day-label--toggle" data-allday-toggle aria-expanded="${open}" style="grid-row:1 / -1">
+           <span>${t('calendar.allDayShort')}</span><i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
+         </button>`
+      : `<div class="calendar-all-day-label" style="grid-row:1 / -1">${t('calendar.allDayShort')}</div>`;
+    return `
+        ${alldayLabel}
+        ${days.map((d, i) => `<div class="allday-col" style="grid-column:${i + 2};grid-row:1 / -1" aria-hidden="true"></div>`).join('')}
+        ${bandsFolded ? '' : markers.bands.map((seg) => renderWeekBand(seg, { marker: true })).join('')}
+        ${bandsFolded ? '' : band.bands.map((seg) => renderWeekBand(seg, { rowOffset: markerLaneCount })).join('')}
+        ${days.map((d, i) => `
+          <div class="allday-cell" style="grid-column:${i + 2};grid-row:${cellRow}">
+            ${holidaysOnDay(d).map((h) => `
+              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(holidayTitleText(h))}">
+                ${holidayLabelHtml(h)}
+              </div>
+            `).join('')}
+            ${scheduleChips[i].map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}
+            ${waste[i].map((occ) => renderWasteChip(occ)).join('')}
+            ${bandsFolded ? bandEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
+            ${alldayEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('')}
+            ${tasksOnDay(d).map((task) => renderTaskChip(task)).join('')}
+            ${bandsFolded ? markerEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
+            ${alldayMore(alldayCounts[i])}
+          </div>
+        `).join('')}
+      `;
+  };
 
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
@@ -101,25 +133,8 @@ export function renderWeekView(container: HTMLElement) {
         }).join('')}
       </div>
       <!-- Ganztägige Ereignisse -->
-      <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${laneCount + 1},auto);">
-        ${alldayLabel}
-        ${days.map((d, i) => `<div class="allday-col" style="grid-column:${i + 2};grid-row:1 / -1" aria-hidden="true"></div>`).join('')}
-        ${bandsFolded ? '' : band.bands.map(renderWeekBand).join('')}
-        ${days.map((d, i) => `
-          <div class="allday-cell" style="grid-column:${i + 2};grid-row:${laneCount + 1}">
-            ${holidaysOnDay(d).map((h) => `
-              <div class="allday-holiday" style="--holi-color:${esc(h.color)};--holi-ink:${esc(getReadableTextColor(h.color))}" title="${esc(h.name)}">
-                <span>${esc(h.name)}</span>
-              </div>
-            `).join('')}
-            ${scheduleChips[i].map((entry) => renderScheduleChip(entry, 'allday-holiday', { showFullRange: true, clickable: true })).join('')}
-            ${waste[i].map((occ) => renderWasteChip(occ)).join('')}
-            ${bandsFolded ? bandEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('') : ''}
-            ${alldayEvs[i].map((ev) => renderAllDayEvent(ev, d)).join('')}
-            ${tasksOnDay(d).map((task) => renderTaskChip(task)).join('')}
-            ${alldayMore(alldayCounts[i])}
-          </div>
-        `).join('')}
+      <div class="allday-row allday-row--week${alldayFolds ? ' allday-row--fold' : ''}${alldayOpen ? ' is-expanded' : ''}" style="display:grid;grid-template-columns:var(--cal-gutter-width) repeat(${colCount},1fr);grid-template-rows:repeat(${alldayRowCount(alldayOpen)},auto);">
+        ${alldayRowInner(alldayOpen)}
       </div>
       <div class="week-view__scroll page-scrollport" data-scroll-port="calendar-week" id="week-scroll">
         <div class="week-view__body">
@@ -180,12 +195,13 @@ export function renderWeekView(container: HTMLElement) {
     if (foldToggle) {
       state.alldayExpanded = !alldayRow.classList.contains('is-expanded');
       alldayRow.classList.toggle('is-expanded', state.alldayExpanded);
-      for (const btn of alldayRow.querySelectorAll<HTMLElement>('[data-allday-toggle]')) {
-        btn.setAttribute('aria-expanded', String(state.alldayExpanded));
-      }
-      // Die „+n"-Knoepfe verschwinden beim Aufklappen: der Fokus bleibt bei
-      // der Beschriftung, die die Zeile wieder zuklappt.
-      if (foldToggle.classList.contains('allday-more')) alldayRow.querySelector<HTMLElement>('.calendar-all-day-label--toggle')?.focus();
+      alldayRow.style.gridTemplateRows = `repeat(${alldayRowCount(state.alldayExpanded)},auto)`;
+      alldayRow.replaceChildren();
+      alldayRow.insertAdjacentHTML('beforeend', alldayRowInner(state.alldayExpanded));
+      if (window.lucide) lucide.createIcons({ el: alldayRow });
+      // The button that was pressed is gone, and an open row has no "+n": the
+      // focus goes to the caption, which folds the row again.
+      alldayRow.querySelector<HTMLElement>('.calendar-all-day-label--toggle')?.focus();
       return;
     }
     const taskChip = (e.target as Element).closest<HTMLElement>('.cal-task-chip');

@@ -112,6 +112,11 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Steht nach der Grundregel: bei gleichem Gewicht gewinnt die spaetere (`prefersInkText()`, utils/contrast.ts). */
+.perm-chip__avatar--ink {
+  color: var(--color-ink-on-bright);
+}
+
 .perm-chip__avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .perm-chip__badge {

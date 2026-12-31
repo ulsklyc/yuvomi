@@ -13,7 +13,7 @@ import { listToolDefinitions, callTool, ToolError } from './tools.js';
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 
 // Vom Server unterstützte MCP-Protokollversionen (neueste zuerst).
-const SUPPORTED_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0];
 
 const SERVER_INFO = { name: 'yuvomi', version: pkg.version };
@@ -32,6 +32,8 @@ function fail(id, code, message) {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
+/** @typedef {import('./tools.js').InternalPass} InternalPass */
+
 /**
  * Verarbeitet eine einzelne JSON-RPC-Nachricht.
  * @param {object} database - DB-Handle (better-sqlite3 oder node:sqlite)
@@ -39,8 +41,9 @@ function fail(id, code, message) {
  *           scopes?: readonly string[]|null, moduleAccess?: object|null, unresolved?: boolean }} actor - authentifizierter Akteur (server/authorize/)
  * @param {any}    body      - geparster Request-Body
  * @param {(err: Error) => void} [onInternalError] - Logging-Hook für interne Fehler
- * @param {{ requestHeaders?: object }} [requestContext] - Request-Kontext für die
- *        OpenAPI-Brücke (Auth-Header-Weiterleitung beim Loopback-Aufruf)
+ * @param {{ requestHeaders?: object, internalPass?: InternalPass }} [requestContext]
+ *        Request-Kontext für den Loopback-Aufruf: die Köpfe zum Weiterreichen, für eine
+ *        verbundene KI-App stattdessen der Einmal-Ausweis (server/oauth/internal-pass.ts)
  * @returns {Promise<object|null>} JSON-RPC-Antwort oder null (Notification)
  */
 async function handleMcpRequest(database, actor, body, onInternalError, requestContext = {}) {
@@ -92,7 +95,7 @@ async function handleMcpRequest(database, actor, body, onInternalError, requestC
         const args = (params && params.arguments) || {};
         try {
           const data = await callTool(
-            { db: database, actor, requestHeaders: requestContext.requestHeaders || {} },
+            { db: database, actor, requestHeaders: requestContext.requestHeaders || {}, internalPass: requestContext.internalPass },
             name,
             args,
           );

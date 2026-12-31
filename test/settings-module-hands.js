@@ -71,14 +71,14 @@ export function handsOf(sheet) {
 
   /** Opens another dialog while an answer is on its way. */
   async function openAnother() {
-    await sheet.page.evaluate("import('/components/modal.js').then(({ openModal }) => { openModal({ title: 'Meanwhile', content: '<p id=\"meanwhile\">open</p>' }); })");
+    await sheet.page.evaluate("import('/components/modal/index.js').then(({ openModal }) => { openModal({ title: 'Meanwhile', content: '<p id=\"meanwhile\">open</p>' }); })");
     await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #meanwhile'));
   }
   /** The other dialog still stands a moment later; closes it. */
   async function anotherStays() {
     await new Promise((resolve) => { setTimeout(resolve, 300); });
     assert.ok(await sheet.see('dialog[open] #meanwhile'), 'the open dialog stays');
-    await sheet.page.evaluate("import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))");
+    await sheet.page.evaluate("import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))");
     await dialogGone();
   }
 

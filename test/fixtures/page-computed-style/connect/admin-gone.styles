@@ -1,0 +1,151 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--form.connect-page
+    display: flex
+    box-sizing: border-box
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    row-gap: 12px
+    column-gap: 12px
+    div.page-toolbar.page-toolbar--narrow
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      ::after content: ""
+        box-sizing: border-box
+        min-height: auto
+        margin-left: -8px
+        flex-shrink: 0
+        flex-basis: max(0px, 100% - 720px)
+        user-select: none
+      h1.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+    div#connect-body.app-page__body.connect-body
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      padding-right: max(32px, 50% - 640px)
+      padding-left: max(32px, 50% - 640px)
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      row-gap: 12px
+      column-gap: 12px
+      div.empty-state
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        padding-top: 48px
+        padding-right: 24px
+        padding-bottom: 48px
+        padding-left: 24px
+        flex-direction: column
+        flex-shrink: 0
+        justify-content: center
+        align-items: center
+        row-gap: 12px
+        column-gap: 12px
+        text-align: center
+        i.empty-state__icon
+          display: block
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          padding-top: 16px
+          padding-right: 16px
+          padding-bottom: 16px
+          padding-left: 16px
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+          color: color(srgb 0.617647 0.507843 0.833333)
+          font-style: italic
+        h2.empty-state__title
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-top: 0px
+          margin-bottom: 0px
+          font-weight: 600
+          line-height: 19.36px
+        p.empty-state__description
+          box-sizing: border-box
+          min-width: auto
+          max-width: 280px
+          min-height: auto
+          margin-top: 0px
+          margin-bottom: 0px
+          color: rgb(99, 97, 91)
+          font-size: 15px
+          line-height: 22.05px
+        button.btn.btn--secondary.empty-state__cta
+          display: flex
+          min-width: auto
+          min-height: 40px
+          margin-top: 8px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          white-space: nowrap
+          cursor: pointer

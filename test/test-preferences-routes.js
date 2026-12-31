@@ -474,6 +474,8 @@ const C4_FIELDS = [
   { field: 'app_name', start: 'Haus Admin', member: 'Haus Mitglied', invalid: 'x'.repeat(101) },
   { field: 'housekeeping_payment_tasks', start: false, member: true, invalid: 'yes' },
   { field: 'calendar_default_duration', start: 45, member: 90, invalid: 4 },
+  // The switch that lets AI apps be connected (#4167).
+  { field: 'ai_connect_enabled', start: false, member: true, invalid: 'yes' },
 ];
 for (const { field, start, member, invalid } of C4_FIELDS) {
   test(`PUT ${field}: Mitglied -> 403 mit der Admin-Absage, der Wert bleibt (C4)`, async () => {

@@ -1,4 +1,5 @@
 import { op, jsonBody, idParam, withCaseReasons } from '../helpers.js';
+import { accepting, TEXT_OR_TEXTS } from '../lenient-query.js';
 import { PASSWORD_MAX } from '../../services/auth-fields.js';
 
 const TOO_MANY = { description: 'Too many attempts' };
@@ -156,6 +157,7 @@ function authSignInPaths() {
           + 'Not active until confirmed via /auth/2fa/enable. Fails with 409 if two-factor is already enabled.',
         responses: {
           200: { description: 'Secret, otpauth URI and QR code' },
+          403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'Two-factor authentication is already enabled' },
         },
       }),
@@ -171,6 +173,7 @@ function authSignInPaths() {
         responses: {
           200: { description: 'Recovery codes' },
           400: { description: `Invalid code, ${SCHEMA_REFUSAL}` },
+          403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'No pending setup, or already enabled' },
           429: TOO_MANY,
         },
@@ -297,6 +300,12 @@ function authOidcPaths() {
         tag: 'Auth',
         auth: false,
         description: 'Redirects the browser to the configured OIDC provider. State, nonce, and PKCE verifier are stored in the session.',
+        params: [accepting({
+          name: 'connect',
+          in: 'query',
+          description: 'Id of a connection request. The sign-in then ends at `/connect?request=<id>` instead of the start page, and the sign-in page keeps it as `connect` where the callback returns there. Anything else, or the parameter given twice, is ignored: the sign-in starts without it.',
+          schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{16,64}$' },
+        }, TEXT_OR_TEXTS)],
         responses: {
           302: { description: 'Redirect to OIDC provider' },
           404: { description: 'OIDC is not configured' },
@@ -310,6 +319,7 @@ function authOidcPaths() {
         tag: 'Auth',
         auth: false,
         description: 'Consumes the OIDC callback, validates state/nonce/PKCE, creates or finds the linked user, establishes a session, and redirects back to the app. '
+          + 'A sign-in started with `connect=<id>` redirects to /connect?request=<id>, and every /login address below carries `connect=<id>` as well. '
           + 'An identity without a linked account is matched by its verified email address against accounts not yet linked (split-expense guests excluded). '
           + 'It links only an account whose address nobody but an admin can have set: an account without a password (SSO-only) or an admin account. '
           + 'Two or more matching accounts redirect to /login?error=oidc_email_ambiguous; a single matching member account that has a password redirects to /login?error=oidc_link_required, and that member links SSO while signed in (POST /api/v1/auth/oidc/link/start). '
@@ -336,6 +346,7 @@ function authOidcPaths() {
         responses: {
           200: { description: 'The link is removed' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'The account no longer exists' },
           409: { description: 'Not linked, or the account has no password and would lose its only way in' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -567,7 +578,7 @@ function authInvitePaths() {
         summary: 'Accept an invitation and create the account',
         tag: 'Auth',
         auth: false,
-        description: 'Public endpoint, rate-limited, no CSRF: the token is the secret. Role and family role come from the invitation and cannot be raised through the request body. A new account with `family_role: child` that is not an administrator starts with the child defaults as member overrides: `budget` none, `housekeeping` and `waste` read, the capabilities `health_use_fasting`, `housekeeping_view_amounts`, `calendar_edit_others`, `notes_edit_others`, `inventory_edit_others`, `inventory_view_prices` and `tasks_reorder_family` none - only where the role profile is not already stricter. Existing accounts and a later change of the family role keep their rights. No session is established; the client redirects to the login page.',
+        description: 'Public endpoint, rate-limited, no CSRF: the token is the secret. Role and family role come from the invitation and cannot be raised through the request body. A new account with `family_role: child` that is not an administrator starts with the child defaults as member overrides: `budget` none, `housekeeping` and `waste` read, the capabilities `health_use_fasting`, `housekeeping_view_amounts`, `calendar_edit_others`, `notes_edit_others`, `inventory_edit_others`, `inventory_view_prices` and `tasks_reorder_family` none - only where the role profile is not already stricter - and `ai_connect` none in every case. Existing accounts and a later change of the family role keep their rights. No session is established; the client redirects to the login page.',
         requestBody: jsonBody('#/components/schemas/InviteAcceptRequest'),
         responses: {
           201: { description: 'Account created.' },
@@ -650,6 +661,7 @@ function authOwnAccountPaths() {
           200: { description: 'Password changed; the other sessions and signed-in devices of the account are ended, the calling one stays.' },
           400: { description: `A wrong \`current_password\` (\`reason: "wrong_password"\`), a new password shorter than 8 characters, ${SCHEMA_REFUSAL}` },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           429: { description: 'Too many attempts with a wrong `current_password` for this account; free again after 15 minutes at the latest' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
@@ -666,6 +678,7 @@ function authOwnAccountPaths() {
           200: { description: 'Successful response' },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           409: { description: 'The email address already belongs to another account (`reason: "email_in_use"`)' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
@@ -752,7 +765,7 @@ function authUserPaths() {
       post: op({
         summary: 'Create user',
         tag: 'Auth',
-        description: 'A new account with `family_role: child` that is not an administrator starts with the child defaults as member overrides: `budget` none, `housekeeping` and `waste` read, the capabilities `health_use_fasting`, `housekeeping_view_amounts`, `calendar_edit_others`, `notes_edit_others`, `inventory_edit_others`, `inventory_view_prices` and `tasks_reorder_family` none - only where the role profile is not already stricter. Existing accounts and a later change of the family role keep their rights.',
+        description: 'A new account with `family_role: child` that is not an administrator starts with the child defaults as member overrides: `budget` none, `housekeeping` and `waste` read, the capabilities `health_use_fasting`, `housekeeping_view_amounts`, `calendar_edit_others`, `notes_edit_others`, `inventory_edit_others`, `inventory_view_prices` and `tasks_reorder_family` none - only where the role profile is not already stricter - and `ai_connect` none in every case. Existing accounts and a later change of the family role keep their rights.',
         admin: true,
         stateChanging: true,
         requestBody: jsonBody('#/components/schemas/UserCreateRequest'),
@@ -778,6 +791,7 @@ function authUserPaths() {
           200: { description: 'User updated' },
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'No member with this ID (`reason: "members_member_not_found"`)' },
           409: { description: 'Username already taken' },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -836,6 +850,44 @@ function authUserPaths() {
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
           404: { description: 'User not found' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      }),
+    },
+    '/api/v1/auth/users/{id}/reactivate': {
+      post: op({
+        summary: 'Reactivate a deactivated user',
+        operationId: 'reactivateUser',
+        description: 'Brings a deactivated account back as a member and keeps `role: "member"` (even if the account was formerly an administrator). '
+          + 'Nothing that deactivation ended is restored automatically: sessions, API tokens, feed addresses, recovery codes, '
+          + 'push subscriptions, personal notification channels, unsent reminders, open invitations, pairing codes, personal DMS tokens, '
+          + 'outgoing health care grants, and paused pocket-money plans stay as they are, and cancelled money requests stay cancelled. '
+          + 'Incoming care grants where others care for this person remain in place. Existing sign-in credentials (password hash, '
+          + 'passkeys, authenticator secret, and SSO binding) were kept on deactivation and work again right away; an administrator can reset the password '
+          + 'afterwards via `PATCH /api/v1/auth/users/{id}`. Wall displays are managed under `/api/v1/displays` and answer 404 here.',
+        tag: 'Auth',
+        admin: true,
+        stateChanging: true,
+        params: [idParam('id', 'User ID')],
+        responses: {
+          200: {
+            description: 'Account reactivated',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    user: { $ref: '#/components/schemas/User' },
+                  },
+                },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          404: { description: 'No member with this ID (`reason: "members_member_not_found"`)' },
+          409: { description: 'The account is already active (`reason: "account_already_active"`)' },
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -1065,27 +1117,34 @@ const USERNAME_INVALID = '`members_username_invalid` (400, 3-64 letters, numbers
 const USERNAME_TAKEN = '`members_username_taken` (409, another account has this username)';
 const SSO_ONLY_REASONS = '`members_sso_email_required` (400, an account without a password needs an email address), '
   + '`members_sso_email_ambiguous` (400, that email address already belongs to another member)';
+/** @param {string} when */
+const APPOINTS = (when) => `\`browser_session_required\` (403, ${when} needs a signed-in browser session, an API token is refused; a field sent back unchanged is no change)`;
+const ADMIN_SIGN_IN = 'changing the password, SSO only, the Home Assistant binding or the email address of an administrator';
 const CASE_REASONS = {
+  '/api/v1/auth/me/password': { patch: '`browser_session_required` (403, an administrator changes the own password only in a signed-in browser session, an API token is refused)' },
+  '/api/v1/auth/me/profile': { patch: APPOINTS('changing the email address of an administrator') },
   '/api/v1/auth/me/sign-in-changes': { get: '`browser_session_required` (403, only a signed-in browser session can read sign-in changes)' },
   '/api/v1/auth/login': {
     post: '`account_cannot_sign_in` (403, the account is deactivated or may not sign in), `password_login_disabled` (403, password login is turned off for this instance), `json_required` (403, a browser sent a form; it signs in with JSON)',
   },
   '/api/v1/auth/2fa/enable': { post: `${INVALID_CODE}, `
+    + '`browser_session_required` (403, only a signed-in browser session can set up two-factor authentication, not an API token), '
     + '`no_pending_setup` (409, no setup was started), `already_enabled` (409, two-factor authentication is already turned on)' },
   // #1909: was die Anmeldeseite und das Konto-Blatt unterscheiden.
   '/api/v1/auth/2fa/verify': { post: '`two_factor_no_pending_sign_in` (401, no sign-in is waiting for a code, or it has expired), `account_cannot_sign_in` (403, the account is deactivated or may not sign in)' },
-  '/api/v1/auth/2fa/setup': { post: '`already_enabled` (409, two-factor authentication is already turned on)' },
+  '/api/v1/auth/2fa/setup': { post: '`browser_session_required` (403, only a signed-in browser session can set up two-factor authentication, not an API token), `already_enabled` (409, two-factor authentication is already turned on)' },
   '/api/v1/auth/oidc/link/start': { post: '`browser_session_required` (403, only a signed-in browser session can link), `oidc_not_configured` (404, SSO is not set up on this instance), `oidc_already_linked` (409, the account is already linked)' },
-  '/api/v1/auth/oidc/link': { delete: '`oidc_not_linked` (409, the account is not linked), `oidc_password_required` (409, the account has no password, so the link is its only way in), `last_sso_admin` (409, the last administrator linked to SSO cannot unlink while password login is off)' },
+  '/api/v1/auth/oidc/link': { delete: '`browser_session_required` (403, an administrator removes the own link only in a signed-in browser session, an API token is refused), `oidc_not_linked` (409, the account is not linked), `oidc_password_required` (409, the account has no password, so the link is its only way in), `last_sso_admin` (409, the last administrator linked to SSO cannot unlink while password login is off)' },
   '/api/v1/auth/2fa/disable': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },
   '/api/v1/auth/2fa/recovery-codes': { post: `${INVALID_CODE}, ${NOT_ENABLED}` },
   '/api/v1/auth/logout-others': { post: '`browser_session_required` (403, only a signed-in browser session can sign out the other sessions, not an API token)' },
   '/api/v1/auth/setup': { post: '`setup_completed` (403, setup has already been completed)' },
   // #1909: was ein Admin beim Anlegen, Bearbeiten und Einladen eines Mitglieds erreicht.
-  '/api/v1/auth/invites': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}` },
-  '/api/v1/auth/users': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}` },
+  '/api/v1/auth/invites': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${APPOINTS('inviting an administrator')}` },
+  '/api/v1/auth/users': { post: `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}, ${APPOINTS('creating an administrator')}` },
   '/api/v1/auth/users/{id}': {
-    patch: '`account_deactivated` (400, a deactivated account cannot become an administrator), '
+    patch: `${APPOINTS(`making a member an administrator, or ${ADMIN_SIGN_IN},`)}, `
+      + '`account_deactivated` (400, a deactivated account cannot become an administrator), '
       + '`members_member_not_found` (404, the member no longer exists), '
       + `${USERNAME_INVALID}, ${USERNAME_TAKEN}, ${SSO_ONLY_REASONS}, ${HA_REASONS}, `
       + '`members_ha_unlink_no_password` (400, removing the Home Assistant binding would leave an account without a '
@@ -1114,5 +1173,9 @@ const CASE_REASONS = {
   },
   '/api/v1/auth/devices/{id}': { delete: '`session_required` (403, an API token cannot manage a person\'s devices)' },
   '/api/v1/auth/devices/current': { delete: '`device_credential_required` (403, only a signed-in device can sign itself out here)' },
+  '/api/v1/auth/users/{id}/reactivate': {
+    post: '`members_member_not_found` (404, the member no longer exists), '
+      + '`account_already_active` (409, the account is already active)',
+  },
   '/api/v1/auth/users/{id}/devices/sign-out': { post: '`browser_session_required` (403, only a signed-in browser session can do this)' },
 };

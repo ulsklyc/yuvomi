@@ -28,6 +28,7 @@ export type PermissionRequest = {
   authMethod?: string;
   authUserId?: number | null;
   authDeviceId?: number | null;
+  authActsAsMember?: boolean;
   // tokenAllows() (scopes.js) takes undefined like null; its JSDoc says `string[]|null`,
   // hence the two casts below.
   authScopes?: readonly string[] | null;
@@ -58,6 +59,24 @@ export function buildSessionModuleAccess(
 }
 
 /**
+ * NO MODULE AT ALL, also none this server does not know: what a request gets
+ * whose rights could not be read (resolveRequestModuleAccess() in actor.ts,
+ * #4197). The map is a deny list, so an empty one would open everything. The
+ * key is no module key; both readers below know it, and nothing else reads the map.
+ */
+const EVERY_MODULE = '*';
+export const CLOSED_MODULE_ACCESS: Readonly<Record<string, 'none'>> = Object.freeze({ [EVERY_MODULE]: 'none' });
+
+/** Holds every module, for the callers that ask `has()`. */
+class EveryModule extends Set<string> {
+  has(): boolean {
+    return true;
+  }
+}
+
+const isClosed = (access: ModuleAccessInput): boolean => access != null && Object.hasOwn(access, EVERY_MODULE);
+
+/**
  * Die Module, die einem Betrachter GANZ entzogen sind — als Set.
  *
  * Eingabe ist `req.sessionModuleAccess`, also genau das, was die Middleware in
@@ -79,7 +98,7 @@ export function buildSessionModuleAccess(
  * @returns {Set<string>}
  */
 export function deniedModules(sessionModuleAccess: ModuleAccessInput): Set<string> {
-  const out = new Set<string>();
+  const out = isClosed(sessionModuleAccess) ? new EveryModule() : new Set<string>();
   for (const [key, level] of Object.entries(sessionModuleAccess || {})) {
     if (level === 'none') out.add(key);
   }
@@ -109,7 +128,8 @@ export function deniedModules(sessionModuleAccess: ModuleAccessInput): Set<strin
 export function hiddenModulesFor(req: PermissionRequest, moduleKeys: Iterable<string>): Set<string> {
   const hidden = deniedModules(req.sessionModuleAccess);
   for (const key of moduleKeys) {
-    if (!tokenAllows(req.authScopes as string[] | null, key, 'read')) hidden.add(key);
+    // `has` first: a closed access names no module, and a caller may copy the set.
+    if (hidden.has(key) || !tokenAllows(req.authScopes as string[] | null, key, 'read')) hidden.add(key);
   }
   return hidden;
 }
@@ -181,6 +201,7 @@ export function moduleAccessVerdict(
   access: string,
 ): 'allow' | 'none' | 'read-only' {
   if (!sessionModuleAccess) return MODULE_ACCESS_ALLOW;
+  if (isClosed(sessionModuleAccess)) return MODULE_ACCESS_DENIED;
   if (!moduleKey || !(moduleKey in sessionModuleAccess)) return MODULE_ACCESS_ALLOW;
   const level = sessionModuleAccess[moduleKey];
   if (level === 'none') return MODULE_ACCESS_DENIED;
@@ -188,7 +209,7 @@ export function moduleAccessVerdict(
   return MODULE_ACCESS_ALLOW;
 }
 
-type Action = 'read' | 'write' | 'manage' | 'administer' | 'receive';
+type Action = 'read' | 'write' | 'manage' | 'administer' | 'appoint' | 'receive';
 type Verdict = Readonly<{ allowed: boolean; reason: string | null }>;
 type Resource = { module: string } | { household: true };
 
@@ -200,6 +221,7 @@ const MODULE_READ_ONLY: Verdict = Object.freeze({ allowed: false, reason: 'modul
 const GUEST: Verdict = Object.freeze({ allowed: false, reason: 'guest' });
 const ADMIN_REQUIRED: Verdict = Object.freeze({ allowed: false, reason: 'admin_required' });
 const DEVICE_CREDENTIAL: Verdict = Object.freeze({ allowed: false, reason: 'device_credential' });
+const BROWSER_SESSION: Verdict = Object.freeze({ allowed: false, reason: 'browser_session_required' });
 
 /**
  * May this actor read, write or receive from this module? The ONE answer to the
@@ -238,15 +260,23 @@ const DEVICE_CREDENTIAL: Verdict = Object.freeze({ allowed: false, reason: 'devi
  * gate of the settings routes asks it (requireAdmin); a rule about the data of a
  * module (someone else's locked task, a paid visit) stays with 'manage'.
  *
- * 'manage' and 'administer' on a module, any other action on the household and any other
- * resource throw, so nobody uses them silently.
+ * 'appoint' on `{ household: true }` is 'administer' plus one condition: the
+ * actor is a person signed in with a browser session (`kind: 'session'`). A token
+ * is a full access to the DATA, but what it could reach here would outlive its
+ * revocation: an administrator account, the sign-in of one, the mail server its
+ * reset links travel over, the whole database put back, the database key. An
+ * administrator with any other credential gets `browser_session_required`.
+ *
+ * 'manage', 'administer' and 'appoint' on a module, any other action on the household and
+ * any other resource throw, so nobody uses them silently.
  */
 export function authorize(actor: Actor | null, action: Action, resource: Resource): Verdict {
-  if (action === 'manage' || action === 'administer') {
+  if (action === 'manage' || action === 'administer' || action === 'appoint') {
     if ((resource as { household?: unknown } | null)?.household !== true) notImplemented(action, resource);
     if (actor == null) return NO_ACTOR;
-    if (managesHousehold(actor.role)) return action === 'administer' && actor.scopes != null ? SCOPE : ALLOWED;
-    return actor.deviceId != null ? DEVICE_CREDENTIAL : ADMIN_REQUIRED;
+    if (!managesHousehold(actor.role)) return actor.deviceId != null ? DEVICE_CREDENTIAL : ADMIN_REQUIRED;
+    if (action !== 'manage' && actor.scopes != null) return SCOPE;
+    return action === 'appoint' && actor.kind !== 'session' ? BROWSER_SESSION : ALLOWED;
   }
   const key = (resource as { module?: unknown } | null)?.module;
   if (typeof key !== 'string') notImplemented(action, resource);
@@ -305,24 +335,46 @@ export function clientPermissions(
 export function requestHasCapability(database: Database, req: PermissionRequest | null | undefined, key: string): boolean {
   if (!req) return false;
   // The admin rule on the request's role; no actor is built here (manage.ts).
-  if (managesHousehold(req.authRole)) return true;
+  if (managesHousehold(requestRole(req))) return true;
   const id = req.authUserId ?? req.session?.userId;
   if (id == null) return false;
   return userHasCapability(database, id, key, {
     isDisplay: req.authMethod === 'display',
-    actingAsMember: req.authDeviceId != null,
+    actingAsMember: requestActsAsMember(req),
   });
 }
 
 /**
+ * Does this request act as a member, whatever role its account has (#4174)? Yes
+ * with the marker `authActsAsMember`, set for a signed-in device (requireAuth)
+ * and for a connected AI app (server/oauth/access.ts). A device id without the
+ * marker counts as well: the answer that takes
+ * rights away is the safe one. Every place that resolves a role for a request
+ * asks here; `authDeviceId` itself answers only what is about the device.
+ * A wall display is not meant: `authMethod === 'display'` has its own rule.
+ */
+export function requestActsAsMember(
+  req: Pick<PermissionRequest, 'authActsAsMember' | 'authDeviceId'> | null | undefined,
+): boolean {
+  return Boolean(req?.authActsAsMember) || req?.authDeviceId != null;
+}
+
+/** The role that counts in this request: `authRole`, but never `admin` when it acts as a member. */
+export function requestRole(
+  req: Pick<PermissionRequest, 'authRole' | 'authActsAsMember' | 'authDeviceId'>,
+): string | null | undefined {
+  return managesHousehold(req.authRole) && requestActsAsMember(req) ? 'member' : req.authRole;
+}
+
+/**
  * Die Rolle, mit der ein Konto in DIESER Anfrage aufgeloest wird. Ein Admin ist
- * auf einem angemeldeten Geraet ein Mitglied (server/auth.js, `requireAuth`) -
+ * auf einem angemeldeten Geraet ein Mitglied (`requestActsAsMember()`) -
  * auch dort, wo eine Regel die Zeile aus `users` liest statt `req.authRole`.
  * Sonst behielte ein verlorenes Telefon ueber die Rechte-Aufloesung, was ihm
  * `isAdminRequest()` eben genommen hat.
  */
 export function userForRequest<User extends object>(req: PermissionRequest | null | undefined, user: User): User {
-  return req?.authDeviceId != null && user ? { ...user, role: 'member' } : user;
+  return requestActsAsMember(req) && user ? { ...user, role: 'member' } : user;
 }
 
 /**

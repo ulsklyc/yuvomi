@@ -20,7 +20,7 @@ import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in
 import { validateRequest } from '../../api/validate-request.ts';
 import { CODE_MAX } from '../../services/auth-fields.js';
 import { canSignIn, invalidateUserSessions } from '../users-shared.ts';
-import { loginPayload, passwordProof, setupAuthSession } from '../require-auth.ts';
+import { loginPayload, passwordProof, requireBrowserSession, setupAuthSession } from '../require-auth.ts';
 import type { AccountLimits } from '../limits.ts';
 
 const log = createLogger('Auth');
@@ -127,9 +127,11 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
   /**
    * POST /api/v1/auth/2fa/setup
    * Erzeugt ein Geheimnis und liefert QR-Bild plus Klartext. Noch nicht scharf -
-   * das wird es erst mit /2fa/enable.
+   * das wird es erst mit /2fa/enable. Beide nur aus einer Browser-Sitzung: wer den
+   * zweiten Faktor setzt, haelt den Zugang, und mit /2fa/enable enden die anderen
+   * Sitzungen des Kontos.
    */
-  targetRouter.post('/2fa/setup', requireAuth, csrfMiddleware, validateRequest(), (req: any, res: any) => {
+  targetRouter.post('/2fa/setup', requireAuth, csrfMiddleware, requireBrowserSession('twoFactorSetup'), validateRequest(), (req: any, res: any) => {
     try {
       const user = db.get().prepare('SELECT id, username FROM users WHERE id = ?').get(req.authUserId);
       if (!user) return res.status(401).json({ error: 'User not found.', code: 401 });
@@ -150,7 +152,7 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
    * Bestätigt die Einrichtung und liefert die Wiederherstellungscodes - einmalig,
    * im Klartext. Danach stehen sie nur noch als Hash in der Datenbank.
    */
-  targetRouter.post('/2fa/enable', requireAuth, csrfMiddleware, twoFactorLimiter, validateRequest(), (req: any, res: any) => {
+  targetRouter.post('/2fa/enable', requireAuth, csrfMiddleware, twoFactorLimiter, requireBrowserSession('twoFactorSetup'), validateRequest(), (req: any, res: any) => {
     try {
       const code = String(req.body?.code || '');
       if (code.length > CODE_MAX) return res.status(400).json({ error: 'Input is too long.', code: 400 });

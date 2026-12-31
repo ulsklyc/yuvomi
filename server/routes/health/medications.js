@@ -229,14 +229,18 @@ function attachPlansAndLogs(meds, query) {
 }
 
 // GET /medications?user_id=&active=&include=schedules,logs&logs_from=&logs_to=
-router.get('/medications', validateRequest(), (req, res) => {
-  const viewer   = viewerId(req);
-  const personId = req.query.user_id ? parseInt(req.query.user_id, 10) : null;
+/**
+ * The rows of GET /medications; also read by GET /summary (summary.ts).
+ * @param {number} viewer
+ * @param {any} query
+ */
+export function listMedications(viewer, query) {
+  const personId = query.user_id ? parseInt(query.user_id, 10) : null;
   const clause   = careAwareClause('m', viewer, personId);
   const params   = [...clause.params];
   let sql = `SELECT m.* FROM medications m WHERE ${clause.sql}`;
 
-  const activeBit = toBit(req.query.active);
+  const activeBit = toBit(query.active);
   if (activeBit !== undefined) { sql += ' AND m.active = ?'; params.push(activeBit); }
 
   // Current medications first; switched-off and ended ones (#1942, past their
@@ -244,8 +248,12 @@ router.get('/medications', validateRequest(), (req, res) => {
   sql += ' ORDER BY (m.active = 1 AND (m.end_date IS NULL OR m.end_date >= ?)) DESC, m.name COLLATE NOCASE ASC, m.id DESC';
   params.push(todayKey(db.get()));
   const meds = db.get().prepare(sql).all(...params);
-  attachPlansAndLogs(meds, req.query);
-  res.json({ data: meds });
+  attachPlansAndLogs(meds, query);
+  return meds;
+}
+
+router.get('/medications', validateRequest(), (req, res) => {
+  res.json({ data: listMedications(viewerId(req), req.query) });
 });
 
 // POST /medications

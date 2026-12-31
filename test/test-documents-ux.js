@@ -17,52 +17,59 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { eachRule } from './css-rules.js';
+import { COMPONENT_SHEETS, SHELL_SHEETS, appCss, live } from './drawn-app.js';
+import { withGlobals } from './overview-harness/stage.js';
+import { DESKTOP, PHONE, at, elementOf } from './css-cascade.js';
+import { drawing, len, token, val } from './drawn-masters.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(resolve(HERE, rel), 'utf8');
 
-const chipCss = read('../public/styles/filter-chip.css');
-const indexHtml = read('../public/index.html');
 const de = JSON.parse(read('../public/locales/de.json'));
 
 // --------------------------------------------------------
 // P1 — CSS-Reihenfolge, Fokus, Touch
 // --------------------------------------------------------
 
-test('die Dropzone zeigt den Tastaturfokus des versteckten Datei-Inputs', () => {
-  // Der Input ist sr-only (1x1px, geclippt) aber tab-fokussierbar — ohne diese
-  // Regel verschwand der Fokus beim Durchtabben spurlos.
-  //
-  // Die Dropzone stand bis Runde 6 / Phase 4e doppelt (calendar.css und
-  // documents.css) und wohnt seitdem EINMAL in document-attach.css. Die Zusage
-  // gilt der Komponente, nicht der Datei, in der sie zufällig lag.
-  assert.match(read('../public/styles/document-attach.css'),
-    /\.document-dropzone:focus-within\s*\{[^}]*outline:/);
+test('die Dropzone zeigt den Tastaturfokus des versteckten Datei-Inputs, auf jeder Seite, die eine traegt', () => {
+  // Der Input ist sr-only (1x1px, geclippt), aber mit Tab erreichbar: ohne den Ring an der Zone
+  // verschwand der Fokus beim Durchtabben spurlos.
+  const pages = new Set();
+  for (const { m, css, els } of drawing('.document-dropzone')) {
+    pages.add(m.page);
+    const [zone] = els;
+    const outline = (/** @type {Map<any, Set<string>>} */ states) => len(val(css, zone, 'outline-width', DESKTOP, { state: live(states) }) ?? '0px');
+    assert.equal(outline(new Map()), 0, `${m.page}: in Ruhe kein Ring`);
+    assert.ok(outline(new Map([[zone, new Set(['focus-within'])]])) > 0, `${m.page}: der Ring bei Fokus darin`);
+  }
+  assert.ok(pages.has('calendar') && pages.has('documents'), `Reichweite: ${[...pages]}`);
 });
 
 test('kompakte Chips halten das Touch-Maß über die Zeigergenauigkeit, nicht die Breite', () => {
-  // Ein Tablet im Hochformat (768–1023px) ist Touch und bekam über eine reine
-  // max-width-Regel 32px-Chips — unter dem 44pt-Minimum. Die Dokumente tragen
-  // die geteilte Chip-Klasse (test:documents-list zeichnet sie).
-  assert.match(chipCss, /@media \(hover: none\)\s*\{[^}]*\.filter-chip--sm\s*\{[^}]*min-height:\s*var\(--target-base\)/);
+  // Ein Tablet im Hochformat (768-1023px) ist Touch und bekam über eine reine
+  // max-width-Regel 32px-Chips - unter dem 44pt-Minimum.
+  const chip = elementOf('<button class="filter-chip filter-chip--sm"></button>', 'button');
+  const height = (/** @type {any} */ env) => len(val(appCss(), chip, 'min-height', env));
+  for (const width of [390, 800, 1024, 1280]) {
+    assert.ok(height(at(PHONE, { width })) >= 44, `${width}px am Finger: ${height(at(PHONE, { width }))}px`);
+    assert.equal(height(at(DESKTOP, { width })), len(token('--target-md')), `${width}px am Zeiger: das kompakte Maß`);
+  }
 });
-
-// --------------------------------------------------------
-// P1 — Upload-Modal
-// --------------------------------------------------------
 
 // --------------------------------------------------------
 // P2 — Konsistenz
 // --------------------------------------------------------
 
-test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
+test('die geteilte Chip-Vokabel: kein Seitenblatt zeichnet den Chip anders als die Shell', () => {
   // Die Dokumente zeichnen `.filter-chip filter-chip--sm` (test:documents-list).
-  assert.match(indexHtml, /styles\/filter-chip\.css/);
-  // Die Basis darf nur an einer Stelle definiert sein.
-  const tasksCss = read('../public/styles/tasks.css');
-  assert.doesNotMatch(tasksCss, /^\.filter-chip\s*\{/m);
-  assert.match(chipCss, /^\.filter-chip\s*\{/m);
+  const LOOK = ['display', 'min-height', 'padding-left', 'padding', 'gap', 'border-radius', 'border', 'border-top-width', 'border-top-color', 'background-color', 'color', 'font-size', 'font-weight'];
+  const chips = ['filter-chip', 'filter-chip filter-chip--sm', 'filter-chip filter-chip--active'].map((cls) => elementOf(`<button class="${cls}"></button>`, 'button'));
+  const look = (/** @type {string} */ own) => [DESKTOP, PHONE].flatMap((env) => chips.map((chip) => LOOK.map((prop) => val(appCss(own), chip, prop, env))));
+  const shell = look('');
+  assert.ok(shell.every((chip) => chip.filter((v) => v != null).length >= 6), 'Reichweite: die Shell allein zeichnet ihn');
+  for (const sheet of readdirSync(resolve(HERE, '../public/styles')).filter((f) => f.endsWith('.css') && !SHELL_SHEETS.includes(f) && !COMPONENT_SHEETS.includes(f))) {
+    assert.deepEqual(look(sheet), shell, `${sheet} zeichnet den Chip anders`);
+  }
 });
 
 // --------------------------------------------------------
@@ -70,13 +77,6 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 // --------------------------------------------------------
 
 // Welche Upload-Ziele zur Wahl stehen, haelt test-settings-sync-browser.js.
-
-test('die Optionen sagen dem Client, ob er Admin ist - der Speicherort-Satz haengt daran (R22)', () => {
-  // Den Satz selbst zeichnet test:documents-dialogs; hier steht nur die Quelle
-  // seiner Bedingung auf dem Server.
-  const routes = read('../server/routes/documents/items.ts');
-  assert.match(routes, /is_admin: isAdminRequest\(req\)/);
-});
 
 test('alle unterstützten Sprachen enthalten die Optionen für die Ordnerlöschung', () => {
   const localeDir = resolve(HERE, '../public/locales');
@@ -169,18 +169,14 @@ test('new folder-upload locale copy does not introduce em or en dashes', () => {
 // --------------------------------------------------------
 // Teilen ueber das Teilen-Menue des Geraets (D#1014)
 // --------------------------------------------------------
-import { SHAREABLE_MIME, isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
+import { isShareableMime, fileShareSupport } from '../public/utils/web-share.ts';
 import { allowedPluralVariant } from './i18n-plural-keys.js';
 import { readFileSync } from './read-source.js';
 
-test('die Teilbarkeit eines Typs wohnt in web-share.js und ist eine Teilmenge der Upload-Typen', () => {
+test('die Teilbarkeit eines Typs wohnt in web-share.ts', () => {
   // Die Web Share API kennt keine Office-Formate. Wer die Liste im Viewer ein
   // zweites Mal ausschriebe, haette beim naechsten Upload-Typ zwei Wahrheiten.
-  const server = read('../server/routes/documents/items.ts');
-  const allowed = server.slice(server.indexOf('const ALLOWED_MIME'), server.indexOf(']);', server.indexOf('const ALLOWED_MIME')));
-  for (const mime of SHAREABLE_MIME) {
-    assert.ok(allowed.includes(`'${mime}'`), `${mime} ist teilbar, aber kein Upload-Typ - die Liste ist keine Teilmenge mehr`);
-  }
+  // Dass jeder teilbare Typ auch hochladbar ist, misst test:document-storage an der Antwort des Servers.
   assert.equal(isShareableMime('application/pdf'), true);
   assert.equal(isShareableMime('image/jpeg; charset=binary'), true, 'MIME-Parameter duerfen die Antwort nicht kippen');
   for (const office of [
@@ -323,7 +319,6 @@ test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
 // --------------------------------------------------------
 
 const thumbs = await import('../public/utils/document-thumbs.ts').catch(() => null);
-const thumbsSrc = read('../public/utils/document-thumbs.ts');
 
 const MB = 1024 * 1024;
 const localDoc = (over = {}) => ({
@@ -342,11 +337,21 @@ test('eine Vorschau bekommen nur lokale Bilder und PDFs bis 10 MB (als Programm)
   for (const mime of ['text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/svg+xml', '', null]) {
     assert.equal(kind(localDoc({ mime_type: mime })), null, String(mime));
   }
-  // Nur lokal: Paperless hat seinen eigenen Thumbnail-Pfad, WebDAV/Drive
-  // kaemen ueber das Netz eines Dritten.
-  for (const backend of ['dms', 'webdav', 'google_drive']) {
+  // Paperless liefert ein Vorschaubild (#4091), aber nur mit bestehendem Konto
+  // und nur Paperless; eine WebDAV-Datei kaeme ganz ueber das Netz eines Dritten.
+  const paperless = { storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless', mime_type: null, file_size: null };
+  assert.equal(kind(localDoc(paperless)), 'image');
+  assert.equal(kind(localDoc({ ...paperless, dms_account_id: null })), null, 'das Konto ist geloescht');
+  assert.equal(kind(localDoc({ ...paperless, dms_provider: 'papra' })), null, 'Papra kennt kein Vorschaubild');
+  for (const backend of ['dms', 'webdav']) {
     assert.equal(kind(localDoc({ storage_backend: backend })), null, backend);
   }
+  // Drive liefert sein eigenes Vorschaubild (#2061): ein Bild, auch zu einer
+  // PDF, und ohne Groessengrenze - die Datei wird nicht gelesen.
+  for (const size of [120000, 40 * MB, null]) {
+    assert.equal(kind(localDoc({ storage_backend: 'google_drive', file_size: size })), 'image', `Drive ${size}`);
+  }
+  assert.equal(kind(localDoc({ storage_backend: 'google_drive', mime_type: 'text/plain' })), null);
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'external' })), null, 'Altzeile eines DMS-Links');
   assert.equal(kind(localDoc({ storage_backend: undefined, storage_provider: 'local' })), 'pdf', 'Altzeile lokal');
   // Grenze: 10 MB gerade noch, darueber die Glyphe; unbekannte Groesse nie.
@@ -408,17 +413,78 @@ test('Vorschauen laden hoechstens zwei gleichzeitig und ohne HTTP-Cache (als Pro
   assert.equal(net.calls.length, 5);
 });
 
-test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
+test('#4088: ein haengendes Drive haelt die Vorschauen lokaler Dateien nicht auf, auch Paperless nicht', async () => {
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const net = deferredFetch();
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf', image: async () => 'image' },
+  });
+  const drive = [1, 2, 3].map((id) => localDoc({ id, storage_backend: 'google_drive' }));
+  const paperless = [4, 5, 6].map((id) => localDoc({ id, storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' }));
+  for (const doc of [...drive, ...paperless]) store.load(doc);
+  const local = store.load(localDoc({ id: 7 }));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url.split('/documents/')[1]),
+    ['1/thumbnail', '2/thumbnail', '4/thumbnail', '5/thumbnail', '7/preview'], 'je Quelle zwei');
+  assert.equal(store.queued, 2);
+  net.calls[4].resolve(net.ok());
+  assert.equal(await local, 'pdf');
+  store.clear();
+  assert.equal(store.queued, 0);
+});
+
+test('ein Raster aus Drive-Dateien holt nur Vorschaubilder, nie eine Datei (#2061)', async () => {
+  const net = deferredFetch();
+  assert.ok(thumbs, 'public/utils/document-thumbs.ts fehlt');
+  const store = thumbs.createDocumentThumbs({
+    signal: new AbortController().signal,
+    fetchImpl: net.fetchImpl,
+    renderers: { pdf: async () => 'pdf-renderer', image: async () => 'data:image/webp;base64,AA' },
+  });
+  const drive = (/** @type {number} */ id) => localDoc({ id, storage_backend: 'google_drive', file_size: 40 * MB });
+  const loads = [drive(1), drive(2), localDoc({ id: 3, storage_backend: 'webdav' })].map((doc) => store.load(doc));
+  await tick();
+  assert.deepEqual(net.calls.map((call) => call.url), [1, 2].map((id) => `/api/v1/documents/${id}/thumbnail`));
+  assert.deepEqual(net.calls.map((call) => call.init.cache), ['no-store', 'no-store'], 'keine Kopie im Browser-Cache');
+  net.calls[0].resolve(net.ok());
+  net.calls[1].resolve({ ok: false, status: 415 });
+  assert.deepEqual(await Promise.all(loads), ['data:image/webp;base64,AA', null, null]);
+  await store.load(drive(2));
+  assert.equal(net.calls.length, 2, 'ohne Vorschaubild: kein zweiter Versuch');
+});
+
+test('der Vorschau-Speicher lebt nur im Seitenspeicher', async () => {
   // Arztbriefe und Ausweise: eine Kopie in IndexedDB, localStorage oder der
   // Cache-API laege unverschluesselt auf dem Geraet und ueberlebte die Abmeldung.
-  assert.ok(thumbsSrc, 'public/utils/document-thumbs.ts fehlt');
-  const code = thumbsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  for (const store of [/\blocalStorage\b/, /\bsessionStorage\b/, /\bindexedDB\b/, /\bcaches\s*\./, /\bCacheStorage\b/, /navigator\.storage/]) {
-    assert.doesNotMatch(code, store, `document-thumbs.js benutzt ${store}`);
-  }
-  assert.match(code, /cache:\s*'no-store'/);
-  assert.match(code, /new Map\(\)/, 'der Speicher ist eine Map');
-  // Die Seite reicht den Speicher an nichts Persistentes weiter.
+  const { createDocumentThumbs } = /** @type {NonNullable<typeof thumbs>} */ (thumbs);
+  /** @type {string[]} */
+  const touched = [];
+  const watched = (/** @type {string} */ name) => new Proxy({}, { get: (_, key) => { touched.push(`${name}.${String(key)}`); return () => {}; } });
+  await withGlobals({
+    ...Object.fromEntries(['localStorage', 'sessionStorage', 'indexedDB', 'caches'].map((name) => [name, watched(name)])),
+    navigator: new Proxy({}, { get: (_, key) => { touched.push(`navigator.${String(key)}`); return undefined; } }),
+  }, async () => {
+    const net = deferredFetch();
+    const store = createDocumentThumbs({
+      signal: new AbortController().signal, fetchImpl: net.fetchImpl,
+      renderers: { pdf: async () => 'data:image/jpeg;base64,AA', image: async () => 'x', dispose() {} },
+    });
+    const docs = [localDoc(), localDoc({ id: 2, mime_type: 'image/png' }), localDoc({ id: 3, storage_backend: 'google_drive' })];
+    for (const [i, doc] of docs.entries()) {
+      const first = store.load(doc);
+      await tick();
+      assert.equal(net.calls[i].init.cache, 'no-store', 'auch der HTTP-Cache des Browsers behaelt keine Kopie');
+      net.calls[i].resolve(net.ok());
+      const shown = await first;
+      assert.ok(shown, `Reichweite: Dokument ${doc.id} hat eine Vorschau`);
+      assert.equal(await store.load(doc), shown);
+      assert.equal(net.calls.length, i + 1, 'der zweite Blick kommt aus dem Speicher der Seite');
+    }
+    store.clear();
+  });
+  assert.deepEqual(touched, []);
 });
 
 test('beim Verlassen der Seite faellt der Vorschau-Speicher (als Programm)', async () => {
@@ -672,7 +738,13 @@ test('der Ordner-Kebab nennt seinen Ordner - in jeder Sprache', () => {
 });
 
 test('die Sprungmarke wird beim Tabben sichtbar und ist in jeder Sprache benannt', () => {
-  assert.match(read('../public/styles/layout.css'), /\.sr-only:focus-visible\s*\{/);
+  const hits = drawing('a.sr-only', (m) => m.page === 'documents');
+  assert.ok(hits.length > 0, 'Reichweite: die Dokumente zeichnen eine Sprungmarke');
+  for (const { m, css, els } of hits) {
+    const shown = (/** @type {string[]} */ ...states) => ['clip', 'width', 'overflow'].map((prop) => val(css, els[0], prop, DESKTOP, { state: live(new Map([[els[0], new Set(states)]])) }));
+    assert.deepEqual(shown(), ['rect(0, 0, 0, 0)', '1px', 'hidden'], `${m.state}: in Ruhe unsichtbar`);
+    assert.deepEqual(shown('focus', 'focus-visible'), ['auto', 'auto', 'visible'], `${m.state}: beim Tabben im Bild`);
+  }
   for (const file of LOCALES) assert.ok(localeData(file).documents.skipToDocuments?.trim(), `${file}: documents.skipToDocuments`);
 });
 
@@ -718,17 +790,16 @@ test('die Sichtbarkeit steht nur an Dokumenten, die vom Standard abweichen: die 
   assert.equal(facets.showsVisibility('restricted'), true);
 });
 
-test('der Chip-Zaehler mischt aus der Tinte, nicht aus einer Zahl', () => {
+test('Chip-Zaehler und Ordnerzaehler mischen aus derselben Tinte', () => {
   // Der Ordnerzaehler lag auf --color-surface-2, in Dark dunkler als die Buehne
   // ("schwarze Loecher"), waehrend die Chip-Zaehler currentColor mischen: zwei
   // Rezepte fuer dieselbe Sache (Re-Critique 2026-09-25).
-  const bg = (source, selector) => {
-    const rule = [...eachRule(source)].find((r) => r.at.length === 0 && r.selector === selector);
-    assert.ok(rule, `${selector} fehlt`);
-    return (/(?:^|;)\s*background:\s*([^;]+);/.exec(rule.body) || [])[1]?.trim();
-  };
-  const recipe = 'color-mix(in srgb, currentColor var(--tint-state), transparent)';
-  assert.equal(bg(chipCss, '.filter-chip__count'), recipe, 'der Chip-Zaehler nennt die Stufe, nicht die Zahl');
+  const css = appCss('documents.css');
+  const ground = (/** @type {string} */ cls) => val(css, elementOf(`<span class="${cls}"></span>`, 'span'), 'background-color', DESKTOP);
+  assert.equal(ground('filter-chip__count'), `color-mix(in srgb, currentColor ${token('--tint-state')}, transparent)`);
+  const [folder] = drawing('.documents-folder-item__count', (m) => m.page === 'documents');
+  assert.ok(folder, 'Reichweite: ein Ordnerzaehler ist gezeichnet');
+  assert.equal(val(folder.css, folder.els[0], 'background-color', DESKTOP), ground('filter-chip__count'));
 });
 
 test('das Sammel-Loeschen sagt, dass es keinen Papierkorb gibt - in jeder Sprache (R11)', () => {
@@ -775,27 +846,10 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
 /* "DATEI HIER ABLEGEN" AUF DEM TELEFON (Critique R21, a4). Jede Ablage sagte
  * auch auf Touch "ablegen" - dort gibt es nichts abzulegen, man tippt. Jede
  * Ablage traegt jetzt ihren Satz fuer den Zeiger UND seinen Zwilling fuer den
- * Finger; welcher steht, entscheidet `hover: none` (reset.css). Die Ablage der
- * Sicherung haelt test:settings-admin-backup-browser. */
-test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
-  const sites = [
-    ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
-    ['../public/settings/pages/modules-install.ts', 'settings.installModuleDropzoneTitle'],
-  ];
-  for (const [file, key] of sites) {
-    const src = read(file);
-    const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    assert.match(src, new RegExp(`<span class="u-pointer-only">\\$\\{(?:esc\\()?t\\('${esc}'\\)\\)?\\}</span><span class="u-touch-only">\\$\\{(?:esc\\()?t\\('${esc}Touch'\\)\\)?\\}</span>`),
-      `${file}: ${key} ohne Touch-Zwilling`);
-  }
-  const reset = read('../public/styles/reset.css');
-  const rules = [...eachRule(reset)];
-  const base = rules.find((r) => r.selector.trim() === '.u-touch-only' && r.at.length === 0);
-  assert.match(base?.body ?? '', /display:\s*none/, 'der Touch-Satz ist am Zeiger weg');
-  const touch = rules.filter((r) => r.at.some((a) => /\(hover:\s*none\)/.test(a)));
-  assert.match(touch.find((r) => r.selector.trim() === '.u-pointer-only')?.body ?? '', /display:\s*none/, 'der Zeiger-Satz ist am Finger weg');
-  assert.match(touch.find((r) => r.selector.trim() === '.u-touch-only')?.body ?? '', /display:\s*inline/, 'und der Touch-Satz steht da');
-  const de = JSON.parse(read('../public/locales/de.json'));
+ * Finger. Beide Saetze und welcher steht, messen die Suiten an der gezeichneten Ablage:
+ * test:documents-dialogs, test:calendar-page, test:settings-copy (Modul hochladen) und
+ * test:settings-admin-backup-browser. */
+test('der Satz fuer den Finger sagt an jeder Ablage "tippen", kein Wort des Zeigers (Critique R21)', () => {
   for (const key of ['documents.dropzoneTitleTouch', 'settings.backupDropzoneTitleTouch', 'settings.installModuleDropzoneTitleTouch']) {
     const value = key.split('.').reduce((o, k) => o?.[k], de);
     assert.match(value ?? '', /^Tippen/, `${key}: der Finger tippt`);

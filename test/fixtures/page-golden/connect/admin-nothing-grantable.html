@@ -1,0 +1,76 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/oauth/requests/golden-request-0001 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="app-page app-page--form connect-page" data-composition="form">
+    <div class="page-toolbar page-toolbar--narrow">
+      <h1 class="page-toolbar__title">
+        KI-App verbinden
+      </h1>
+    </div>
+    <div class="app-page__body connect-body" id="connect-body">
+      <form class="connect-form page-measure" id="connect-form" novalidate>
+        <section aria-labelledby="connect-who" class="card card--padded connect-card">
+          <h2 class="connect-who u-section-title" id="connect-who">
+            assistant.example.net möchte auf Daten in Yuvomi zugreifen
+          </h2>
+          <dl class="connect-facts">
+            <div class="connect-fact">
+              <dt class="connect-fact__label">
+                Nennt sich
+              </dt>
+              <dd class="connect-fact__value">
+                <bdi>
+                  Claude
+                </bdi>
+                <p class="form-hint">
+                  Diesen Namen hat die App selbst gewählt, Yuvomi prüft ihn nicht. Verlass dich auf die Adresse in der Überschrift.
+                </p>
+              </dd>
+            </div>
+            <div class="connect-fact">
+              <dt class="connect-fact__label">
+                Antwort geht an
+              </dt>
+              <dd class="connect-fact__value">
+                <bdi>
+                  assistant.example.net
+                </bdi>
+              </dd>
+            </div>
+            <div class="connect-fact">
+              <dt class="connect-fact__label">
+                Angemeldet als
+              </dt>
+              <dd class="connect-fact__value">
+                <bdi>
+                  Admin
+                </bdi>
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <section aria-labelledby="connect-share" class="card card--padded connect-card">
+          <h2 class="u-section-title" id="connect-share">
+            Nichts, was du freigeben kannst
+          </h2>
+          <p>
+            Dein Konto hat auf die angefragten Bereiche keinen Zugriff.
+          </p>
+          <p class="form-hint">
+            Auch angefragt, mit deinem Konto aber nicht möglich: Aufgaben, Einkauf, Kalender, Mahlzeiten
+          </p>
+        </section>
+        <div class="form-error" hidden id="connect-error" role="alert" tabindex="-1">
+        </div>
+        <div class="connect-actions">
+          <p class="connect-actions__hint form-hint" id="connect-choose" role="status">
+          </p>
+          <button class="btn btn--secondary" id="connect-refuse" type="button">
+            Ablehnen
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>

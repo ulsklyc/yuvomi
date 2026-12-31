@@ -7,7 +7,7 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { confirmModal, beginModalOpen } from '/components/modal.js';
+import { confirmModal, beginModalOpen } from '/components/modal/index.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { errorSentence } from '/utils/friendly-error.ts';

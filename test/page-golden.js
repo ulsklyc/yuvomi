@@ -32,8 +32,9 @@
  *     `/preferences`, `{ user, signal }` as the render context, and after the
  *     render `html[data-module-readonly]` for a module the user only reads
  *     (`markModuleReadonly`).
- *     `window.yuvomi` is a stand-in whose methods do nothing: toasts, counts
- *     and navigation are the shell's, not the page's markup.
+ *     The shell slots (public/shell/) get a stand-in whose methods do nothing: counts
+ *     and navigation are the shell's, not the page's markup. Toasts are the real
+ *     showToast() of utils/toast-show.ts.
  *   - Settled (`waitSettled`): after `render()` resolved, no request in flight, no view
  *     transition and no finite CSS animation or transition running (`runningAnimations`,
  *     #3447) and no DOM change for SETTLE_QUIET_MS, counted from the last request (#3213); a page that does not settle within

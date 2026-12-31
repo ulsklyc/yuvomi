@@ -699,9 +699,9 @@ const insertTemplateIng = db.prepare(`
 // nicht - an einem Freitag stand dort sonst kein Abendessen. Mit gesetzter
 // recurrence_template_id legt der Server es nicht ein zweites Mal an.
 const pizzaMealId = db.prepare(`
-  INSERT INTO meals (date, meal_type, title, notes, recipe_id, recurrence_template_id, created_by)
-  SELECT ?, meal_type, title, notes, recipe_id, id, created_by FROM meal_recurrence_templates WHERE id = ?
-`).run(weekDayKey(4), pizzaTemplateId).lastInsertRowid;
+  INSERT INTO meals (date, meal_type, title, notes, recipe_id, recurrence_template_id, recurrence_date, created_by)
+  SELECT @day, meal_type, title, notes, recipe_id, id, @day, created_by FROM meal_recurrence_templates WHERE id = @template
+`).run({ day: weekDayKey(4), template: pizzaTemplateId }).lastInsertRowid;
 db.prepare(`
   INSERT INTO meal_ingredients (meal_id, name, quantity, category)
   SELECT ?, name, quantity, category FROM meal_recurrence_ingredients WHERE template_id = ? ORDER BY id

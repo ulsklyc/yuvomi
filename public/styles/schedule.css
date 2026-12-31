@@ -188,6 +188,18 @@
   min-width: 0;
 }
 
+.schedule-day-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.schedule-day-group__head > .form-label {
+  min-width: 0;
+  margin-block-end: 0;
+}
+
 .schedule-day-rows {
   display: flex;
   flex-direction: column;
@@ -847,6 +859,11 @@
   flex: 0 0 auto;
 }
 
+/* Woche/Tag und die Personen: nur am Telefon ein eigener Kasten (unten). */
+.schedule-overview__tools {
+  display: contents;
+}
+
 /* Die Personenwahl zeigt, WER verglichen wird: die Gesichter der Gewaehlten
  * (renderAvatarStack), ihre Zahl im zugaenglichen Namen. Eine Hoehe mit den
  * Nachbarn der Zeile (D8). */
@@ -1297,8 +1314,9 @@
 }
 
 /* MOBIL: EINE WERKZEUGZEILE UNTER DEN REITERN (R22 D6, seit R24 S7b im
- * Kopf). Zeitraum, Woche/Tag und die Personen teilen eine Zeile; der Wert
- * nimmt den Rest und kuerzt. Die Zeile ist die letzte des Kopfs: die Reiter
+ * Kopf). Zeitraum, Woche/Tag und die Personen teilen eine Zeile, solange der
+ * Zeitraum ganz hineinpasst; sonst steht er in einer eigenen darueber und
+ * wird nie gekuerzt (#4073, #4013). Die Zeile ist die letzte des Kopfs: die Reiter
  * stehen auf jedem Reiter an derselben Stelle, und eingeklappt geht nur der
  * Large Title (layout.css, `--period ... is-collapsed`). Die Selektorform ist
  * die der Regeln, die sie zuruecknimmt (layout.css, `--wrap` und
@@ -1312,6 +1330,7 @@
   .page-toolbar.schedule-toolbar:not(.page-toolbar--in-group):has(> .page-toolbar__title) > .page-toolbar__center.schedule-nav {
     order: 5;
     flex: 1 1 100%;
+    flex-wrap: wrap;
     min-width: 0;
     margin-inline: 0;
     gap: var(--space-1);
@@ -1323,20 +1342,29 @@
 
   .schedule-overview__stepper {
     position: relative;
-    flex: 1 1 0;
+    flex: 1 1 auto;
     gap: 0;
-    contain: inline-size;
   }
 
-  /* Mobil teilt sich der Zeitraum die Zeile mit Woche/Tag und der
-   * Personenwahl: in 16px kuerzte „26.10. - 01.11." auf „26.10. - 01...". Er
-   * bleibt hier in der Footnote-Groesse, halbfett wie breit. */
+  /* Bricht die Zeile, bleiben Woche/Tag und die Personen beieinander. */
+  .schedule-overview__tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  /* In 16px kuerzte „26.10. - 01.11." neben Woche/Tag und Personen auf
+   * „26.10. - 01...". Er bleibt hier in der Footnote-Groesse, halbfett wie
+   * breit. Umgebrochen wird nur, was auch allein nicht in die Zeile passt.
+   * Die Mindestbreite ist das Mass von „26.10. - 01.11." (92px): der kuerzere
+   * einzelne Tag bricht dort, wo die Woche bricht, und der Kopf springt beim
+   * Wechsel nicht. */
   .schedule-overview__stepper > .schedule-overview__week-label {
-    flex: 1 1 0;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 1 1 auto;
+    min-inline-size: 5.75rem;
     font-size: var(--text-sm);
+    white-space: normal;
+    text-wrap: balance;
   }
 
   .schedule-overview__stepper > .period-stepper__reset.is-current {

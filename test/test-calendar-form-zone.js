@@ -394,7 +394,7 @@ for (const browserZone of BROWSER_ZONES) {
 // #1997: kommt die Antwort auf "Speichern" erst, nachdem der Nutzer den Dialog
 // geschlossen und einen anderen geoeffnet hat, darf das force-Schliessen nur
 // den eigenen treffen. Ob der Slot noch denselben Dialog haelt, entscheidet
-// closeModal({ context }) in components/modal.js (test-modal-dead-time.js);
+// closeModal({ context }) in components/modal/ (test-modal-dead-time.js);
 // hier zaehlt die Verdrahtung: saveEvent reicht den Kontext von VOR der Anfrage
 // hinein - beim Anlegen wie beim Aendern, gefahren gegen die echte Route.
 test('#1997: Termin speichern - eine spaete Antwort schliesst nur mit dem Kontext von VOR der Anfrage', async () => {

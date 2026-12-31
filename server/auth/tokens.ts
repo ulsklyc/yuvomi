@@ -51,9 +51,20 @@ export function hashApiToken(token: string) {
   return crypto.createHash('sha256').update(token, 'utf8').digest('hex');
 }
 
-function extractApiToken(req: TokenRequest) {
+/** The value of an `Authorization: Bearer` header, or null without one. */
+export function bearerToken(req: TokenRequest): string | null {
   const auth = req.headers.authorization || '';
-  if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
+  return auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : null;
+}
+
+/** Was this value ever issued as an API token or device credential? Revoked and expired ones count. */
+export function isKnownApiToken(token: string): boolean {
+  return Boolean(db.get().prepare('SELECT 1 FROM api_tokens WHERE token_hash = ?').get(hashApiToken(token)));
+}
+
+function extractApiToken(req: TokenRequest) {
+  const bearer = bearerToken(req);
+  if (bearer !== null) return bearer;
   return String(req.headers['x-api-key'] || req.headers['api-key'] || '').trim();
 }
 

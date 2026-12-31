@@ -164,6 +164,13 @@
                 Läden verwalten
               </span>
             </button>
+            <button class="popover-menu__item" data-action="manage-usual-ingredients" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="house">
+              </i>
+              <span>
+                Meist zu Hause
+              </span>
+            </button>
             <div class="popover-menu__separator" role="separator">
             </div>
             <button class="popover-menu__item popover-menu__item--danger" data-action="delete-list" data-id="1" role="menuitem" type="button">
@@ -219,6 +226,8 @@
             Hinzufügen
           </button>
         </form>
+      </div>
+      <div id="shopping-controls-slot">
       </div>
       <div class="items-list list-scroller page-scrollport" data-reorder-wired="1" data-scroll-port="shopping" id="items-list">
         <div class="is-frozen is-sized items-lanes">
@@ -854,9 +863,14 @@
       </div>
     </div>
     <div class="modal-panel__body">
-      <p class="pantry-transfer__intro">
-        2 eingekaufte Artikel werden in den Vorrat übernommen. Menge, Einheit und Lagerort lassen sich hier noch anpassen.
-      </p>
+      <div class="pantry-transfer__head">
+        <p class="pantry-transfer__intro">
+          2 eingekaufte Artikel werden in den Vorrat übernommen. Menge, Einheit und Lagerort lassen sich hier noch anpassen.
+        </p>
+        <button class="btn btn--secondary btn--sm pantry-transfer__mode-btn" id="pantry-transfer-stepwise" type="button">
+          Zeilen einzeln wählen
+        </button>
+      </div>
       <div class="form-group pantry-transfer__all">
         <label class="form-label" for="pantry-transfer-location">
           Alle nach

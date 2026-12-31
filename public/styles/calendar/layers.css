@@ -120,4 +120,18 @@
   min-width: 0;
 }
 
+/* Multiple holiday regions (#3786): keep the short region code visible before a long name truncates. */
+.cal-holiday__region {
+  flex-shrink: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.month-day__holiday .cal-holiday__region,
+.allday-holiday .cal-holiday__region {
+  flex-shrink: 0;
+  overflow: visible;
+  text-overflow: clip;
+  font-weight: var(--font-weight-semibold);
+}
+
 }

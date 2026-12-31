@@ -16,7 +16,7 @@ import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
 import { countVital, mergeVitalRows, VITAL_LATEST, vitalSpan, vitalsPath } from '/utils/health-vitals-window.ts';
 import { withChosenPeople } from '/utils/people-picker.ts';
 import { periodStepperHtml } from '/utils/period-stepper.ts';
-import { pickHealthPerson, readHealthPerson } from '/utils/health-person.ts';
+import { pickHealthPerson, readHealthPerson, readHealthPersonParam, writeHealthPerson } from '/utils/health-person.ts';
 import { healthState } from '../state.ts';
 import type { AreaState, HealthMember, HealthUser, VitalRow } from '../types.ts';
 import { areaLoadingMarkup, mountAreaLoadError } from '../common.ts';
@@ -52,7 +52,9 @@ export function maybeMountVitals(activeRoute: string) {
  * Ansicht trotzdem unter ihm (personId = meId), und der Personen-Umschalter
  * muss dann genau diese Person nennen - nicht das erste Mitglied der Liste.
  */
-export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null) {
+export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'personId' | 'meId'>, user: HealthUser | null, { search }: { search?: string } = {}) {
+  const before = search ?? globalThis.location?.search ?? '';
+  const storedBefore = readHealthPerson(view.meId);
   if (!view.members.length) {
     const res = await api.get('/family/members');
     view.members = withChosenPeople(res.data || [], user?.id ? [user] : []) as HealthMember[];
@@ -60,7 +62,43 @@ export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'perso
   // EINE PERSON FUER DAS GANZE MODUL (R23, D4): jeder Bereich startet bei der
   // Person, die zuletzt irgendwo in der Gesundheit gewaehlt wurde - nicht bei
   // seiner eigenen Erinnerung und nicht wieder bei mir.
-  view.personId = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
+  // The address may have moved while the list was read (#4145): a person named or chosen since then
+  // is the newer choice, otherwise the address this call began with still counts.
+  const now = search ?? globalThis.location?.search ?? '';
+  const isNewer = readHealthPersonParam(now) != null || readHealthPerson(view.meId) !== storedBefore;
+  view.personId = chosenPerson(view, isNewer ? now : before);
+}
+
+const latestRead = new WeakMap<object, object>();
+
+/**
+ * Marks a read of the shown person as the newest of its view.
+ * @returns whether the answer may still be taken: false once a newer read began or another person is
+ * shown, so the data of one person never stand under the name of another (#4145)
+ */
+export function beginPersonRead(view: Pick<AreaState, 'personId'>): () => boolean {
+  const read = {};
+  const person = view.personId;
+  latestRead.set(view, read);
+  return () => latestRead.get(view) === read && view.personId === person;
+}
+
+/** The person a view shows, checked against its list: the address, else the choice of the session. */
+export function chosenPerson(view: Pick<AreaState, 'members' | 'meId'>, search?: string) {
+  const stored = adoptAddressPerson(view, search) ?? readHealthPerson(view.meId);
+  return pickHealthPerson({ members: view.members, meId: view.meId, stored });
+}
+
+/**
+ * `?person=<id>` in the address is the choice of the whole module (#1951): a link, a reload, and
+ * back and forward. An id outside the list of members changes nothing.
+ * @returns the person of the address, also where the browser keeps no choice (storage denied)
+ */
+function adoptAddressPerson(view: Pick<AreaState, 'members' | 'meId'>, search = globalThis.location?.search ?? '') {
+  const requested = readHealthPersonParam(search);
+  if (requested == null || !view.members.some((m) => Number(m.id) === requested)) return null;
+  if (requested !== (readHealthPerson(view.meId) ?? view.meId)) writeHealthPerson(view.meId, requested);
+  return requested;
 }
 
 /**
@@ -70,7 +108,7 @@ export async function loadHealthMembers(view: Pick<AreaState, 'members' | 'perso
  */
 export function adoptSessionPerson(view: AreaState) {
   if (!view.loaded || !view.members.length) return;
-  const want = pickHealthPerson({ members: view.members, meId: view.meId, stored: readHealthPerson(view.meId) });
+  const want = chosenPerson(view);
   if (want != null && want !== view.personId) view.loaded = false;
 }
 

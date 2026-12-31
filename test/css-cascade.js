@@ -472,6 +472,22 @@ export function stylesheet(rel, cssText) {
   });
   /** @type {WeakMap<object, Map<string, Map<string, CssDecl>>>} */
   const memo = new WeakMap();
+  /** @type {Map<string, { rule: typeof rules[0], open: string | undefined }[]>} */
+  const standing = new Map();
+  /**
+   * Die Regeln, deren At-Praeambeln in der Umgebung gelten. Das haengt an ihr allein, nicht am Element:
+   * einmal je Umgebung gefragt (die Frage je Element und Regel war drei Viertel der Laufzeit).
+   * @param {CssEnv} env @param {string} place die Umgebung als Schluessel
+   */
+  function rulesAt(env, place) {
+    let found = standing.get(place);
+    if (!found) {
+      found = rules.filter((rule) => rule.at.every((preamble) => asksUnknownContainer(preamble, env) || atHolds(preamble, env)))
+        .map((rule) => ({ rule, open: rule.at.find((preamble) => asksUnknownContainer(preamble, env)) }));
+      standing.set(place, found);
+    }
+    return found;
+  }
 
   /**
    * Die gewinnenden Deklarationen eines Elements (oder seines Pseudo-Elements): prop -> Deklaration.
@@ -482,15 +498,15 @@ export function stylesheet(rel, cssText) {
    * @returns {Map<string, CssDecl>}
    */
   function cascaded(el, env, state, pseudo = '') {
-    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${idOf(env.supports)}|${JSON.stringify(env)}`;
+    // Die Regelzahl gehoert dazu: manche Suite streicht oder ergaenzt `rules` nach dem Lesen.
+    const place = `${rules.length}|${idOf(env.supports)}|${JSON.stringify(env)}`;
+    const key = state && !(/** @type {any} */ (state).snapshot) ? null : `${pseudo}|${idOf(state)}|${place}`;
     const known = key == null ? undefined : memo.get(el)?.get(key);
     if (known) return known;
     const tail = new RegExp(`::?${pseudo}$`);
     /** @type {(CssDecl & { rank: number[], spec: number, order: number })[]} */
     const hits = [];
-    for (const rule of rules) {
-      const open = rule.at.find((preamble) => asksUnknownContainer(preamble, env));
-      if (!rule.at.every((preamble) => asksUnknownContainer(preamble, env) || atHolds(preamble, env))) continue;
+    for (const { rule, open } of rulesAt(env, place)) {
       const matched = rule.selectors.filter((s) => (pseudo
         ? tail.test(s) && matchesComplex(s.replace(tail, '') || '*', el, state)
         : matchesComplex(s, el, state)));
@@ -533,12 +549,12 @@ export function stylesheet(rel, cssText) {
    * @param {CssEnv} env
    * @param {CssState | undefined} state
    * @param {string} [pseudo]
-   * @returns {{ value: string, from: CssNode | null } | null}
+   * @returns {{ value: string, from: CssNode | null, pseudo?: string } | null} `pseudo`: der Wert steht am Pseudo-Element selbst, seine `var()` rechnen dort
    */
   function customProperty(el, name, env, state, pseudo = '') {
     if (el && pseudo) {
       const own = winner(cascaded(el, env, state, pseudo), name);
-      if (own) return { value: own.value, from: el };
+      if (own) return { value: own.value, from: el, pseudo };
     }
     for (let node = el; node && node.tag !== '#root'; node = node.parentElement) {
       const own = winner(cascaded(node, env, state), name);
@@ -555,9 +571,10 @@ export function stylesheet(rel, cssText) {
    * @param {CssEnv} env
    * @param {CssState | undefined} state
    * @param {number} [depth]
+   * @param {string} [pseudo] das Pseudo-Element, dessen Wert gefragt ist: seine eigenen Custom Properties gehen vor
    * @returns {string}
    */
-  function resolveVars(value, el, env, state, depth = 0) {
+  function resolveVars(value, el, env, state, depth = 0, pseudo = '') {
     if (depth > 20) return value;
     let out = '';
     let i = 0;
@@ -575,11 +592,11 @@ export function stylesheet(rel, cssText) {
       const [name, ...rest] = splitTop(inner);
       const fallback = rest.length ? inner.slice(inner.indexOf(',') + 1).trim() : null;
       const token = rootTokens().get(name);
-      const found = el ? customProperty(el, name, env, state) : (token == null ? null : { value: token, from: null });
+      const found = el ? customProperty(el, name, env, state, pseudo) : (token == null ? null : { value: token, from: null });
       // Eine Custom Property, in der ein `var()` ohne Ersatz offen bleibt, ist im Browser ungueltig: dann gilt der Rueckfall.
-      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1);
+      const inserted = found && resolveVars(found.value, found.from, env, state, depth + 1, found.pseudo);
       if (inserted != null && !(fallback != null && inserted.includes('var(--'))) out += inserted;
-      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1);
+      else if (fallback != null) out += resolveVars(fallback, el, env, state, depth + 1, pseudo);
       else out += `var(${name})`;
       i = end + 1;
     }
@@ -601,11 +618,11 @@ export function stylesheet(rel, cssText) {
     value(el, prop, { env = {}, state, pseudo } = {}) {
       if (prop.startsWith('--')) {
         const custom = customProperty(el, prop, env, state, pseudo);
-        return custom == null ? null : resolveVars(custom.value, el, env, state);
+        return custom == null ? null : resolveVars(custom.value, el, env, state, 0, custom.pseudo);
       }
       const decl = winner(cascaded(el, env, state, pseudo), prop);
       if (!decl) return null;
-      const value = resolveVars(decl.value, el, env, state);
+      const value = resolveVars(decl.value, el, env, state, 0, pseudo);
       return decl.short ? /** @type {Record<string, (v: string) => string>} */ (longhandsOf(decl.short))[prop](value) : value;
     },
     /**

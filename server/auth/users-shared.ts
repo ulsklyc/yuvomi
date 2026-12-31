@@ -33,6 +33,8 @@ import { actorForAccount, authorize } from '../authorize/index.ts';
 import { MAX_AVATAR_DATA_LENGTH } from '../utils/avatar-limits.js';
 import * as passkeys from '../services/passkeys.js';
 import { inviteService } from '../services/invites.js';
+import { withinLifetime } from '../oauth/lifetimes.ts';
+import { revokeConnections } from '../oauth/revoke.ts';
 
 type SyncFamilyMemberArtifactsOptions = {
   displayName?: string | null;
@@ -471,6 +473,14 @@ export function updateUserRoleSessions(userId: number, role: string) {
   }
 }
 
+/** Ends the AI app connections of a person; how many of them still worked. */
+function endConnections(database: ReturnType<typeof db.get>, userId: number): number {
+  const open: { created_at: string; last_used_at: string | null }[] = database
+    .prepare('SELECT created_at, last_used_at FROM oauth_connections WHERE user_id = ? AND revoked_at IS NULL').all(userId);
+  revokeConnections(database, { userId });
+  return open.filter(withinLifetime).length;
+}
+
 /**
  * Beendet alle Sitzungen eines Mitglieds ausser `exceptSid` und meldet, wie
  * viele es waren. Der eine Weg fuer Passwortwechsel, 2FA, Admin-Passwort,
@@ -478,6 +488,9 @@ export function updateUserRoleSessions(userId: number, role: string) {
  * Angemeldete Geraete enden mit: wer "ueberall abmelden" sagt oder sein Passwort
  * aendert, meint das Telefon mit. Sie zaehlen in der Antwort mit, damit die
  * Seite nicht "0 beendet" meldet, wo eben ein Telefon abgemeldet wurde.
+ * Verbundene KI-Apps enden aus demselben Grund mit und zaehlen ebenso (#4197):
+ * wer keine andere Sitzung hatte, laese sonst, sein Konto sei nirgends sonst
+ * angemeldet gewesen, waehrend eben eine App den Zugang verlor.
  * Integrations-Tokens und Wandtabletts sind keine Sitzung einer Person und
  * bleiben unberuehrt. `database` nur fuer die per DI gebauten Reset-Routen.
  */
@@ -507,6 +520,7 @@ export function invalidateUserSessions(userId: number, exceptSid: string, databa
     UPDATE api_tokens SET revoked_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
      WHERE kind = 'device' AND subject_user_id = ? AND revoked_at IS NULL
   `).run(userId).changes;
+  ended += endConnections(database, userId);
   // Ein Link zum Zuruecksetzen ist ebenso ein offener Zugang und endet mit.
   // Ein offener Kopplungscode ist ein Geraet, das nur noch nicht eingeloest ist.
   // Ohne diese Zeile laege er nach "Auf anderen Geraeten abmelden" noch bis zu

@@ -804,3 +804,370 @@ test('R21 S7 / R22 S10: das Mehr-Blatt hat einen festen Fuss, gruppierten Grund 
     assert.ok(len(shellCss, system, 'gap', PHONE) > 0, 'den Abstand gibt das Raster');
   });
 });
+
+// ------------------------------------------------------------------ Namen und Zustaende der Navigation
+
+/** Die benannten Gruppen unter `root` als [Name, Ziele]. @param {any} root */
+const groupsOf = (root) => [...root.querySelectorAll('[role="group"]')].map((group) => {
+  const label = root.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+  return [label?.textContent, [...group.querySelectorAll('[data-nav-id]')].map((el) => el.dataset.navId)];
+});
+
+test('jede Sektion ist eine benannte Gruppe, in der Seitenleiste wie im Mehr-Blatt - eine einzelne Zeile traegt keinen Kopf', async () => {
+  await withShell({ width: 1280 }, ({ $ }) => {
+    for (const [where, least] of /** @type {[string, number][]} */ ([['.nav-sidebar', 3], ['.more-sheet', 3]])) {
+      const groups = groupsOf($(where));
+      assert.deepEqual(groups.map(([name]) => name).slice(0, 3), ['nav.sectionPlan', 'nav.sectionHousehold', 'nav.sectionPeople'], where);
+      assert.ok(groups.length >= least);
+      for (const [name, entries] of groups) assert.ok(entries.length >= 2, `${where}: ${name} steht ueber nur ${entries.length} Ziel`);
+      const named = groups.flatMap(([, entries]) => entries);
+      assert.ok(!named.includes('budget'), `${where}: Budget steht allein und damit ohne Kopf`);
+      assert.ok($(where).querySelector('[data-nav-id="budget"]'), `${where}: Vorbedingung, Budget ist da`);
+    }
+  });
+});
+
+test('die Kueche ist EIN Ziel, heisst immer Kueche und sagt Vorlesern, wohin sie fuehrt', async () => {
+  await withShell({ width: 1280 }, ({ $, updateNav }) => {
+    for (const where of ['.nav-sidebar', '.nav-bottom', '.more-sheet']) {
+      const entries = $(where).querySelectorAll('[data-nav-id="kitchen"]').length;
+      assert.equal(entries, where === '.more-sheet' ? 0 : 1, `${where}: Essensplan, Rezepte, Einkauf und Vorrat stehen hinter einem Eintrag`);
+    }
+    for (const el of [$('#kitchen-btn'), $('#sidebar-kitchen-nav')]) {
+      updateNav('/recipes');
+      assert.equal(el.getAttribute('aria-current'), 'page');
+      assert.equal(el.getAttribute('aria-label'), 'nav.kitchenActiveLabel{"section":"nav.recipes"}');
+      assert.equal(el.querySelector('.nav-item__label')?.textContent, 'nav.kitchen', 'das sichtbare Wort bleibt stehen');
+      updateNav('/tasks');
+      assert.equal(el.getAttribute('aria-current'), null);
+      assert.match(String(el.getAttribute('aria-label')), /^nav\.kitchenGoLabel\{"section":"nav\./);
+      assert.equal(el.querySelector('.nav-item__label')?.textContent, 'nav.kitchen');
+    }
+  });
+});
+
+test('„Mehr" bleibt „Mehr": der Name nennt das Ziel dahinter, der Ton ist der des Ziels - in Ruhe keiner', async () => {
+  await withShell({}, ({ $, updateNav }) => {
+    const more = $('#more-btn');
+    const tone = () => more.style.getPropertyValue('--item-module-accent');
+    updateNav('/notes');
+    assert.equal(more.getAttribute('aria-current'), 'page');
+    assert.equal(more.getAttribute('aria-label'), 'nav.moreActiveLabel{"section":"nav.notes"}');
+    assert.equal(tone(), 'var(--module-notes)');
+    assert.equal(more.querySelector('.nav-item__label')?.textContent, 'nav.more', 'das sichtbare Wort bleibt');
+    updateNav('/');
+    assert.equal(more.getAttribute('aria-label'), 'nav.more');
+    assert.equal(tone(), '', 'der Ueberlauf saehe mit Akzent aus wie der aktive Reiter');
+    assert.equal(more.querySelector('.nav-item__label')?.textContent, 'nav.more');
+  });
+});
+
+test('ein Aktiv-Indikator erscheint an seinem Ziel: unsichtbar gebaut, die erste Platzierung ohne Uebergang', async () => {
+  for (const [width, selector] of /** @type {[number, string][]} */ ([[1280, '.nav-sidebar__indicator'], [390, '.nav-bottom__indicator']])) {
+    await withShell({ width, path: '/tasks' }, async ({ $, doc }) => {
+      const { positionSidebarIndicator, positionTabIndicator } = await import('../public/shell/router/nav-indicator.ts');
+      const place = () => { positionSidebarIndicator(); positionTabIndicator(); };
+      /** @type {(() => void)[]} */
+      const frames = [];
+      const raf = globalThis.requestAnimationFrame;
+      /** @type {any} */ (globalThis).requestAnimationFrame = (/** @type {() => void} */ fn) => frames.push(fn);
+      const drain = () => { while (frames.length) frames.shift()?.(); };
+      try {
+        const indicator = /** @type {any} */ ($(selector));
+        assert.equal(indicator.style.opacity, '0', `${selector}: frisch gebaut unsichtbar`);
+        for (const el of doc.querySelectorAll('.nav-item[data-route="/tasks"]')) el.setAttribute('aria-current', 'page');
+        indicator.checkVisibility = () => false;
+        place();
+        assert.equal(indicator.style.transition, 'none', `${selector}: der erste Platz ist ein Sprung`);
+        drain();
+        assert.equal(indicator.dataset.placed, undefined, `${selector}: ungezeichnet gilt er nicht als platziert`);
+        indicator.checkVisibility = () => true;
+        place();
+        assert.equal(indicator.style.transition, 'none', `${selector}: also springt auch der naechste`);
+        drain();
+        place();
+        assert.equal(indicator.style.transition, '', `${selector}: gezeichnet und platziert gleitet er`);
+      } finally { globalThis.requestAnimationFrame = raf; }
+    });
+  }
+});
+
+test('die Suche im Mehr-Blatt schliesst das Blatt sofort und oeffnet die Palette ein Bild spaeter, ohne den Fokus zurueckzuholen', async () => {
+  await withShell({ path: '/tasks' }, async ({ app, $ }) => {
+    const { initMoreSheet } = await import('../public/shell/router/more-sheet.ts');
+    /** @type {string[]} */
+    const log = [];
+    /** @type {(() => void)[]} */
+    const frames = [];
+    const raf = globalThis.requestAnimationFrame;
+    const sheet = $('#more-sheet');
+    // Die Shell der Suite hat keine Palette; hier bekommt das Blatt eine.
+    initMoreSheet(/** @type {any} */ (app), () => { log.push(`Palette, Blatt ${sheet.getAttribute('aria-hidden')}, Uebergang ${sheet.style.transition}`); });
+    /** @type {any} */ (globalThis).requestAnimationFrame = (/** @type {() => void} */ fn) => frames.push(fn);
+    try {
+      sheet.setAttribute('aria-hidden', 'false');
+      const search = $('#more-sheet-search');
+      search.focus();
+      const more = $('#more-btn');
+      more.focus = () => { log.push('Fokus zurueck auf Mehr'); };
+      search.dispatchEvent({ type: 'click', target: search, preventDefault() {} });
+      assert.equal(sheet.getAttribute('aria-hidden'), 'true', 'das Blatt ist zu, bevor die Palette aufgeht');
+      assert.deepEqual(log, [], 'die Palette wartet auf das naechste Bild');
+      while (frames.length) frames.shift()?.();
+      await new Promise((done) => { setTimeout(done, 5); }); // returnFocus() setzt den Fokus erst mit einem Timer
+      assert.deepEqual(log, ['Palette, Blatt true, Uebergang none'], 'eine Bewegung, nicht zwei, und kein Fokus dazwischen');
+      assert.equal(sheet.style.transition, '', 'danach gleitet das Blatt wieder');
+    } finally { globalThis.requestAnimationFrame = raf; }
+  });
+});
+
+test('ein Wandtablett sieht seine vier Ziele, ein haushaltweit abgeschaltetes nicht - die Uebersicht bleibt immer', async () => {
+  await withShell({ width: 1280 }, async () => {
+    const { routerState } = await import('../public/shell/router/state.ts');
+    const { navItems } = await import('../public/shell/router/nav-items.ts');
+    const paths = (/** @type {string[]} */ off) => {
+      Object.assign(routerState, { currentUser: { id: 9, role: 'member', access_scope: 'display' }, _disabledModules: new Set(off) });
+      return navItems().map((item) => item.path);
+    };
+    assert.deepEqual(paths([]), ['/', '/calendar', '/tasks', '/rewards']);
+    // Der Router weist ein abgeschaltetes Modul ohnehin ab: der Tipp fuehrte zurueck auf die Uebersicht.
+    assert.deepEqual(paths(['calendar', 'dashboard']), ['/', '/tasks', '/rewards']);
+  });
+});
+
+test('die Kapsel ist eine benannte Navigation mit einem Knopf, der das Mehr-Blatt oeffnet - keine Reiterleiste', async () => {
+  await withShell({}, ({ app, $ }) => {
+    const nav = $('.nav-bottom');
+    assert.equal(nav.tag, 'nav');
+    assert.equal(nav.getAttribute('aria-label'), 'nav.navigation');
+    assert.deepEqual([nav, $('.nav-sidebar'), ...nav.querySelectorAll('[role]'), ...$('.nav-sidebar').querySelectorAll('[role]')]
+      .filter((el) => /^tab/.test(el.getAttribute('role') ?? '')).map(nameOf), []);
+    const more = $('#more-btn');
+    assert.deepEqual([more.tag, more.getAttribute('aria-expanded')], ['button', 'false']);
+    assert.ok(app.querySelector(`#${more.getAttribute('aria-controls')}`)?.classList.contains('more-sheet'), 'der Knopf nennt sein Blatt');
+    assert.equal($('#main-content').getAttribute('tabindex'), '-1', 'der Inhalt nimmt nach einem Wechsel den Fokus, steht aber nicht in der Tab-Folge');
+    const search = $('#more-sheet-search');
+    assert.deepEqual([search.tag, search.getAttribute('type'), search.getAttribute('role')], ['button', 'button', null], 'ein echter Knopf, keine Rolle auf einem div');
+  });
+});
+
+test('ein Ziel im Mehr-Blatt schliesst es, auch wenn die Eintraege nach dem Verdrahten neu gebaut wurden', async () => {
+  await withShell({}, ({ $ }) => {
+    const [more, sheet, body] = [$('#more-btn'), $('#more-sheet'), $('.more-sheet__body')];
+    /** @type {any} */ (more).click();
+    assert.equal(sheet.getAttribute('aria-hidden'), 'false', 'Vorbedingung: das Blatt ist offen');
+    // Ein neuer Favorit, ein abgeschaltetes Modul: dieselben Eintraege als neue Elemente.
+    body.replaceChildren();
+    body.insertAdjacentHTML('beforeend', '<a class="more-item" data-route="/notes"><span class="more-item__label">Notizen</span></a><p class="hinweis">kein Ziel</p>');
+    /** @type {any} */ (one(body, '.hinweis')).click();
+    assert.equal(sheet.getAttribute('aria-hidden'), 'false', 'was kein Ziel ist, schliesst nicht');
+    /** @type {any} */ (one(body, '.more-item__label')).click();
+    assert.equal(sheet.getAttribute('aria-hidden'), 'true');
+  });
+});
+
+/** Ein Element mit seinen Pseudoklassen, sonst der Baum. @param {any} el @param {string[]} names */
+const during = (el, ...names) => live(new Map([[el, new Set(names)]]));
+
+test('der aktive Reiter: neutrale Mulden, EIN Indikator in der Stimme, das Wort in der Tinte, mit Luft und ohne zweite Toenung', async () => {
+  await withShell({ path: '/tasks' }, ({ $, updateNav }) => {
+    updateNav('/tasks');
+    const state = live();
+    const items = $('.nav-bottom__items').querySelectorAll('.nav-item');
+    const [active, ...more] = items.filter((el) => el.getAttribute('aria-current') === 'page');
+    assert.ok(active && !more.length, 'Vorbedingung: ein Reiter ist aktiv');
+    const rest = items.filter((el) => el !== active);
+    const ink = `color-mix(in srgb, ${shellCss.resolve('var(--color-accent)', ROOT, { env: PHONE })} 70%, ${shellCss.resolve('var(--color-text-primary)', ROOT, { env: PHONE })})`;
+    const label = one(active, '.nav-item__label');
+    assert.equal(val(shellCss, label, 'color', PHONE, state).replace(/([()]) | (?=\))/g, '$1'), ink, 'roher Akzent auf akzent-getoenter Flaeche riss AA');
+    assert.equal(val(shellCss, label, 'font-weight', PHONE, state), '600');
+    const wells = new Set(rest.map((el) => val(shellCss, one(el, '.nav-item__icon-well'), 'background-color', PHONE, state)));
+    assert.equal(wells.size, 1, `jede ruhende Mulde sieht gleich aus: ${[...wells]}`);
+    assert.doesNotMatch(String([...wells][0]), /color-mix/, 'neutral, ohne Akzent');
+    assert.equal(val(shellCss, one(active, '.nav-item__icon-well'), 'background-color', PHONE, state), 'transparent', 'unter dem Indikator liegt keine zweite Flaeche');
+    const pill = $('.nav-bottom__indicator');
+    const accent = shellCss.resolve('var(--color-accent)', ROOT, { env: PHONE });
+    for (const env of [PHONE, { ...PHONE, media: { ...PHONE.media, 'prefers-reduced-transparency': 'reduce' } }]) {
+      assert.ok(String(val(shellCss, pill, 'background-color', env, state)).includes(String(accent)), 'die Pille traegt die Stimme, auch ohne Transparenz');
+    }
+    assert.ok([null, 'transparent', 'none'].includes(val(shellCss, pill, 'background-color', PHONE, state, 'before')), 'kein zweiter Ton auf der Pille: matschige Kante');
+  });
+});
+
+test('Tastatur, Druck und Praeferenzen an der Kapsel: Ring um die Mulde, Druck an der Mulde, Unterstreichung und Rand', async () => {
+  await withShell({ path: '/tasks' }, ({ $, updateNav }) => {
+    updateNav('/tasks');
+    const active = $('.nav-bottom__items .nav-item[aria-current="page"]');
+    for (const item of $('.nav-bottom__items').querySelectorAll('.nav-item')) {
+      const well = one(item, '.nav-item__icon-well');
+      const focus = during(item, 'focus-visible');
+      const name = nameOf(item);
+      assert.equal(val(shellCss, item, 'outline-style', PHONE, focus), 'none', `${name}: der Ring liegt nicht hinter Zeichen und Wort`);
+      assert.equal(val(shellCss, well, 'outline-style', PHONE, focus), 'solid', name);
+      assert.ok(len(shellCss, well, 'outline-width', PHONE, focus) >= 2 && len(shellCss, well, 'outline-offset', PHONE, focus) > 0, `${name}: aussen um die Mulde`);
+      assert.equal(val(shellCss, well, 'outline-color', PHONE, focus), shellCss.resolve('var(--color-accent)', ROOT, { env: PHONE }), `${name}: eine Ringfarbe fuer alle Reiter`);
+      const press = during(item, 'active');
+      assert.match(String(val(shellCss, well, 'transform', PHONE, press)), /scale\(0\.\d+\)/, `${name}: gedrueckt weicht die Mulde`);
+      assert.ok([null, 'none'].includes(val(shellCss, item, 'transform', PHONE, press)), `${name}: das Ziel selbst schrumpft nicht unter dem Finger`);
+      const still = { ...PHONE, media: { ...PHONE.media, 'prefers-reduced-motion': 'reduce' } };
+      assert.equal(val(shellCss, well, 'transform', still, press), 'none', `${name}: reduzierte Bewegung`);
+    }
+    // Farbe allein traegt den Zustand weder bei hohem Kontrast noch in erzwungenen Farben.
+    const media = (/** @type {Record<string, string>} */ more) => ({ ...PHONE, media: { ...PHONE.media, ...more } });
+    assert.match(String(val(shellCss, active, 'text-decoration', media({ 'prefers-contrast': 'more' }))), /underline/);
+    assert.deepEqual([val(shellCss, active, 'border-bottom-style', media({ 'forced-colors': 'active' })), val(shellCss, active, 'border-bottom-color', media({ 'forced-colors': 'active' }))], ['solid', 'Highlight']);
+    const search = $('#more-sheet-search');
+    const focused = during(search, 'focus-visible');
+    assert.equal(val(shellCss, search, 'outline-style', PHONE, focused), 'solid', 'auch die Suche im Mehr-Blatt zeigt ihren Ring');
+    assert.notEqual(val(shellCss, search, 'box-shadow', PHONE, focused) ?? 'none', 'none');
+  });
+});
+
+test('Reiter: eine Mulde ab 44 x 40, das Wort bricht auf zwei Zeilen um, und die Kapsel waechst mit', async () => {
+  await withShell({}, ({ $ }) => {
+    const row = $('.nav-bottom__items');
+    const height = len(shellCss, row, 'min-height', PHONE);
+    assert.ok(height >= 60 && height <= 64, `Leiste ${height}px`);
+    assert.ok([null, 'auto'].includes(val(shellCss, row, 'height', PHONE)), 'keine feste Hoehe: zwei Zeilen Wort brauchen Platz');
+    for (const item of row.querySelectorAll('.nav-item')) {
+      const [well, label] = [one(item, '.nav-item__icon-well'), one(item, '.nav-item__label')];
+      const name = nameOf(item);
+      assert.ok(len(shellCss, well, 'width', PHONE) >= 44 && len(shellCss, well, 'height', PHONE) >= 40, `${name}: kein 32px-Streifen`);
+      assert.ok(len(shellCss, well, 'border-radius', PHONE) >= 20, `${name}: eine Kapsel`);
+      for (const side of ['padding-top', 'padding-bottom']) assert.ok(len(shellCss, item, side, PHONE) <= 2, `${name}: ${side} naehme dem Wort die Hoehe`);
+      assert.equal(val(shellCss, label, 'white-space', PHONE), 'normal', name);
+      assert.equal(val(shellCss, label, '-webkit-line-clamp', PHONE), '2', name);
+      assert.equal(val(shellCss, label, 'overflow-wrap', PHONE), 'anywhere', `${name}: ein langes Wort bricht`);
+      assert.ok(Number(val(shellCss, label, 'line-height', PHONE)) >= 1.1, `${name}: Unterlaengen nicht beschnitten`);
+      assert.equal(val(shellCss, label, 'max-width', PHONE), '100%', name);
+    }
+  });
+  // In der Seitenleiste steht das Wort in EINER Zeile und kuerzt.
+  await withShell({ width: 1280 }, ({ $ }) => {
+    for (const label of $('.nav-sidebar__items').querySelectorAll('.nav-item__label')) {
+      assert.deepEqual(['white-space', 'overflow', 'text-overflow'].map((p) => val(shellCss, label, p, DESKTOP)), ['nowrap', 'hidden', 'ellipsis']);
+    }
+  });
+});
+
+test('kein Wort der Kapsel ist in einer Sprache laenger, als zwei Zeilen fassen, und der Weg der Kueche nennt ueberall sein Ziel', () => {
+  const bar = ['dashboard', 'calendar', 'tasks', 'notes', 'kitchen', 'contacts', 'birthdays', 'budget', 'documents', 'housekeeping',
+    'rewards', 'health', 'settings', 'more', 'shopping', 'meals', 'recipes'];
+  const dir = new URL('../public/locales/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length >= 10, `Reichweite: ${files.length} Sprachen`);
+  for (const file of files) {
+    const { nav } = JSON.parse(String(readFileSync(new URL(file, dir), 'utf8')));
+    for (const key of bar) if (nav[key]) assert.ok(nav[key].length <= 24, `${file}: nav.${key} "${nav[key]}"`);
+    assert.ok(nav.kitchenGoLabel?.includes('{{section}}'), `${file}: nav.kitchenGoLabel`);
+  }
+});
+
+test('Mehr-Blatt und Suche blenden unter reduzierter Bewegung, statt zu fahren', async () => {
+  await withShell({}, ({ $ }) => {
+    const still = { ...PHONE, media: { ...PHONE.media, 'prefers-reduced-motion': 'reduce' } };
+    for (const [el, open] of /** @type {[any, () => void][]} */ ([
+      [$('#more-sheet'), () => $('#more-sheet').setAttribute('aria-hidden', 'false')],
+      [$('#search-overlay'), () => $('#search-overlay').classList.add('search-overlay--visible')],
+    ])) {
+      const read = (/** @type {string} */ prop, /** @type {any} */ env) => String(val(shellCss, el, prop, env, live()));
+      assert.match(read('transition', PHONE), /transform \d/, `${nameOf(el)}: sonst faehrt es`);
+      const moves = () => read('transition', still).split(/,(?![^(]*\))/).filter((part) => /^\s*(?:transform|translate|all)\b/.test(part) && !/\b0m?s\b/.test(part));
+      assert.deepEqual(moves(), [], `${nameOf(el)}: geschlossen`);
+      assert.match(read('transition', still), /opacity (?!0m?s)\d/, `${nameOf(el)}: es blendet`);
+      assert.equal(read('opacity', still), '0', nameOf(el));
+      open();
+      assert.equal(read('opacity', still), '1', nameOf(el));
+      assert.deepEqual(moves(), [], `${nameOf(el)}: offen`);
+    }
+  });
+});
+
+// ------------------------------------------------------------------ Die Seitenleiste am Desktop
+
+/** Die Hoehe eines Kastens aus seinen Regeln, `inner` ist sein Inhalt. @param {any} el @param {any} env @param {number} inner @param {any} state */
+const boxed = (el, env, inner, state) => {
+  const of = (/** @type {string} */ prop) => { const v = val(shellCss, el, prop, env, state); return v == null || v === 'auto' || v === 'none' ? 0 : /** @type {number} */ (px(flat(v))); };
+  const pad = of('padding-top') + of('padding-bottom') + of('border-top-width') + of('border-bottom-width');
+  return Math.max(of('height') || inner + pad, of('min-height')) + of('margin-top') + of('margin-bottom');
+};
+
+/** Was die gezeichnete Seitenleiste in einem Fenster von `height` px braucht. @param {any} $ @param {number} height */
+function sidebarNeeds($, height) {
+  const sidebar = $('.nav-sidebar');
+  const state = live();
+  const edges = ['top', 'bottom', 'padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'].map((p) => len(shellCss, sidebar, p, DESKTOP, state));
+  const room = height - edges.reduce((sum, v) => sum + v, 0);
+  // Die Kurzfenster-Abfrage misst die Inhaltshoehe der Tafel.
+  const env = { ...DESKTOP, viewportHeight: room };
+  const gapOf = (/** @type {any} */ el) => { const v = val(shellCss, el, 'gap', env, state); return v == null ? 0 : /** @type {number} */ (px(flat(v))); };
+  const label = (/** @type {any} */ el) => len(shellCss, el, 'font-size', env, state) * Number(val(shellCss, el, 'line-height', env, state));
+  /** @type {(el: any) => number} */
+  const tall = (el) => {
+    if (el.classList.contains('nav-item')) return boxed(el, env, 0, state);
+    if (el.classList.contains('nav-section-label')) return boxed(el, env, label(el), state);
+    if (el.classList.contains('nav-sidebar__logo')) return boxed(el, env, 0, state);
+    const kids = el.children.filter((/** @type {any} */ c) => !/indicator|hover|popover-menu(?!__trigger)/.test(c.className));
+    return boxed(el, env, kids.reduce((/** @type {number} */ sum, /** @type {any} */ c) => sum + tall(c), 0) + gapOf(el) * Math.max(0, kids.length - 1), state);
+  };
+  return { room, need: sidebar.children.reduce((/** @type {number} */ sum, /** @type {any} */ c) => sum + tall(c), 0) };
+}
+
+test('die Seitenleiste zeigt jedes Modul ohne Scrollen, auf 1280 x 800 und verdichtet auf 1024 x 768', async () => {
+  // Vorher brauchte die Liste 750px und sah 580: Geburtstage, Gesundheit und Budget lagen unter der Falz (Critique 2026-09-26).
+  await withShell({ width: 1280 }, ({ $ }) => {
+    assert.ok($('.nav-sidebar').querySelectorAll('.nav-item').length >= 16, 'Reichweite: jedes Modul, Einstellungen und Konto');
+    // 800px Fenster sind genau die 758px der Abfrage: 801 ist das kleinste unverdichtete.
+    for (const height of [900, 801, 800, 768]) {
+      const { room, need } = sidebarNeeds($, height);
+      assert.ok(need > 500, `Reichweite: ${need}px`);
+      assert.ok(need <= room, `${height}px Fenster: die Leiste braucht ${need}px und hat ${room}px`);
+    }
+    for (const row of $('.nav-sidebar').querySelectorAll('.nav-item')) assert.ok(len(shellCss, row, 'min-height', DESKTOP) >= 24, `${nameOf(row)}: WCAG 2.5.8`);
+    // Werkzeuge haben keine eigene Zeile: Suche und Einklappen in der Logo-Zeile, der Rest im Konto-Menue.
+    for (const tool of ['.nav-sidebar__search', '.nav-sidebar__toggle']) assert.ok(one($('.nav-sidebar__logo'), tool));
+    const menu = $('#nav-account-menu');
+    assert.equal(menu.getAttribute('role'), 'menu');
+    assert.equal($('.nav-sidebar__account-trigger').getAttribute('popovertarget'), 'nav-account-menu');
+    for (const entry of ['.nav-account__help', '.nav-item--changelog', '.nav-account__logout']) assert.equal(one(menu, entry).getAttribute('role'), 'menuitem');
+    // Die geteilte Menue-Bedienung: ein Tipp auf einen Eintrag schliesst, ohne dass das Menue selbst etwas dafuer tut.
+    let closed = 0;
+    /** @type {any} */ (menu).hidePopover = () => { closed += 1; };
+    menu.insertAdjacentHTML('beforeend', '<button class="popover-menu__item" role="menuitem">Eintrag</button>');
+    /** @type {any} */ (menu.querySelectorAll('.popover-menu__item').at(-1)).click();
+    assert.equal(closed, 1, 'das Konto-Menue braucht installPopoverMenus()');
+  });
+});
+
+test('eingeklappt steht jede Zeile der Seitenleiste dort, wo sie ausgeklappt steht', async () => {
+  // Sonst springen die Zeilen beim Ausklappen per Hover unter dem Zeiger weg (Uebersicht y 127 -> 69).
+  await withShell({ width: 1280 }, ({ $, doc }) => {
+    const parts = ['.nav-sidebar__logo', '.nav-section-label', '.nav-sidebar__group', '.nav-sidebar__items .nav-item'].flatMap((sel) => $('.nav-sidebar').querySelectorAll(sel));
+    assert.ok(parts.length >= 18, `Reichweite: ${parts.length}`);
+    const PROPS = ['height', 'min-height', 'max-height', 'padding-top', 'padding-bottom', 'margin-top', 'margin-bottom', 'display', 'flex-direction', 'line-height', 'font-size', 'gap', 'position'];
+    const env = { ...DESKTOP, viewportHeight: 800 };
+    const read = () => { const state = live(); return parts.map((el) => PROPS.map((p) => val(shellCss, el, p, env, state))); };
+    const open = read();
+    const label = one($('.nav-sidebar__items .nav-item'), '.nav-item__label');
+    assert.notEqual(val(shellCss, label, 'opacity', env, live()), '0');
+    /** @type {any} */ (doc.documentElement).classList.add('sidebar-collapsed');
+    assert.equal(val(shellCss, label, 'opacity', env, live()), '0', 'Vorbedingung: eingeklappt');
+    assert.deepEqual(read(), open);
+  });
+});
+
+test('Seitenleiste: der Scrollbalken ist mit der Maus zu greifen (#970), das Zaehl-Badge steht ausgeklappt am Zeilenende', async () => {
+  await withShell({ width: 1280 }, ({ $, doc }) => {
+    const list = $('.nav-sidebar__items');
+    assert.equal(val(shellCss, list, 'scrollbar-width', DESKTOP), 'thin');
+    assert.match(String(val(shellCss, list, 'scrollbar-color', DESKTOP)), /^color-mix\(.+\) transparent$/, 'der Daumen in der Farbe der App');
+    assert.notEqual(val(shellCss, list, 'display', DESKTOP, has, '-webkit-scrollbar'), 'none');
+    const wrap = one($('.nav-sidebar__items .nav-item'), '.nav-item__icon-wrap');
+    wrap.insertAdjacentHTML('beforeend', '<span class="nav-badge">3</span>');
+    const badge = one(wrap, '.nav-badge');
+    assert.deepEqual(['position', 'margin-inline-start', 'order'].map((p) => val(shellCss, badge, p, DESKTOP, live())), ['static', 'auto', '1']);
+    assert.equal(val(shellCss, wrap, 'display', DESKTOP, live()), 'contents', 'sonst schiebt es nur in der Mulde');
+    /** @type {any} */ (doc.documentElement).classList.add('sidebar-collapsed');
+    assert.equal(val(shellCss, badge, 'position', DESKTOP, live()), 'absolute', 'eingeklappt an der Mulde');
+  });
+});

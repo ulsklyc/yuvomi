@@ -694,12 +694,10 @@ test('403 ohne reason bei einem Schreibzugriff: derselbe Satz, nach dem CSRF-Wie
 
 // Wer einen Grund nennt, sagt mehr als "das darfst du nicht" - und eine Seite
 // liest ihn (Anmeldung, Zwei-Faktor, Kalender-Anhang, Ordner loeschen) oder
-// der Satz selbst ist die Auskunft (Display-Konto, Recht in einem zweiten
-// Modul). Der allgemeine Satz wuerde sie verschlucken. Welche das sind, haelt
-// die Liste REASONS_WITHOUT_SENTENCE weiter unten.
+// der Satz selbst ist die Auskunft (Display-Konto). Der allgemeine Satz wuerde
+// sie verschlucken. Welche das sind, haelt die Liste REASONS_WITHOUT_SENTENCE weiter unten.
 test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind', async () => {
   for (const [reason, serverText] of [
-    ['cross_module_access', 'Write access to the shopping list is required.'],
     ['display_account', 'A paired display cannot use the account routes.'],
     ['password_login_disabled', 'Password login is disabled.'],
     ['required', 'Two-factor authentication is required for this household.'],
@@ -722,13 +720,18 @@ test('403 mit einem anderen reason: Servertext und Rumpf bleiben, wie sie sind',
   }
 });
 
-test('#1669: ein Grund, hinter dem nur "das darfst du nicht" steht, traegt den Satz der App statt des englischen', async () => {
-  for (const reason of ['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
-    'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']) {
+test('#1669: ein Grund ohne eigene Auskunft traegt den Satz der App statt des englischen', async () => {
+  for (const [reason, key] of [
+    ...['not_authorized', 'family_member_contact', 'rewards_reopen_not_allowed',
+      'FASTING_CAPABILITY_REQUIRED', 'FASTING_SUBJECT_FORBIDDEN', 'FASTING_ACK_FORBIDDEN', 'FASTING_SETTINGS_FORBIDDEN']
+      .map((name) => [name, 'common.errorNoPermission']),
+    // Das Recht fehlt in einem der beteiligten Module.
+    ['cross_module_access', 'common.errorCrossModuleAccess'],
+  ]) {
     setup();
     _mockFetch = () => mockResponse(403, { error: 'Server sentence.', code: 403, reason });
-    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === 'common.errorNoPermission'
-      && err.data.error === 'common.errorNoPermission' && err.data.reason === reason, reason);
+    await assert.rejects(() => api.get('/tasks/1'), (/** @type {any} */ err) => err.message === key
+      && err.data.error === key && err.data.reason === reason, reason);
   }
 });
 
@@ -868,7 +871,7 @@ const REASONS_READ_BY_A_PAGE = new Map([
   ['paperless_personal_token_required', 'components/paperless-folders.ts'],
   ['paperless_dms_forbidden', 'components/paperless-folders.ts'],
   ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
-  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
+  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'], ['ai_connect_not_allowed', 'pages/connect/model.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
   // Mitglied sieht den Abo-Link nicht, die Verwaltung sagt es ihm.
   ['calendar_feed_admin_only', 'pages/calendar/local-calendars.ts'],
@@ -890,9 +893,6 @@ const REASONS_READ_BY_A_PAGE = new Map([
 ]);
 
 const REASONS_WITHOUT_SENTENCE = new Set([
-  // Je Aufruf ein anderes Modul und ein anderes Recht - ein Satz fuer alle
-  // braeuchte den Modulnamen aus der Antwort.
-  'cross_module_access',
   // Anmeldung und Einrichtung: die Seiten sagen ihren eigenen Satz nach dem Status.
   'account_cannot_sign_in', 'setup_completed', 'required',
   'browser_session_required', 'json_required',
@@ -1021,6 +1021,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // `auth_failed` meint die 401/403 des ANBIETERS, nicht eine Antwort hier.
   ['routes/recipe-providers.js: failure?.reason ?? null', { sites: 2, at403: [], why: 'Verbindungstest: gespeichert und in der 200-Antwort' }],
   ['services/recipe-provider-sync.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'Ergebnis eines Abgleichs: gespeichert und in der 200-Antwort' }],
+  ['services/caldav-outcome.js: failure.reason', { sites: 2, at403: [], why: 'Ergebnis eines Abgleichs (#3530): gespeichert und in der 200-Antwort' }],
   ['services/recipe-providers/failure.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'probeFailure: Feld im Ergebnis des Verbindungstests' }],
   ['services/recipe-providers/failure.js: probe.reason', { sites: 1, at403: [], why: 'classifyProbe: reicht den Fall des Adapters weiter' }],
   ['services/document-deletion-lock.js: err.reason', { sites: 1, at403: [], why: 'feste 409' }],
@@ -1042,9 +1043,9 @@ const REASONS_PASSED_THROUGH = new Map([
   ['routes/rewards.js: row.note', { sites: 1, at403: [], why: 'Buchungstext im Taschengeldkonto (#1734), keine Antwort' }],
   // Eingabefehler am Taschengeld (#1734): der einzige Grund ist `currency_mismatch`, immer an einer 400.
   ['routes/rewards.js: input.reason', { sites: 1, at403: [], why: 'feste 400' }],
+  ['routes/recipes.js: err.reason', { sites: 1, at403: [], why: 'nie 403' }], // RecipeUrlImportError (#1890): 400, 422, 502, 504
   ['services/reward-money.js: err.reason', { sites: 1, at403: [], why: 'Rueckgabe an die Route, dort feste 400' }],
-  ['services/ics-parser.js: !uid ? \'missing UID\' : \'missing or unparsable DTSTART\'', { sites: 1, at403: [],
-    why: 'onSkip fuers Log, keine Antwort' }],
+  ['services/ics-parser.js: !uid ? \'missing UID\' : \'missing or unparsable DTSTART\'', { sites: 1, at403: [], why: 'onSkip fuers Log, keine Antwort' }],
 ]);
 
 /**

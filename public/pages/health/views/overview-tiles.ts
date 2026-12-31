@@ -8,7 +8,7 @@ import { t, getLocale } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.ts';
 import { addLocalDays, todayKey } from '/shared/date.ts';
 import { nowFields } from '/shared/timezone.ts';
-import { openModal } from '/components/modal.js';
+import { openModal } from '/components/modal/index.ts';
 import { pageToolsMenuHtml } from '/utils/popover-menu.ts';
 import { computeVitalSeries, VITAL_METRICS } from '/utils/health-vitals.ts';
 import { computeDueDoses, computeAdherence } from '/utils/health-meds.ts';

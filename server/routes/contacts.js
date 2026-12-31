@@ -26,8 +26,10 @@ import {
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
+import { appointRefusalNow } from '../middleware/gate-now.js';
 import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { categoryIconName } from '../services/icon-name.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
 // Ein unerwarteter Fehler geht an den zentralen Fehlerhandler
@@ -420,10 +422,13 @@ router.get('/categories', validateRequest(), (_req, res) => {
   res.json({ data: loadContactCategories() });
 });
 
-// POST /api/v1/contacts/categories  Body: { name } → { data: ContactCategory }
+// POST /api/v1/contacts/categories  Body: { name, color?, icon? } → { data: ContactCategory }
 router.post('/categories', validateRequest(), (req, res) => {
   const vName = str(req.body.name, 'name', { max: MAX_SHORT });
   if (vName.error) return res.status(400).json({ error: vName.error, code: 400 });
+
+  const vIcon = categoryIconName(req.body.icon);
+  if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
 
   const conflict = db.get().prepare(`
     SELECT key FROM contact_categories WHERE COALESCE(name, key) = ? COLLATE NOCASE
@@ -435,8 +440,8 @@ router.post('/categories', validateRequest(), (req, res) => {
   const maxOrder = db.get().prepare('SELECT COALESCE(MAX(sort_order), -1) AS m FROM contact_categories').get().m;
   const key = uniqueKey(db.get(), 'contact_categories', vName.value);
   db.get().prepare(
-    "INSERT INTO contact_categories (key, name, label_key, icon, sort_order, color) VALUES (?, ?, NULL, 'tag', ?, ?)"
-  ).run(key, vName.value, maxOrder + 1, vColor.skip ? null : vColor.value);
+    "INSERT INTO contact_categories (key, name, label_key, icon, sort_order, color) VALUES (?, ?, NULL, ?, ?, ?)"
+  ).run(key, vName.value, vIcon.value ?? 'tag', maxOrder + 1, vColor.skip ? null : vColor.value);
 
   const cat = db.get().prepare('SELECT key, name, label_key, icon, sort_order, color FROM contact_categories WHERE key = ?').get(key);
   res.status(201).json({ data: cat });
@@ -450,20 +455,25 @@ router.patch('/categories/reorder', validateRequest(), (req, res) => {
   res.json({ data: loadContactCategories() });
 });
 
-// PUT /api/v1/contacts/categories/:key  Body: { name } → umbenennen (Key bleibt stabil).
+// PUT /api/v1/contacts/categories/:key  Body: { name?, color?, icon? } (Key bleibt stabil).
 router.put('/categories/:key', validateRequest(), (req, res) => {
   const cat = db.get().prepare('SELECT * FROM contact_categories WHERE key = ?').get(req.params.key);
   if (!cat) return res.status(404).json({ error: 'Category not found.', code: 404, reason: 'contacts_category_not_found' });
 
   const vColor = normalizeCategoryColor(req.body.color);
 
-  // NUR die Farbe aendern, ohne den Namen mitzuschicken: die sieben
+  const vIcon = categoryIconName(req.body.icon, cat.icon);
+  if (vIcon.error) return res.status(400).json({ error: vIcon.error, code: 400 });
+  const icon = vIcon.value ?? cat.icon;
+
+  // NUR Farbe oder Symbol aendern, ohne den Namen mitzuschicken: die sieben
   // Seed-Kategorien tragen ihren Namen als `label_key` (uebersetzt), und ein
   // Umweg ueber `name` wuerde sie beim Farbwechsel stillschweigend auf die
   // Sprache des Klienten festnageln - genau der Verlust, den Migration 143
   // beim Inventar behoben hat.
-  if (req.body.name === undefined && !vColor.skip) {
-    db.get().prepare('UPDATE contact_categories SET color = ? WHERE key = ?').run(vColor.value, cat.key);
+  if (req.body.name === undefined && (!vColor.skip || req.body.icon !== undefined)) {
+    db.get().prepare('UPDATE contact_categories SET color = ?, icon = ? WHERE key = ?')
+      .run(vColor.skip ? cat.color : vColor.value, icon, cat.key);
     return res.json({ data: db.get().prepare('SELECT key, name, label_key, icon, sort_order, color FROM contact_categories WHERE key = ?').get(cat.key) });
   }
 
@@ -475,7 +485,7 @@ router.put('/categories/:key', validateRequest(), (req, res) => {
   `).get(vName.value, cat.key);
   if (conflict) return res.status(409).json({ error: 'Category already exists.', code: 409, reason: 'category_exists' });
 
-  db.get().prepare('UPDATE contact_categories SET name = ?, label_key = NULL WHERE key = ?').run(vName.value, cat.key);
+  db.get().prepare('UPDATE contact_categories SET name = ?, icon = ?, label_key = NULL WHERE key = ?').run(vName.value, icon, cat.key);
   if (!vColor.skip) db.get().prepare('UPDATE contact_categories SET color = ? WHERE key = ?').run(vColor.value, cat.key);
   const updated = db.get().prepare('SELECT key, name, label_key, icon, sort_order, color FROM contact_categories WHERE key = ?').get(cat.key);
   res.json({ data: updated });
@@ -944,7 +954,20 @@ router.put('/:id', validateRequest(), (req, res) => {
   }
 
   // Update contact and multi-value fields in a transaction
-  withTx(db.get(), () => {
+  const refusedNow = withTx(db.get(), () => {
+    // Die Adressen eines Administrators fuehren zu einem Administratorkonto:
+    // nur mit Browser-Anmeldung (`appoint`).
+    if (contact.family_user_id) {
+      const storedEmails = db.get()
+        .prepare('SELECT value FROM contact_emails WHERE contact_id = ?')
+        .all(id).map((/** @type {any} */ r) => r.value);
+      const refused = appointRefusalNow(db.get(), req, {
+        userId: contact.family_user_id,
+        signInChanges: bodyChangesContactEmails(contact, storedEmails, req.body),
+      });
+      if (refused) return refused;
+    }
+
     // DAS FOTO IN DERSELBEN TRANSAKTION (Review zu #2128): es stand hinter dem
     // COMMIT, also konnte der Kontakt gespeichert sein und sein Bild nicht -
     // oder das alte Bild stehen bleiben, obwohl der Aufrufer `null` geschickt
@@ -1044,7 +1067,9 @@ router.put('/:id', validateRequest(), (req, res) => {
         );
       }
     }
+    return null;
   });
+  if (refusedNow) return refusedNow(res);
 
   res.json({ data: readContact(req, id) });
 });

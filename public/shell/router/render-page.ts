@@ -21,6 +21,7 @@ import { rememberVisitedPlace } from './search-results.ts';
 import { navCatalog, disableFailedThirdPartyModule } from './nav-items.ts';
 import { isUnreachableFailure, showPageUnreachable } from '/utils/session-unreachable.ts';
 import { navigate } from '/shell/navigation.ts';
+import { moduleApp } from '/shell/module-app.ts';
 import { COMPOSITION_MODES } from '/utils/page-layout.ts';
 import { navModuleAccess } from '/permissions.ts';
 import { esc } from '/utils/html.ts';
@@ -260,6 +261,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
       const context: PageContext = route.thirdPartyModule
         ? { user: routerState.currentUser, page: { ...route.thirdPartyModule.page }, signal: _pageController.signal }
         : { user: routerState.currentUser, signal: _pageController.signal };
+      if (route.thirdPartyModule) context.app = moduleApp();
       // Ein Rueckweg mit gemerktem Stand: lange Listen zeichnen dann ganz
       // statt in Happen (utils/row-fill.ts) - die Zeilen ueber dem Ziel
       // brauchen ihre echte Hoehe. Der synchrone Teil von render() liest es,

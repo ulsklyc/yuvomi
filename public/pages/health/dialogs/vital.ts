@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { REQUIRED_MARK } from '/utils/html.ts';
 import { draw, foreign } from '/utils/lit-draw.ts';
 import { nowDateTimeValue } from '/shared/timezone.ts';
-import { openModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { reportFieldError, reportFieldErrors, constraintErrors } from '/components/form-feedback.ts';
 import { refocusAfterRender } from '/components/dialog-focus.ts';
 import { formRowsTemplate, formRowTemplate, formCompositeTemplate } from '../form-rows.ts';

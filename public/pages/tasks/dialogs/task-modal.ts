@@ -3,7 +3,7 @@
  */
 
 import { bindRRuleEvents, getRRuleValues } from '/rrule-ui.ts';
-import { openModal as openSharedModal, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { wireBlurValidation } from '/components/form-feedback.ts';
 import { t, formatDateInput, formatTimeInput } from '/i18n.js';
 import { draw } from '/utils/lit-draw.ts';
@@ -16,6 +16,8 @@ import { taskState, state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';
 import { readOnly } from '../access.ts';
 import { loadTasks } from '../data.ts';
+import { revealCreatedTask } from '../row-motion.ts';
+import { openTemplatePicker } from './templates.ts';
 import { wireSyncTarget } from './sync-target.ts';
 import { renderTagChips, wireTagEditor } from './tag-editor.ts';
 import { wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue, limitReminderLeads } from './reminder.ts';
@@ -46,7 +48,19 @@ export function openTaskModal({ task = null, users = [], reminder = null, onChan
     initialFocus: dialogInitialFocus(isEdit),
     // `onChanged` nur ueber einer fremden Seite (openNewTask): ohne ihn gilt
     // der Default von wireTaskForm, die Liste dieser Seite.
-    onSave(panel) { wireTaskForm(panel, { task, container, onChanged }); },
+    onSave(panel) {
+      wireTaskForm(panel, { task, container, onChanged });
+      panel.querySelector('[data-action="from-template"]')?.addEventListener('click', async () => {
+        // Something typed already is asked about before the picker takes over.
+        if (!await closeModal()) return;
+        openTemplatePicker({
+          onCreated: async (taskId) => {
+            await (onChanged ? onChanged() : loadTasks(container));
+            revealCreatedTask(container, taskId);
+          },
+        });
+      });
+    },
   });
 }
 

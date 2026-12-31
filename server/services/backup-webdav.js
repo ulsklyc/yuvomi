@@ -178,6 +178,27 @@ export function passwordRequired(db, { url, username, password } = {}) {
 }
 
 /**
+ * Whether saveConfig() with this data would change what getStatus() shows. A
+ * form sent back as it was read is no change; a password is one unless it is
+ * empty or the mask - a comparison would tell a guess apart.
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {Record<string, unknown>} data
+ * @returns {boolean}
+ */
+export function configChanges(db, data) {
+  const cfg = getConfig(db);
+  const text = (/** @type {unknown} */ value) => String(value ?? '').trim();
+  const folder = text(data.remotePath) || '/yuvomi/backups/';
+  return (data.enabled !== undefined && Boolean(data.enabled) !== cfg.enabled)
+    || (data.url !== undefined && text(data.url) !== text(cfg.url))
+    || (data.username !== undefined && text(data.username) !== text(cfg.username))
+    || (data.password !== undefined && data.password !== '' && data.password !== PASSWORD_MASK
+      && !(data.password === null && !cfg.password))
+    || (data.remotePath !== undefined && (folder.endsWith('/') ? folder : `${folder}/`) !== cfg.remotePath)
+    || (data.keep !== undefined && Number(data.keep) !== cfg.keep);
+}
+
+/**
  * Persist configuration to the DB (env-var fields are ignored/read-only).
  * Admin-only — caller must enforce that.
  * @param {import('../authorize/index.ts').Database} db

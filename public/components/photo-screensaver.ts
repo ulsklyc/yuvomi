@@ -24,9 +24,12 @@ function idleMs(): number {
   return Math.max(30, Number.parseInt(document.documentElement.dataset.screensaverIdle || '300', 10) || 300) * 1000;
 }
 const SLIDE_MS = 20_000;
+// A small batch goes round until this many slides (ten minutes) have passed: for an album, one
+// request here can be many requests to Immich, and one of five photos would ask every 100 seconds.
+const SLIDES_PER_BATCH = 30;
 
 type Timer = ReturnType<typeof setTimeout> | undefined;
-type Photo = { id: string; takenAt?: string | null; city?: string | null; country?: string | null };
+type Photo = { id: string; takenAt?: string | null; takenOn?: string | null; city?: string | null; country?: string | null };
 
 let idleTimer: Timer;
 let slideTimer: Timer;
@@ -64,10 +67,10 @@ function stop(): void {
   overlay = undefined;
 }
 
-function scheduleIdle(): void {
+function scheduleIdle(atLeast = 0): void {
   clearTimeout(idleTimer);
   const delay = idleMs();
-  if (delay) idleTimer = setTimeout(startUnattended, delay);
+  if (delay) idleTimer = setTimeout(startUnattended, Math.max(delay, atLeast));
 }
 
 // WHAT THE IDLE TIMER MAY DO WITHOUT A HAND ON THE SCREEN (#2590): not on a
@@ -97,13 +100,16 @@ function resetIdle(event?: Event): void {
   }
 }
 
+/** The day it was at the place of the photo; only UTC, which names no day, is read in the household's zone (#4117). */
+function takenText({ takenOn, takenAt }: Photo): string {
+  if (takenOn) return dateText(takenOn);
+  const date = new Date(takenAt || '');
+  return Number.isNaN(date.getTime()) ? '' : dateText(date);
+}
+
 function caption(photo: Photo): string {
   const place = [photo.city, photo.country].filter(Boolean).join(', ');
-  if (!photo.takenAt) return place;
-  const date = new Date(photo.takenAt);
-  // Follows the date-format preference like every other date in the app.
-  const formatted = Number.isNaN(date.getTime()) ? '' : dateText(date);
-  return [formatted, place].filter(Boolean).join(' · ');
+  return [takenText(photo), place].filter(Boolean).join(' · ');
 }
 
 // The household's time in the household's format and zone (formatTime), on the
@@ -137,8 +143,13 @@ async function start(byHand = false): Promise<boolean> {
   try {
     const [payload] = await Promise.all([api.get('/screensaver/photos'), ensureStyle(STYLE)]);
     if (currentRun !== run) return false;
-    const photos: Photo[] = payload?.data?.photos || [];
-    if (!payload?.data?.enabled || !photos.length) return false;
+    let photos: Photo[] = payload?.data?.photos || [];
+    if (!payload?.data?.enabled) return false;
+    if (!photos.length) {
+      // Random photos: a later request may find some, in an album of mostly videos for one.
+      scheduleIdle(SLIDES_PER_BATCH * SLIDE_MS);
+      return false;
+    }
 
     overlay = document.createElement('div');
     overlay.className = 'photo-screensaver';
@@ -183,10 +194,30 @@ async function start(byHand = false): Promise<boolean> {
       else delete overlay.dataset.night;
     };
     markNight();
+    // A NEW BATCH ONCE THIS ONE HAS BEEN SHOWN (#3865), always in full rounds.
+    // It is asked for with the last photo and taken over by the next change
+    // after the answer. Until then the current batch goes on, however slow
+    // Immich is: a photo that stands still is what burns in. Without an
+    // answer, or with an empty one, it goes on for another round.
+    let shown = 0;
+    let loading = false;
+    const loadNextBatch = async () => {
+      loading = true;
+      try {
+        const next = await api.get('/screensaver/photos');
+        if (next?.data?.photos?.length) photos = next.data.photos;
+      } catch {
+        // The current batch goes on.
+      }
+      shown = 0;
+      loading = false;
+    };
     const show = () => {
       if (!overlay) return;
       markNight();
       const photo = photos[index++ % photos.length];
+      shown += 1;
+      if (!loading && shown >= Math.ceil(SLIDES_PER_BATCH / photos.length) * photos.length) void loadNextBatch();
       image.classList.remove('photo-screensaver__visible');
       image.onload = () => image.classList.add('photo-screensaver__visible');
       image.src = `/api/v1/screensaver/photos/${encodeURIComponent(photo.id)}`;

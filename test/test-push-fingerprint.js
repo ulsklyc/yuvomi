@@ -76,3 +76,74 @@ test('#3311: nur eine Aenderung am eigenen Konto fragt nach dem Push-Abo', async
     else delete /** @type {any} */ (globalThis.navigator).serviceWorker;
   }
 });
+
+// Der Server kann ein Abo verlieren (410 vom Push-Dienst, eingespielte Sicherung), das der Browser noch
+// kennt. Dann bleibt das Geraet still, obwohl der Schalter "aktiv" zeigt.
+/**
+ * Ein Geraet mit Push; der Schluessel des Servers ist 1,2,3. `key`: der Schluessel, mit dem der Browser
+ * sein Abo angelegt hat, `null` ohne Abo.
+ * @param {{ permission?: string, key?: number[] | null }} device
+ * @param {(push: typeof import('../public/push.ts'), log: string[]) => unknown} fn
+ */
+async function withDevice({ permission = 'granted', key = [1, 2, 3] }, fn) {
+  /** @type {string[]} */
+  const log = [];
+  const subscription = (/** @type {string} */ endpoint, /** @type {number[]} */ bytes) => ({
+    endpoint, options: { applicationServerKey: Uint8Array.from(bytes).buffer },
+    toJSON: () => ({ endpoint }), unsubscribe: async () => { log.push(`Browser gibt ${endpoint} auf`); },
+  });
+  const pushManager = {
+    getSubscription: async () => (key ? subscription('alt', key) : null),
+    subscribe: async (/** @type {any} */ { applicationServerKey: bytes }) => { log.push(`Browser abonniert mit ${[...bytes]}`); return subscription('neu', [...bytes]); },
+  };
+  const g = /** @type {any} */ (globalThis);
+  const saved = Object.getOwnPropertyDescriptor(g.navigator, 'serviceWorker');
+  Object.defineProperty(g.navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ pushManager }) } });
+  g.Notification = { permission, requestPermission: () => { log.push('fragt nach der Erlaubnis'); return permission; } };
+  Object.assign(g.window, { Notification: g.Notification, PushManager: class {} });
+  g.__apiStub = {
+    get: async () => ({ data: { key: 'AQID' } }),
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { log.push(`${path} ${body.endpoint}`); return { data: null }; },
+  };
+  try {
+    await fn(await import('../public/push.ts'), log);
+  } finally {
+    if (saved) Object.defineProperty(g.navigator, 'serviceWorker', saved);
+    else delete g.navigator.serviceWorker;
+    delete g.__apiStub;
+    delete g.Notification;
+    delete g.window.Notification;
+    delete g.window.PushManager;
+  }
+}
+
+test('ein Abo, das der Browser kennt, wird bei jedem Start beim Server nachgemeldet', async () => {
+  await withDevice({}, async ({ initPush, isPushSubscribed }, log) => {
+    await initPush();
+    assert.deepEqual(log, ['/push/subscribe alt']);
+    assert.equal(isPushSubscribed(), true);
+  });
+  await withDevice({ key: null }, async ({ initPush }, log) => {
+    await initPush();
+    assert.deepEqual(log, [], 'ohne Abo wird keines angelegt: das bleibt der Schalter');
+  });
+  await withDevice({ permission: 'default' }, async ({ initPush }, log) => {
+    await initPush();
+    assert.deepEqual(log, [], 'ohne Erlaubnis meldet sich nichts nach');
+  });
+});
+
+test('die Reparatur ersetzt ein Abo mit fremdem Schluessel, behaelt ein passendes und fragt nie nach der Erlaubnis', async () => {
+  const cases = /** @type {[Parameters<typeof withDevice>[0], boolean, string[]][]} */ ([
+    [{ key: [9, 9, 9] }, true, ['/push/unsubscribe alt', 'Browser gibt alt auf', 'Browser abonniert mit 1,2,3', '/push/subscribe neu']],
+    [{}, true, ['/push/subscribe alt']],
+    [{ key: null }, true, ['Browser abonniert mit 1,2,3', '/push/subscribe neu']],
+    [{ permission: 'default' }, false, []],
+  ]);
+  for (const [device, repaired, calls] of cases) {
+    await withDevice(device, async ({ repairPush }, log) => {
+      assert.equal(await repairPush(), repaired);
+      assert.deepEqual(log, calls, JSON.stringify(device));
+    });
+  }
+});

@@ -516,3 +516,59 @@ export const CALENDAR_FEED = answering('/calendar/feed', {
     "includeBirthdays": true
   }
 });
+
+// ---------------------------------------------------------------------------
+// AI apps: a real connection needs an https address and an app outside, so the states are
+// stubs. The admin is account 1 of the seed, the member account 2.
+// ---------------------------------------------------------------------------
+
+/** GET /api/v1/oauth/status with AI apps switched on. */
+export const AI_STATUS = { enabled: true, blocked_reason: null, active_connections: 2 };
+
+/** GET /api/v1/oauth/connections as the admin: an app of their own, one registered by hand, one of the member. */
+export const AI_CONNECTIONS = {
+  own: [
+    {
+      id: 1,
+      app: { name: 'Claude', host: 'assistant.example.net' },
+      redirect_host: 'assistant.example.net',
+      scopes: ['tasks:read', 'tasks:write', 'shopping:read'],
+      created_at: '2026-03-02T08:00:00Z',
+      last_used_at: '2026-03-08T17:30:00Z',
+    },
+    {
+      id: 2,
+      app: { name: 'Kitchen helper', host: null },
+      redirect_host: 'kitchen.example.org',
+      scopes: ['meals:read'],
+      created_at: '2026-03-05T08:00:00Z',
+      last_used_at: null,
+    },
+  ],
+  others: [{ id: 3, person: { id: 2, name: 'member' }, app: { name: 'ChatGPT', host: 'chat.example.com' } }],
+  may_connect: true,
+  paused: false,
+  mcp_url: 'https://yuvomi.example.net/mcp',
+};
+
+/** GET /api/v1/oauth/clients: one app registered by hand, one revoked. */
+export const AI_CLIENTS = [
+  {
+    id: 1,
+    client_id: 'yuvomi-golden-client-0001',
+    name: 'Kitchen helper',
+    redirect_uris: ['https://kitchen.example.org/callback'],
+    auth_method: 'client_secret_post',
+    created_at: '2026-03-04T08:00:00Z',
+    revoked_at: null,
+  },
+  {
+    id: 2,
+    client_id: 'yuvomi-golden-client-0002',
+    name: 'Old helper',
+    redirect_uris: ['https://old.example.org/callback'],
+    auth_method: 'none',
+    created_at: '2026-02-04T08:00:00Z',
+    revoked_at: '2026-03-01T08:00:00Z',
+  },
+];

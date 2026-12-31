@@ -26,7 +26,7 @@
     <a href="README.md" hreflang="en">English&nbsp;(maßgeblich)</a>
   </p>
 
-  <p><b>20</b>&nbsp;Module&nbsp;&nbsp;·&nbsp; <b>27</b>&nbsp;Sprachen&nbsp;&nbsp;·&nbsp; <b>0</b>&nbsp;Tracker&nbsp;&nbsp;·&nbsp; <b>1</b>&nbsp;SQLite&#8209;Datei&nbsp;&nbsp;·&nbsp; ab&nbsp;<b>256&nbsp;MB</b>&nbsp;RAM</p>
+  <p><b>20</b>&nbsp;Module&nbsp;&nbsp;·&nbsp; <b>28</b>&nbsp;Sprachen&nbsp;&nbsp;·&nbsp; <b>0</b>&nbsp;Tracker&nbsp;&nbsp;·&nbsp; <b>1</b>&nbsp;SQLite&#8209;Datei&nbsp;&nbsp;·&nbsp; ab&nbsp;<b>256&nbsp;MB</b>&nbsp;RAM</p>
 
   <picture>
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/screenshots/de/dashboard-dark-mobile.webp" width="200">
@@ -114,7 +114,7 @@ Alle 20 Module, je in einer Zeile<br>
 | **Notizen &amp; Kontakte** | Markdown-Haftnotizen mit antippbaren Checklisten, dazu Kontakte mit CardDAV-Sync und vCard-Import/-Export. |
 | **Schichtplan** | Rotierende Schichten und feste Wochenpläne, als Ebene im Kalender eingeblendet. Standardmäßig aus. |
 | **Mahlzeiten** | Wochenplaner per Drag-and-drop mit Rezept-Seitenleiste und direktem Export in die Einkaufsliste. |
-| **Rezepte** | Rezepte anlegen und skalieren, Mahlzeiten vorbelegen oder eine Mealie- oder Tandoor-Instanz lesend spiegeln. |
+| **Rezepte** | Rezepte anlegen, skalieren und von einer Webseite übernehmen, Mahlzeiten vorbelegen oder eine Mealie- oder Tandoor-Instanz lesend spiegeln. |
 | **Einkauf** | Geteilte Listen nach Gang sortiert, mit Wischgesten und einem Import aus dem Essensplan. |
 | **Vorrat** | Menge, Lagerort und Mindesthaltbarkeit, mit einer Erinnerung, bevor etwas abläuft. |
 | **Haushaltshilfe** | Für Hilfen im Haushalt: Dienstpläne, Ein- und Ausstempeln, Abrechnung, Aufgaben und Materialwünsche. |
@@ -122,10 +122,10 @@ Alle 20 Module, je in einer Zeile<br>
 | **Dokumente** | Durchsuchbare Familiendateien in Ordnern, lokal, auf WebDAV oder in Google Drive. |
 | **Inventar** | Was ihr besitzt, mit Kaufpreis, Garantie, verknüpften Belegen, einem Wartungsprotokoll und wiederkehrenden Erinnerungen vor Fristablauf. Standardmäßig aus. |
 | **Gesundheit** | Vitalwerte, Medikamente, Vorsorge, Laborwerte, Aktivität, Zyklus, ein Fastentagebuch und ein Ernährungstagebuch je Mitglied, mit Verlaufsdiagrammen. |
-| **Geburtstage** | Geburtstage und optionale Namenstage, mit Kalendereinträgen, Alter und Erinnerungen. |
-| **Budget** | Einnahmen, Ausgaben, Konten, Darlehen, Abos und gemeinsame Ausgaben mit vereinfachten Schulden. |
+| **Geburtstage** | Geburtstage, Jubiläen und andere jährliche Tage, dazu optionale Namenstage, mit Kalendereinträgen, Alter und Erinnerungen. |
+| **Budget** | Einnahmen, Ausgaben, Konten, Darlehen, Abos, Bank-Exportdateien (CSV) und gemeinsame Ausgaben mit vereinfachten Schulden. |
 | **Familie** | Mitgliedsprofile mit Rollen und Einladungslinks, über die neue Mitglieder ihr Passwort selbst wählen. |
-| **Erinnerungen** | An Aufgaben, Termine, Schichten, Medikamente, Garantien, Mindesthaltbarkeit, ablaufende Dokumente, Abo-Verlängerungen und Abfuhr - in der App, per Push, Gotify, ntfy, Webhook oder E-Mail. |
+| **Erinnerungen** | An Aufgaben, Termine, geplante Mahlzeiten, Schichten, Medikamente, Garantien, Mindesthaltbarkeit, ablaufende Dokumente, Abo-Verlängerungen und Abfuhr - in der App, per Push, Gotify, ntfy, Webhook oder E-Mail. |
 | **API-Tokens** | Bearer-Tokens mit OpenAPI-3.1-Spezifikation und eingebautem MCP-Endpunkt für KI-Agenten. |
 | **Backup** | Manuelle und geplante Sicherungen mit optionalem WebDAV-Upload und Rollback vor dem Wiederherstellen; auch das Backup einer anderen Installation spielt ihr direkt im Browser zurück. |
 

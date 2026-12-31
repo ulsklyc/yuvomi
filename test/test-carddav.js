@@ -2716,9 +2716,10 @@ describe('Contacts API - Multi-Value Fields', () => {
         year_unknown INTEGER NOT NULL DEFAULT 0,
         family_user_id INTEGER,
         contact_id   INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
-        date_follows_contact INTEGER NOT NULL DEFAULT 0 -- Migration 298 (#2124)
+        date_follows_contact INTEGER NOT NULL DEFAULT 0, -- Migration 298 (#2124)
+        kind         TEXT NOT NULL DEFAULT 'birthday' CHECK (kind IN ('birthday', 'anniversary', 'memorial', 'other')) -- Migration 326 (#3789)
       );
-      CREATE UNIQUE INDEX idx_birthdays_contact_id ON birthdays(contact_id) WHERE contact_id IS NOT NULL;
+      CREATE UNIQUE INDEX idx_birthdays_contact_id ON birthdays(contact_id) WHERE contact_id IS NOT NULL AND kind = 'birthday';
     `);
 
     // Override db.get() to use our test database
@@ -3241,6 +3242,7 @@ describe('Contacts API - Multi-Value Fields', () => {
 });
 
 describe('pruneRemovedContacts: server-side contact deletions', () => {
+  /** @type {any} */
   let db;
   const ABOOK = 'https://dav.example.com/abook/';
 
@@ -3255,7 +3257,8 @@ describe('pruneRemovedContacts: server-side contact deletions', () => {
         carddav_account_id      INTEGER,
         carddav_uid             TEXT,
         carddav_addressbook_url TEXT,
-        carddav_origin          TEXT CHECK (carddav_origin IN ('remote', 'merged'))
+        carddav_origin          TEXT CHECK (carddav_origin IN ('remote', 'merged')),
+        family_user_id          INTEGER
       );
     `);
   }
@@ -3278,6 +3281,25 @@ describe('pruneRemovedContacts: server-side contact deletions', () => {
 
     assert.deepStrictEqual(result, { deleted: 1, decoupled: 0 });
     assert.deepStrictEqual(names(), ['Bleibt']);
+  });
+
+  it('keeps the contact of an account and only decouples it, an unlinked one goes', () => {
+    setup();
+    addContact('Bleibt', 'uid-1', 'remote');
+    addContact('Mitglied', 'uid-2', 'remote');
+    addContact('Ohne Konto', 'uid-3', 'remote');
+    db.prepare("UPDATE contacts SET family_user_id = 7 WHERE carddav_uid = 'uid-2'").run();
+
+    const result = pruneRemovedContacts(db, 1, ABOOK, new Set(['uid-1']));
+
+    assert.deepStrictEqual(result, { deleted: 1, decoupled: 1 });
+    assert.deepStrictEqual(names(), ['Bleibt', 'Mitglied']);
+    assert.deepStrictEqual({ ...db.prepare(`
+      SELECT family_user_id, carddav_account_id, carddav_uid, carddav_addressbook_url, carddav_origin
+      FROM contacts WHERE name = 'Mitglied'
+    `).get() }, {
+      family_user_id: 7, carddav_account_id: null, carddav_uid: null, carddav_addressbook_url: null, carddav_origin: null,
+    });
   });
 
   it('only decouples an adopted contact instead of deleting it (no data loss)', () => {

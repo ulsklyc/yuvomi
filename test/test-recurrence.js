@@ -204,11 +204,11 @@ test('seriesStartFor: an unsynchronized DTSTART resolves to the real first occur
 
 test('#2876 rrule(): an ordinal weekday passes under FREQ=MONTHLY and nowhere else', () => {
   for (const rule of ['FREQ=MONTHLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=-1FR', 'FREQ=MONTHLY;INTERVAL=2;BYDAY=1MO;COUNT=5',
-    'FREQ=MONTHLY;BYDAY=4TH;UNTIL=20271231']) {
+    'FREQ=MONTHLY;BYDAY=4TH;UNTIL=20271231', 'FREQ=MONTHLY;BYDAY=-1FR;BYMONTHDAY=-1;COUNT=2']) {
     assert.equal(rrule(rule, 'r').error, null, rule);
   }
   for (const rule of ['FREQ=WEEKLY;BYDAY=3SU', 'FREQ=YEARLY;BYDAY=3SU', 'FREQ=MONTHLY;BYDAY=5SU', 'FREQ=MONTHLY;BYDAY=-2SU',
-    'FREQ=MONTHLY;BYDAY=1SU,3SU', 'FREQ=MONTHLY;BYDAY=3SU;BYMONTHDAY=-1']) {
+    'FREQ=MONTHLY;BYDAY=1SU,3SU', 'FREQ=MONTHLY;BYDAY=3SU;BYMONTHDAY=15', 'FREQ=WEEKLY;BYDAY=3SU;BYMONTHDAY=-1']) {
     assert.ok(rrule(rule, 'r').error, rule);
   }
 });

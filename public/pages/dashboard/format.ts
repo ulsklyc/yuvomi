@@ -49,7 +49,7 @@ export function greetingPeriod() {
 // (reines Anzeige-Datum, keine ISO-Konvertierung - Zeitzonen-Falle).
 export function mastheadDateLabel(now: Date = new Date()) {
   return new Intl.DateTimeFormat(getLocale(), {
-    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC', calendar: 'gregory',
   }).format(zonedUTCProxy(now)!);
 }
 
@@ -183,10 +183,11 @@ export const MEAL_ICONS = {
 // one in budget_categories). A category of one's own has no translation key,
 // so the server-supplied display name (#3420) is the right answer for it -
 // falling back to the raw key only for an entry whose category has since been
-// deleted (name then missing from the answer).
+// deleted (name then missing from the answer). An imported entry has none at
+// all, which the budget page calls the same (#3990).
 export function budgetCategoryLabel(category: string | null | undefined, name?: string | null) {
   const key = BUDGET_CATEGORY_LABEL_KEYS[category as keyof typeof BUDGET_CATEGORY_LABEL_KEYS];
-  return key ? t(`budget.${key}`) : (name || category || '-');
+  return key ? t(`budget.${key}`) : (name || category || t('budget.uncategorized'));
 }
 
 export function formatCurrency(amount: number, currency = 'EUR') {

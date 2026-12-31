@@ -24,6 +24,7 @@ import {
   applyChildStartPermissions, INVITE_PRESET_DEFAULT, invitePresetPermissions, writeSubjectPermissions,
 } from '../../authorize/index.ts';
 import { requireAdmin } from '../../middleware/require-admin.js';
+import { appointRefusalNow } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
 import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
 import {
@@ -122,6 +123,10 @@ export function createInviteRoutes({ requireAuth, passwordResetLimiter }: {
       if (username && conn.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
         return res.status(409).json({ error: 'Username is already taken.', code: 409, reason: 'members_username_taken' });
       }
+
+      // Synchron bis zum Schreiben: kein await zwischen dieser Frage und createInvite().
+      const refusedNow = appointRefusalNow(conn, req, { becomesAdmin: role === 'admin' });
+      if (refusedNow) return refusedNow(res);
 
       // Aufgeloest gespeichert, nicht als Name der Vorlage: massgeblich ist,
       // was der Admin beim Einladen gesehen hat - auch wenn das Rollenprofil

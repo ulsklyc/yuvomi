@@ -10,8 +10,9 @@ import { clearItems } from './sync.ts';
 import { renderTabs } from './views/tabs.ts';
 import { updateCheckedActions } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
-import { placeOrHold, updateItemRow, updateItemsList } from './views/placement.ts';
-import { loadLists, loadItems, switchList } from './data.ts';
+import { placeOrHold, refreshItemMeta, updateItemRow, updateItemsList } from './views/placement.ts';
+import { renderShoppingSummary } from './views/summary.ts';
+import { loadLists, loadItems, loadStores, switchList } from './data.ts';
 import type { ShoppingItem } from './types.ts';
 
 // --------------------------------------------------------
@@ -35,9 +36,16 @@ const LIVE_POLL_MS = 10_000;
  * `after` das eigene Werk, und die naechste Abfrage laedt die Liste nicht
  * umsonst nach - das waeren sonst zwei Anfragen je Tab und Haken, auch fuer
  * den Tab, der den Haken gesetzt hat.
+ *
+ * Not for a write that moved the estimate of another row (`estimates_moved`,
+ * #3280): the page does not have that value, so it polls and reloads.
  */
 export function acknowledgeOwnChange(response: any) {
-  shopState._liveFeed?.acknowledge(response?.list_change);
+  const change = response?.list_change;
+  const feed = shopState._liveFeed;
+  // Twice: a poll already under way may have been answered before the write.
+  if (change?.estimates_moved) feed?.poll().then(() => feed.poll());
+  else feed?.acknowledge(change);
 }
 
 /**
@@ -60,22 +68,33 @@ export function acknowledgeOwnChange(response: any) {
  * Verglichen wird der SERVERSTAND vor und nach dem Laden, nicht das DOM: die
  * Seite haelt beides ohnehin deckungsgleich, und `updateItemRow` zeichnet die
  * Ueberlagerung mit der eigenen Absicht selbst (`checkedOf`).
+ *
+ * `repriced` (#3280): rows without a price of their own whose estimate moved.
+ * Only their second line is redrawn.
  */
 export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[]) {
   const shape = (i: ShoppingItem) => JSON.stringify([
     i.id, i.category, i.name, i.quantity ?? '', i.notes ? 1 : 0, i.url ? 1 : 0,
-    i.price_cents ?? '', i.store_id ?? '', i.tags ?? [], i.sort_order ?? '',
+    i.price_cents ?? '', i.store_id ?? '', i.planned_store_id ?? '', i.tags ?? [], i.sort_order ?? '',
   ]);
   const before = previous.map(shape).sort();
   const after  = fresh.map(shape).sort();
   if (before.length !== after.length || before.some((s, idx) => s !== after[idx])) {
-    return { rebuild: true, changed: [] };
+    return { rebuild: true, changed: [], repriced: [] };
   }
-  const checkedBefore = new Map(previous.map((i) => [i.id, i.is_checked]));
+  const old = new Map(previous.map((i) => [i.id, i]));
   return {
     rebuild: false,
-    changed: fresh.filter((i) => checkedBefore.get(i.id) !== i.is_checked),
+    changed: fresh.filter((i) => old.get(i.id)?.is_checked !== i.is_checked),
+    repriced: fresh.filter((i) => i.price_cents == null
+      && (old.get(i.id)?.estimated_price_cents ?? null) !== (i.estimated_price_cents ?? null)),
   };
+}
+
+/** Hat sich der Plan eines Artikels bewegt? Einen unbekannten Laden holt schon `loadItems`. */
+function planMoved(previous: ShoppingItem[], fresh: ShoppingItem[]) {
+  const planBefore = new Map(previous.map((i) => [i.id, i.planned_store_id ?? null]));
+  return fresh.some((i) => planBefore.has(i.id) && planBefore.get(i.id) !== (i.planned_store_id ?? null));
 }
 
 /**
@@ -98,6 +117,7 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
   const active        = listId != null && listId === state.activeListId;
   const previous      = state.items;
   const previousLists = state.lists;
+  const previousStores = state.stores;
   // BEIDE Antworten abwarten, nicht nur bis zur ersten Ablehnung. `loadLists`
   // faengt selbst und vermerkt in `state.listsError`; brach `Promise.all` mit
   // dem Scheitern von `loadItems` ab, waehrend `loadLists` noch unterwegs war,
@@ -117,6 +137,9 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     state.listsError = null;
     state.lists = previousLists;
   }
+  // Ein Laden, den ein anderes Geraet geloescht hat (#2825), nimmt seinen Plan
+  // mit. Hat `loadItems` die Laeden eben schon geholt, ist das erledigt.
+  if (active && !itemsFailed && state.stores === previousStores && planMoved(previous, state.items)) await loadStores({ keepOnError: true });
   if (signal.aborted) return;
   // Was `loadItems` in `state.items` eingetragen hat, kommt auf den Schirm -
   // auch wenn die Listenzeile daneben gescheitert ist. Kehrte die Auffrischung
@@ -152,7 +175,8 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     return;
   }
   const plan = liveRefreshPlan(previous, state.items);
-  if (plan.rebuild) {
+  // Frische Laeden aendern Label, Chip und Gruppe, auch wenn sich kein Artikel bewegt hat.
+  if (plan.rebuild || state.stores !== previousStores) {
     updateItemsList(container);
     return;
   }
@@ -164,6 +188,8 @@ export async function refreshFromFeed(container: HTMLElement, listId: number | n
     placeOrHold(container, item.id);
   }
   if (plan.changed.length) updateCheckedActions(container);
+  for (const item of plan.repriced) refreshItemMeta(container, item);
+  if (plan.repriced.length) renderShoppingSummary(container);
 }
 
 /**

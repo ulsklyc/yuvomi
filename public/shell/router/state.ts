@@ -7,6 +7,7 @@
  */
 import { auth } from '/api.js';
 import { createStartHandoff } from '/utils/start-handoff.ts';
+import type { ModuleApp } from '/shell/module-app.ts';
 
 /** The signed-in account, as `/auth/me` answers; only the fields the router reads. */
 export type ShellUser = {
@@ -32,6 +33,8 @@ export interface PageContext {
   user: ShellUser | null;
   /** Extension modules only: what their manifest declares. */
   page?: ThirdPartyModule['page'];
+  /** Extension modules only: navigation and toasts (shell/module-app.ts). */
+  app?: ModuleApp;
   signal: AbortSignal;
 }
 

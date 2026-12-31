@@ -58,6 +58,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
+const { resolveRequestModuleAccess } = await import('../server/authorize/index.ts');
 const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { default: backupRouter } = await import('../server/routes/backup.js');
 const { default: systemRouter } = await import('../server/routes/system.js');
@@ -148,6 +149,7 @@ app.use((/** @type {any} */ req, /** @type {any} */ res, /** @type {() => void} 
   req.authMethod = 'session';
   req.authScopes = null;
   req.session = { userId: actor.id, role: actor.role };
+  resolveRequestModuleAccess(dbmod.get(), req);
   req.sessionModuleAccess = null;
   // An unexpected error: the first answer of the handler throws - a JSON
   // answer, an empty one, or the download of the backup.

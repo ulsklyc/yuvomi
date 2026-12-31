@@ -2366,7 +2366,7 @@ main#component-root
                       border-bottom-left-radius: 16px
                       background-color: rgb(255, 255, 255)
                       box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
-                      h3.settings-card__title
+                      h2.settings-card__title
                         box-sizing: border-box
                         margin-top: 0px
                         margin-bottom: 12px

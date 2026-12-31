@@ -3,7 +3,7 @@
  * Part of the calendar page; the entry and the order of the parts: calendar/index.ts.
  */
 
-import { fmtLocation } from '/utils/html.ts';
+import { locationToCopy } from '/utils/maps.ts';
 import { fromUnsharedSubscription } from '/shared/sync-target.ts';
 import { localDate } from './dates.ts';
 import { openEventModal } from './event-form.ts';
@@ -15,22 +15,25 @@ import { state } from './state.ts';
 /**
  * The pre-filled event of the form. An allow list: what is not named here is
  * not copied - no id, no repeat rule, no countdown, no attachment, no external
- * ids. The calendar fields are read to preselect the sync target only; the
+ * ids. The marker is copied: it is how the event is drawn, like colour and
+ * icon. The calendar fields are read to preselect the sync target only; the
  * request is built from the form.
  */
 function copyOfEvent(event: CalendarEventDetail): CalendarEventDetail {
   const members = new Set(state.users.map((user) => Number(user.id)));
   const assigned = event.assigned_users ?? [];
   return {
-    title: event.title,
+    title: event.plain_title ?? event.title,
     description: event.description,
     start_datetime: event.start_datetime,
     end_datetime: event.end_datetime ?? (event.all_day ? event.start_datetime : null),
     all_day: event.all_day,
-    // The single-line input would glue the lines of an address together.
-    location: fmtLocation(event.location),
+    // The single-line input drops newlines; locationToCopy keeps meeting links
+    // intact while plain addresses still fold through fmtLocation.
+    location: locationToCopy(event.location).replace(/[^\S\r\n]*[\r\n]\s*/g, ' '),
     color: event.color,
     icon: event.icon,
+    is_marker: event.is_marker,
     // What hides an event of an unshared subscription is the subscription, and
     // the copy has none: its `all` would show it to the whole household.
     visibility: fromUnsharedSubscription(event) ? 'private' : event.visibility,

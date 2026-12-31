@@ -1,5 +1,7 @@
 # GET /api/v1/auth/api-tokens 200
 # GET /api/v1/auth/me 200
+# GET /api/v1/oauth/clients 200
+# GET /api/v1/oauth/status 200
 # GET /api/v1/permissions/catalog 200
 # GET /api/v1/preferences 200
 <main id="component-root">
@@ -1017,6 +1019,197 @@
                   </p>
                   <ul class="row-divided settings-members" data-popover-menus="true" id="api-token-inactive-list">
                   </ul>
+                </div>
+              </section>
+            </div>
+            <div class="settings-sheet-section" data-section-id="admin-ai-apps" id="settings-section-admin-ai-apps">
+              <div id="ai-apps-household">
+                <section class="settings-section">
+                  <h2 class="settings-section__title">
+                    KI-Apps
+                  </h2>
+                  <div class="row-carrier settings-group">
+                    <div class="settings-setting-row settings-setting-row--switch">
+                      <label class="toggle-row toggle-row--switch">
+                        <span class="toggle-row__label">
+                          KI-Apps erlauben
+                        </span>
+                        <span class="toggle">
+                          <input :checked aria-describedby="ai-apps-switch-hint ai-apps-count" id="ai-apps-switch" role="switch" type="checkbox">
+                          <span aria-hidden="true" class="toggle__track">
+                          </span>
+                        </span>
+                      </label>
+                      <p class="settings-setting-row__description" id="ai-apps-switch-hint">
+                        Aus heißt Pause: Verbindungen bleiben gespeichert, tun aber nichts. Sie enden trotzdem nach 90 Tagen ohne Nutzung und spätestens nach einem Jahr.
+                      </p>
+                      <p class="settings-setting-row__description" id="ai-apps-count" role="status">
+                        2 aktive Verbindungen
+                      </p>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <span class="form-row__label settings-setting-row__label">
+                          Wer verbinden darf
+                        </span>
+                        <p class="form-row__description settings-setting-row__description">
+                          Die Administration darf immer. Andere Mitglieder brauchen das Recht dazu, Kinder ein eigenes.
+                        </p>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <a class="btn btn--secondary" href="/settings/admin/permissions" id="ai-apps-permissions-link">
+                          Rollen und Rechte
+                        </a>
+                      </div>
+                    </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <span class="form-row__label settings-setting-row__label" id="ai-apps-end-all-label">
+                          Alle KI-Apps trennen
+                        </span>
+                        <p class="form-row__description settings-setting-row__description">
+                          Beendet jede Verbindung im Haushalt, auch wenn KI-Apps ausgeschaltet sind.
+                        </p>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <button aria-describedby="ai-apps-end-all-label" class="btn btn--danger-outline" id="ai-apps-end-all" type="button">
+                          Verbindung trennen
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="form-hint settings-group__footer">
+                    Viele KI-Anbieter verlangen ein Mindestalter.
+                  </p>
+                  <p class="form-hint settings-group__footer">
+                    Das Wiederherstellen einer Sicherung beendet alle Verbindungen und widerruft alle von Hand eingetragenen Apps.
+                  </p>
+                </section>
+              </div>
+              <section class="settings-section" id="ai-apps-registered">
+                <div class="settings-card">
+                  <h3 class="settings-card__title" id="ai-apps-clients-title">
+                    Von Hand eingetragene Apps
+                  </h3>
+                  <p class="settings-card-description">
+                    Nur nötig, wenn eine KI-App nach einer Client-ID fragt. Die meisten Apps verbinden sich allein mit der Adresse.
+                  </p>
+                  <div id="ai-apps-clients">
+                    <ul class="row-divided settings-members" id="ai-apps-clients-list">
+                      <li class="ai-app settings-member" data-ai-app="1">
+                        <div class="settings-member__info">
+                          <span class="settings-member__name">
+                            <bdi>
+                              Kitchen helper
+                            </bdi>
+                          </span>
+                          <span class="settings-member__meta">
+                            <bdi>
+                              Client-ID: yuvomi-golden-client-0001
+                            </bdi>
+                          </span>
+                          <span class="settings-member__meta">
+                            https://kitchen.example.org/callback
+                          </span>
+                          <span class="settings-member__meta">
+                            Eingetragen: 04.03.
+                          </span>
+                        </div>
+                        <button aria-label="„Kitchen helper“ widerrufen" class="row-action" data-ai-revoke="1" type="button">
+                          <i aria-hidden="true" data-lucide="ban">
+                          </i>
+                        </button>
+                      </li>
+                    </ul>
+                    <h4 class="settings-card__title">
+                      Widerrufene Apps
+                    </h4>
+                    <ul class="row-divided settings-members" id="ai-apps-clients-revoked">
+                      <li class="ai-app settings-member" data-ai-app="2">
+                        <div class="settings-member__info">
+                          <span class="settings-member__name">
+                            <bdi>
+                              Old helper
+                            </bdi>
+                          </span>
+                          <span class="settings-member__meta">
+                            <bdi>
+                              Client-ID: yuvomi-golden-client-0002
+                            </bdi>
+                          </span>
+                          <span class="settings-member__meta">
+                            https://old.example.org/callback
+                          </span>
+                          <span class="settings-member__meta">
+                            Eingetragen: 04.02. · Widerrufen: 01.03.
+                          </span>
+                        </div>
+                      </li>
+                    </ul>
+                  </div>
+                  <form autocomplete="off" class="settings-form" id="ai-apps-client-form" novalidate>
+                    <div class="row-carrier settings-group">
+                      <div class="form-field form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="ai-apps-client-name">
+                            Name der App
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <input :value class="form-input" id="ai-apps-client-name" maxlength="120" required type="text">
+                        </div>
+                      </div>
+                      <div class="form-field form-row form-row--stacked settings-setting-row settings-setting-row--stacked">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="ai-apps-client-redirects">
+                            Rücksprungadressen
+                            <span aria-hidden="true" class="required-marker">
+                              *
+                            </span>
+                          </label>
+                          <p class="form-row__description settings-setting-row__description" id="ai-apps-client-redirects-hint">
+                            Eine je Zeile, genau wie die App sie nennt: https, oder http auf diesem Computer.
+                          </p>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <textarea :value aria-describedby="ai-apps-client-redirects-hint" autocapitalize="off" class="form-input" id="ai-apps-client-redirects" inputmode="url" required rows="2" spellcheck="false">
+                          </textarea>
+                        </div>
+                      </div>
+                      <div class="form-row form-row--stacked settings-setting-row settings-setting-row--stacked">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="ai-apps-client-auth">
+                            Client-Geheimnis
+                          </label>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select class="form-input" id="ai-apps-client-auth">
+                            <option :selected value="client_secret_post">
+                              In der Anfrage (client_secret_post)
+                            </option>
+                            <option value="client_secret_basic">
+                              Im Header (client_secret_basic)
+                            </option>
+                            <option value="none">
+                              Ohne Geheimnis (none)
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <div id="ai-apps-client-output">
+                    </div>
+                    <div class="form-error" hidden id="ai-apps-client-error" role="alert">
+                    </div>
+                    <div class="settings-form-actions">
+                      <button class="btn btn--primary" type="submit">
+                        App eintragen
+                      </button>
+                    </div>
+                  </form>
                 </div>
               </section>
             </div>

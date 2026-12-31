@@ -65,7 +65,7 @@ async function savedToast(key, params) {
 async function lateAnswerSpares() {
   assert.equal(await sheet.heldCount(), 1);
   await sheet.page.evaluate(`(async () => {
-    const { openModal } = await import('/components/modal.js');
+    const { openModal } = await import('/components/modal/index.js');
     openModal({ title: 'x', content: '<p id="another-dialog">x</p>' });
   })()`);
   await sheet.until('the other dialog stands', () => document.querySelector('dialog[open] #another-dialog'));
@@ -73,7 +73,7 @@ async function lateAnswerSpares() {
   assert.equal((await sheet.toast())[0], 'success');
   await sheet.page.evaluate(() => new Promise((resolve) => { setTimeout(resolve, 400); }));
   assert.ok(await sheet.see('dialog[open] #another-dialog'), 'a late answer closed a dialog that is not its own');
-  await sheet.page.evaluate(`import('/components/modal.js').then(({ closeModal }) => closeModal({ force: true }))`);
+  await sheet.page.evaluate(`import('/components/modal/index.js').then(({ closeModal }) => closeModal({ force: true }))`);
   await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
 }
 
@@ -152,6 +152,7 @@ test('caldav: a card says how the account stands and lists its calendars by name
   assert.equal((await sheet.see(`${CARD} .caldav-calendars-list`)).shown, true, 'with none on, choosing is the next step');
   assert.ok((await sheet.see(CARD)).text.includes(await sheet.t('settings.calendarsNoneEnabledHint')));
   assert.ok(!(await offers(CARD)).includes(await sheet.t('common.delete')));
+  assert.ok(!(await offers(CARD)).includes(await sheet.t('common.edit')), 'a member does not change the sign-in');
   assert.equal(await sheet.see('#caldav-add-account-btn'), null);
   assert.equal(await sheet.see('#sync-default-assignee-backfill-btn'), null);
 });
@@ -206,6 +207,25 @@ test('caldav: a tick saves at once; what a calendar brought along is only delete
   await sheet.click(box, 1);
   await failedToast();
   assert.deepEqual(await checked(box), [false, false]);
+});
+
+test('caldav: a run that failed for an account stands on its card, and the sync does not call it a success (#3530)', async () => {
+  await openSync({ accounts: [{ ...DAV, lastErrorReason: 'remote_http_status', lastErrorParams: { status: 503 } }], calendars: [HOME] });
+  const card = (await sheet.see(CARD)).text;
+  assert.ok(card.includes(await sheet.t('settings.syncPartiallyFailed')) && !card.includes(await sheet.t('settings.connected')), card);
+  assert.ok(card.includes(await sheet.t('settings.remoteErrorStatus', { status: 503 })), card);
+  sheet.answer('POST /calendar/caldav/sync', { data: { success: true, failedAccounts: [{ id: 3, name: DAV.name, reason: 'remote_auth_failed' }] } });
+  sheet.answer('GET /calendar/caldav/accounts', { data: [{ ...DAV, lastErrorReason: 'remote_auth_failed' }] });
+  await press(CARD, 'settings.syncNow');
+  assert.equal(await failedToast(), await sheet.t('settings.remoteErrorAuthFailed'));
+  sheet.answer('POST /calendar/caldav/sync', { data: { success: true, failedAccounts: [{ id: 4, name: 'x', reason: 'remote_failed' }] } });
+  sheet.answer('GET /calendar/caldav/accounts', { data: [DAV] });
+  // The toast comes before the list is read again: press once the card has its new sentence.
+  await contains(CARD, await sheet.t('settings.remoteErrorAuthFailed'));
+  await press(CARD, 'settings.syncNow');
+  await savedToast('settings.caldavSyncSuccess');
+  await contains(CARD, await sheet.t('settings.connected'));
+  assert.ok(!(await sheet.see(CARD)).text.includes(await sheet.t('settings.syncPartiallyFailed')));
 });
 
 test('caldav: a tick keeps the keyboard focus once it is saved', async () => {
@@ -307,6 +327,10 @@ test('caldav: an account is added in a dialog that stays while something is miss
   await sheet.click('#caldav-add-cancel');
   await sheet.until('it closes', () => !document.querySelector('#caldav-add-form'));
   await open();
+  await sheet.fill('#caldav-password', ' geheim ');
+  await sheet.click('#caldav-add-cancel');
+  assert.ok((await sheet.answerQuestion(false)).length, 'a typed password is not thrown away unasked');
+  assert.equal((await sheet.see('#caldav-password')).value, ' geheim ');
   assert.deepEqual(await sheet.described('#caldav-url'), [await sheet.t('settings.caldavUrlHint')]);
   assert.deepEqual(await sheet.described('#caldav-password'), [await sheet.t('settings.caldavPasswordHint')]);
   await sheet.fill('#caldav-name', ' Familie ');
@@ -335,6 +359,47 @@ test('caldav: an account is added in a dialog that stays while something is miss
   await sheet.submit('#caldav-add-form');
   await sheet.until('the account is on its way', () => /** @type {any} */ (window).__settingsHeld() === 1);
   await lateAnswerSpares();
+});
+
+test('caldav: the sign-in of an account is changed in the same dialog; an empty password keeps the saved one (#3531)', async () => {
+  await openSync({ accounts: [{ ...DAV, username: 'anna' }], calendars: [HOME] });
+  const open = async () => {
+    await press(CARD, 'common.edit');
+    await sheet.until('the dialog opens', () => document.querySelector('dialog[open] #caldav-add-form'));
+  };
+  await open();
+  assert.ok((await sheet.see('dialog[open]')).text.includes(await sheet.t('settings.caldavEditAccount')));
+  for (const [field, value] of [['name', DAV.name], ['url', DAV.caldavUrl], ['username', 'anna'], ['password', '']]) {
+    assert.equal((await sheet.see(`#caldav-${field}`)).value, value, field);
+  }
+  assert.equal('required' in (await sheet.see('#caldav-password')).attrs, false);
+  assert.ok((await sheet.described('#caldav-password')).includes(await sheet.t('settings.caldavPasswordKeepHint')));
+
+  await sheet.fill('#caldav-username', '');
+  await sheet.submit('#caldav-add-form');
+  await sheet.says('#caldav-add-error', await sheet.t('common.requiredFields'));
+  assert.deepEqual(calls(), []);
+
+  await sheet.fill('#caldav-username', 'ben');
+  sheet.answer('PUT /calendar/caldav/accounts/3', { ...refusal(undefined, 400), errorCode: 'password_required' }, 400);
+  await sheet.submit('#caldav-add-form');
+  await sheet.says('#caldav-add-error', await sheet.t('settings.caldavErrorPasswordRequired'));
+  sheet.answer('PUT /calendar/caldav/accounts/3', remote('HTTP 401'), 502);
+  await sheet.submit('#caldav-add-form');
+  await sheet.says('#caldav-add-error', await sheet.t('settings.connectionFailedDetail', { error: 'HTTP 401' }));
+  sheet.takeWrites();
+
+  await sheet.fill('#caldav-username', 'anna');
+  await sheet.fill('#caldav-name', ' Umbenannt ');
+  sheet.answer('PUT /calendar/caldav/accounts/3', { data: {} });
+  sheet.answer('GET /calendar/caldav/accounts', { data: [{ ...DAV, name: 'Umbenannt', username: 'anna' }] });
+  await sheet.submit('#caldav-add-form');
+  await savedToast('settings.caldavAccountUpdated');
+  assert.deepEqual(sheet.takeWrites().map(({ method, path, body }) => [method, path, body]), [
+    ['PUT', '/calendar/caldav/accounts/3', { name: 'Umbenannt', caldavUrl: DAV.caldavUrl, username: 'anna', password: '' }],
+  ]);
+  await contains(CARD, 'Umbenannt');
+  await sheet.until('the dialog is gone', () => !document.querySelector('#caldav-add-form'));
 });
 
 // ------------------------------------------------------------------------- Google
@@ -775,6 +840,72 @@ test('google, outlook and apple: an answer that comes after the sheet was left s
   }
 });
 
+/** The notices at the top of the sheet: words, links and role of each. */
+const notices = () => sheet.page.$$eval('.settings-banner--error', (all) => all
+  .filter((el) => !el.closest('#sync-calendar-banner'))
+  .map((el) => ({ text: el.textContent?.replace(/\s+/g, ' ').trim(), links: [...el.querySelectorAll('a')].map((a) => a.getAttribute('href')), role: el.getAttribute('role') })));
+
+test('the notice at the top (#3663): each refused sign-in with its own way back, gone once disconnected', async () => {
+  const google = { ...LINKED, needsReauth: true };
+  const outlook = { configured: true, accounts: [OUT, { ...OUT, id: 6, needsReauth: true }] };
+  sheet.answer('GET /calendar/outlook/accounts/5/calendars', { data: [] });
+  sheet.answer('GET /calendar/outlook/accounts/6/calendars', { data: [] });
+  sheet.answer('GET /calendar/google/calendars', { data: [] });
+  const expired = await sheet.t('settings.outlookReauthRequired');
+  const again = await sheet.t('settings.outlookReconnect');
+  const notice = async (/** @type {string} */ key, /** @type {string[]} */ links, more = '') => ({ text: `${await sheet.t(key)}: ${expired}${more}`, links, role: 'alert' });
+  const G = await notice('settings.googleCalendar', ['/api/v1/calendar/google/auth'], again);
+  const O = await notice('settings.outlookCalendar', ['/api/v1/calendar/outlook/auth'], again);
+
+  await openSync({ google });
+  assert.deepEqual(await notices(), [G]);
+  await openSync({ google: LINKED, outlook });
+  assert.deepEqual(await notices(), [O]);
+  await openSync({ google, outlook });
+  assert.deepEqual(await notices(), [G, O]);
+  sheet.answer('DELETE /calendar/google/disconnect', { ok: true });
+  await sheet.navigated();
+  await press(GOOGLE, 'settings.disconnect');
+  await sheet.answerQuestion(true);
+  await sheet.toast();
+  await sheet.until('the sheet is drawn again', () => /** @type {any} */ (window).__settingsNavigated?.length === 1);
+  await openSync({ google: { configured: true, connected: false, needsReauth: false }, outlook: { configured: true, accounts: [] } });
+  assert.deepEqual(await notices(), [], 'nothing connected, nothing to reconnect');
+
+  // Without the credentials the link would end on a 503 (#4115).
+  const missing = await sheet.t('settings.notConfigured');
+  await openSync({ google: { ...google, configured: false }, outlook: { ...outlook, configured: false } });
+  assert.deepEqual(await notices(), [await notice('settings.googleCalendar', [], missing), await notice('settings.outlookCalendar', [], missing)]);
+  await openSync({ google, member: true });
+  assert.deepEqual((await notices()).at(-1), await notice('settings.googleCalendar', []), 'a member is told and offered nothing');
+});
+
+test('the notice at the top comes up when a sign-in is refused while the sheet is open (#4115)', async () => {
+  await openGoogle();
+  assert.deepEqual(await notices(), []);
+  sheet.answer('POST /calendar/google/sync', REAUTH, 409);
+  sheet.answer('PUT /calendar/google/readonly', REAUTH, 409);
+  sheet.answer('GET /calendar/google/status', { ...LINKED, needsReauth: true });
+  // Both leave before either is refused; the notice comes once.
+  sheet.takeWrites();
+  await sheet.page.evaluate((lock, card, words) => {
+    /** @type {HTMLElement} */ (document.querySelector(lock)).click();
+    /** @type {HTMLElement[]} */ ([...document.querySelectorAll(`${card} .btn`)]).find((el) => el.textContent?.trim() === words)?.click();
+  }, G_LOCK, GOOGLE, await sheet.t('settings.syncNow'));
+  await sheet.until('the notice stands', () => document.querySelector('.settings-banner--error'));
+  await pause();
+  assert.deepEqual(calls().sort(), ['POST /calendar/google/sync', 'PUT /calendar/google/readonly']);
+  assert.deepEqual((await notices()).map(({ links }) => links), [['/api/v1/calendar/google/auth']]);
+
+  await openOutlook();
+  sheet.answer('GET /calendar/outlook/accounts/5/calendars', refusal('outlook_reauth_required', 409), 409);
+  await sheet.navigated();
+  await press(O_CARD, 'settings.caldavRefreshCalendars');
+  assert.deepEqual(await sheet.toast(), ['danger', await sheet.t('settings.outlookReauthRequired')]);
+  await sheet.until('the sheet is drawn again', () => /** @type {any} */ (window).__settingsNavigated?.length === 1);
+  assert.deepEqual((await sheet.navigated()).map(([path]) => path), [HREF]);
+});
+
 test('the way back from OAuth: the banner says how it went, the providers open, the address is cleared', async () => {
   for (const [query, key, role, card] of [
     ['sync_ok=google', 'settings.syncSuccessGoogle', 'status', GOOGLE], ['sync_ok=outlook', 'settings.syncSuccessOutlook', 'status', OUTLOOK],
@@ -830,7 +961,7 @@ test('default people: the count comes before the question, and what was counted 
 test('default people: a count that arrives after the page is left, or behind another dialog, asks nothing', async () => {
   sheet.answer(`GET ${ENDPOINT}`, { data: { count: 3, token: 'abc', moved: [] } });
   for (const leave of [
-    "import('/components/modal.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
+    "import('/components/modal/index.js').then((m) => m.openModal({ title: 'x', content: '<p id=\"another-dialog\">x</p>' }))",
     "import('/components/modal/lifecycle.js').then((m) => m.leaveModalRoute())",
   ]) {
     await openSync();
@@ -841,7 +972,7 @@ test('default people: a count that arrives after the page is left, or behind ano
     await sheet.release();
     await pause();
     assert.equal(await sheet.see('#confirm-modal-ok'), null, leave);
-    await sheet.page.evaluate("import('/components/modal.js').then((m) => m.closeModal({ force: true })).then(() => {})");
+    await sheet.page.evaluate("import('/components/modal/index.js').then((m) => m.closeModal({ force: true })).then(() => {})");
     await sheet.until('it closes', () => !document.querySelector('dialog[open]'));
   }
 });

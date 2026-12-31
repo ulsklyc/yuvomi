@@ -50,17 +50,10 @@ const toPascal = (kebab) => kebab.split('-').map((s) => s[0].toUpperCase() + s.s
 /**
  * Alle benutzten Icon-Namen samt Fundstelle.
  *
- * Drei Schreibweisen: das Attribut im Markup, die `icon:`-Eigenschaft der
+ * Zwei Schreibweisen: das Attribut im Markup und die `icon:`-Eigenschaft der
  * datengetriebenen Listen (Modul-Registry, Gesundheits-Reiter, Formatierungs-
- * leiste), die spaeter genau dieses Attribut bauen - und die Vorschlagsreihe
- * der Symbolauswahl (#873).
- *
- * DIE DRITTE STEHT HIER, WEIL DER GUARD SIE SONST NICHT SAEHE. `SUGGESTIONS`
- * in components/icon-picker.ts ist eine nackte Liste von Zeichenketten: kein
- * `data-lucide`, kein `icon:`, also fuer die beiden Muster darueber unsichtbar.
- * Ein Lucide-Update, das einen dieser Namen fallen laesst, haette eine leere
- * Kachel im Raster hinterlassen - und der Guard waere gruen geblieben, weil er
- * die Liste nie gelesen hat.
+ * leiste), die spaeter genau dieses Attribut bauen. Die Vorschlagsreihe der
+ * Symbolauswahl (#873) misst test-icon-picker-request.js am gerufenen Dialog.
  */
 function usedIcons() {
   const used = new Map();
@@ -72,22 +65,8 @@ function usedIcons() {
     const src = readAppSource(file);
     for (const m of src.matchAll(/data-lucide="([a-z0-9-]+)"/g)) add(m[1], file);
     for (const m of src.matchAll(/\bicon:\s*['"]([a-z0-9-]+)['"]/g)) add(m[1], file);
-    for (const name of suggestionNames(src)) add(name, file);
   }
   return used;
-}
-
-/**
- * Die Namen aus einem `const SUGGESTIONS = [...]`-Block.
- *
- * Ueber den Block und nicht ueber jede Zeichenkette der Datei: `'film'` ist ein
- * Icon-Name, `'input'` ein Selektor, und ein Muster, das beide einsammelt,
- * meldete lauter Fehlalarme.
- */
-function suggestionNames(src) {
-  const block = src.match(/const SUGGESTIONS = \[([\s\S]*?)\];/);
-  if (!block) return [];
-  return [...block[1].matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]);
 }
 
 test('das Bundle wird ueberhaupt gelesen', () => {
@@ -100,14 +79,11 @@ test('das Bundle wird ueberhaupt gelesen', () => {
   }
 });
 
-test('es werden ueberhaupt Icon-Namen gefunden', () => {
-  const used = usedIcons();
-  assert.ok(used.size > 100, `nur ${used.size} benutzte Namen gefunden - greift die Suche noch?`);
-});
-
 test('jeder benutzte Icon-Name steht im gebuendelten Lucide', () => {
   const icons   = bundledIcons();
-  const missing = [...usedIcons()]
+  const used    = usedIcons();
+  assert.ok(used.size > 100, `nur ${used.size} benutzte Namen gefunden - greift die Suche noch?`);
+  const missing = [...used]
     .filter(([name]) => !icons.has(toPascal(name)))
     .map(([name, files]) => `${name} (${[...files].join(', ')})`);
 

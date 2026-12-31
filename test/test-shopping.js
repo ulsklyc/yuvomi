@@ -483,7 +483,7 @@ test('shopping-Route validiert und persistiert notes/url', () => {
   const source = readFileSync(new URL('../server/routes/shopping/items.ts', import.meta.url), 'utf8');
   assert(/import\s*\{[^}]*\burl\b[^}]*\}\s*from\s*'\.\.\/\.\.\/api\/formats\.ts'/.test(source), 'Route muss den url()-Validator importieren');
   assert(/url\(req\.body\.url,\s*'URL'\)/.test(source), 'POST muss req.body.url über url() validieren');
-  assert(/INSERT INTO shopping_items \(list_id, name, quantity, category, notes, url\)/.test(source), 'INSERT muss notes/url enthalten');
+  assert(/INSERT INTO shopping_items \(list_id, name, quantity, category, notes, url(, [a-z_]+)*\)/.test(source), 'INSERT muss notes/url enthalten');
   assert(/SET is_checked = \?, name = \?, quantity = \?, category = \?, notes = \?, url = \?/.test(source), 'UPDATE muss notes/url enthalten');
 });
 
@@ -494,7 +494,7 @@ test('shopping-Route bietet einen Datumsbereich-Import aus dem Essensplan an', (
   // Kueche und schreibt ueber die eine Dublettenregel; das Verhalten belegt
   // test:shopping-routes, hier steht nur die Verdrahtung.
   const service = readFileSync(new URL('../server/services/kitchen-handover.js', import.meta.url), 'utf8');
-  assert(/mealPlanSource\(db\.get\(\), range\)/.test(source), 'Import-Route muss den Essensplan ueber mealPlanSource lesen');
+  assert(/mealPlanSource\(db\.get\(\), range[,)]/.test(source), 'Import-Route muss den Essensplan ueber mealPlanSource lesen');
   assert(/handOverToShoppingList\(/.test(source), 'Import-Route muss ueber die geteilte Dublettenregel schreiben');
   assert(/aggregateMealIngredients/.test(service), 'die Quelle muss aggregierte Zutaten liefern');
   assert(/date BETWEEN \? AND \?/.test(service), 'die Quelle muss Mahlzeiten nach Datumsbereich filtern');

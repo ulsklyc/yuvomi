@@ -160,6 +160,8 @@ export interface WastePageState {
   occurrences: WasteOccurrence[];
   sources: WasteSource[];
   loading: boolean;
+  /** One load came through: a later failure keeps that data instead of the load error. */
+  loaded: boolean;
   error: unknown;
   upcomingExpanded: boolean;
 }
@@ -172,7 +174,7 @@ export interface WasteModuleState {
 
 /** Functions of a higher part a lower part calls (state.ts); index.ts installs them. */
 export interface WasteHooks {
-  reloadAndRender: () => Promise<void>;
+  reloadAndRender: (options?: { warn?: boolean }) => Promise<void>;
   openImportWizard: (source?: WasteSource | null) => void;
   openTypeModal: (type?: WasteType | null) => void;
   openScheduleModal: (type: WasteType | null, schedule?: WasteSchedule | null) => void;

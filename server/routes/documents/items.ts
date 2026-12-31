@@ -8,6 +8,7 @@
 
 import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
+import { fetchThumbnail as fetchDriveThumbnail } from '../../services/google-drive-storage.js';
 import { assertGatesNow, RefusedNowError } from '../../middleware/gate-now.js';
 import { str, date as validateDate, num, collectErrors, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
@@ -64,6 +65,9 @@ const ALLOWED_MIME = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
 ]);
 
 
@@ -253,8 +257,8 @@ const DATA_URL_REFUSALS = {
  * @returns {{ file: import('../../utils/data-url-file.js').DataUrlFile, error?: undefined, reason?: undefined }
  *   | { file?: undefined, error: string, reason?: string }}
  */
-function parseDataUrl(dataUrl: unknown): { file?: any; error?: string; reason?: string } {
-  const read = readDataUrlFile(String(dataUrl || ''), { allowed: ALLOWED_MIME, maxBytes: MAX_FILE_BYTES });
+function parseDataUrl(dataUrl: unknown, name: unknown): { file?: any; error?: string; reason?: string } {
+  const read = readDataUrlFile(String(dataUrl || ''), { allowed: ALLOWED_MIME, maxBytes: MAX_FILE_BYTES, name });
   return read.fault === null ? { file: read.file } : DATA_URL_REFUSALS[read.fault];
 }
 
@@ -343,6 +347,24 @@ function sendThumbnail(res: any, thumb: { buffer: Buffer; mime: string }) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
   res.end(thumb.buffer);
+}
+
+/** Drive's own thumbnail (#2061), asked for on every request: nothing of it is kept, here or in the browser. */
+async function sendDriveThumbnail(res: any, doc: any) {
+  let thumb = null;
+  try {
+    thumb = await fetchDriveThumbnail(db.get(), doc.storage_key);
+  } catch (err: any) {
+    // Not connected is one more way of having no thumbnail.
+    if (err?.storageCode !== 'DOCUMENT_STORAGE_NOT_CONFIGURED') {
+      // Only the status or code: a Google client error carries the request,
+      // token included, and the link is a capability URL.
+      log.warn(`Drive thumbnail of document ${doc.id} failed (${err?.status ?? err?.response?.status ?? err?.code ?? err?.name})`);
+      return res.status(502).json({ error: 'Failed to load thumbnail.', code: 502 });
+    }
+  }
+  if (!thumb) return res.status(415).json({ error: 'Thumbnail not available for this document.', code: 415 });
+  sendThumbnail(res, thumb);
 }
 
 /**
@@ -461,7 +483,8 @@ function registerDocumentListCreateRoutes(router: any) {
         ${folderClause}
         ${expiringClause}
       GROUP BY d.id
-      ORDER BY d.updated_at DESC
+      -- Equal times in id order, whichever index reads the rows.
+      ORDER BY d.updated_at DESC, d.id ASC
     `).all(params);
     res.json({ data: rows.map(normalizeDocument) });
   });
@@ -500,7 +523,7 @@ function registerDocumentListCreateRoutes(router: any) {
         return deletionInProgress(res);
       }
       if (selectedFolderMissing(selectedFolderId)) return selectedFolderGone(res);
-      const parsed = parseDataUrl(req.body.content_data);
+      const parsed = parseDataUrl(req.body.content_data, req.body.original_name);
       if (!parsed.file) {
         return res.status(400).json({ error: parsed.error, code: 400, ...(parsed.reason ? { reason: parsed.reason } : {}) });
       }
@@ -722,11 +745,14 @@ function registerDocumentUpdateRoutes(router: any) {
 }
 
 function registerDocumentFileRoutes(router: any) {
-  router.get('/:id/thumbnail', validateRequest(), async (req: any, res: any) => {
+  // The Drive branch loads the Google client, whose `tokens` listener stores a
+  // renewed token after the await (#1551): the same restore rule as below.
+  router.get('/:id/thumbnail', refuseWhileRestoring, validateRequest(), async (req: any, res: any) => {
     try {
       const id = pathId(req);
       const doc = getVisibleDocument(id, req, true);
       if (!doc) return res.status(404).json({ error: 'Document not found.', code: 404 });
+      if (doc.storage_backend === 'google_drive') return await sendDriveThumbnail(res, doc);
       if (doc.storage_backend !== 'dms') {
         return res.status(415).json({ error: 'Thumbnail not available for this document.', code: 415 });
       }

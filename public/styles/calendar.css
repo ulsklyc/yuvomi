@@ -4,6 +4,7 @@
  * Abhängigkeiten: tokens.css, layout.css, time-grid.css (geteiltes Zeitraster)
  */
 @import url('/styles/time-grid.css');
+@import url('/styles/comments.css');
 
 /* THE LIST OF THE PARTS of this sheet (styles/calendar/), in cascade order. The build joins them into one
    file (scripts/build/css-parts.ts). No rule goes here: put it into the part it belongs to. */

@@ -13,6 +13,7 @@ import type { DetailClose } from '/components/detail-view/index.ts';
 import type { DetailTask, FooterRoot, TaskDetailContext, TaskPerson, WriteContext } from './types.ts';
 
 export const MORE_BUTTON_ID = 'task-detail-more';
+export const TEMPLATE_BUTTON_ID = 'task-detail-template';
 
 /** Ein Eintrag eines Fussmenues. */
 interface FooterMenuItem {
