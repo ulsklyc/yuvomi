@@ -470,7 +470,7 @@
   color: var(--color-text-secondary);
 }
 
-/* The self-set or Schedule-derived status (#1591): a dot, and the state in words next to it. */
+/* The self-set status (#1591): a dot, and the state in words next to it. */
 .wall-who__status {
   grid-column: 1 / -1;
   max-width: 100%;
