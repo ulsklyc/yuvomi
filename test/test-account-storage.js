@@ -142,13 +142,17 @@ const OLD = {
 const seedOld = () => { local.clear(); for (const [k, v] of Object.entries(OLD)) local.setItem(k, v); };
 const stored = () => Object.fromEntries(local.map);
 const ownedBy = (/** @type {number} */ id) => Object.fromEntries(Object.entries(OLD).map(([k, v]) => [`${k}:${id}`, v]));
+/** Which account is signed in, for the other tabs (utils/resource-store.ts, #1806). */
+const signedInAs = (/** @type {number} */ id) => ({ 'yuvomi:account': String(id) });
 
 test('old values go once to the account whose session is found', async () => {
   seedOld();
   await signIn(A);
-  assert.deepEqual(stored(), ownedBy(1));
+  assert.deepEqual(stored(), { ...ownedBy(1), ...signedInAs(1) });
   await signIn(B);
-  assert.deepEqual(stored(), ownedBy(1), 'the next member gets nothing');
+  assert.deepEqual(stored(), { ...ownedBy(1), ...signedInAs(2) }, 'the next member gets nothing');
+  await auth.logout();
+  assert.deepEqual(stored(), ownedBy(1), 'signed out, no account is named');
 });
 
 test('a choice the account already has wins over the old value', async () => {
@@ -183,7 +187,7 @@ test('without a session the old values belong to nobody who signs in later', asy
   answer = { status: 200, body: { user: B } };
   await auth.login('b', 'secret');
   await signIn(B);
-  assert.deepEqual(stored(), {}, 'a sign-in from the login page inherits nothing');
+  assert.deepEqual(stored(), signedInAs(2), 'a sign-in from the login page inherits nothing');
 });
 
 test('opening the sign-in page or the pairing page ends the old values: SSO and a paired display inherit nothing', async () => {
@@ -193,7 +197,7 @@ test('opening the sign-in page or the pairing page ends the old values: SSO and 
     answer = { status: 200, body: {} };
     await openPage((root) => render(root));
     await signIn(B);
-    assert.deepEqual(stored(), {}, page);
+    assert.deepEqual(stored(), signedInAs(2), page);
   }
 });
 
