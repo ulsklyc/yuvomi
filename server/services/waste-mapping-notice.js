@@ -99,5 +99,3 @@ export function handleMappingTransition(d, { scheduled, wasNeedsMapping, isNeeds
   }
   if (wasNeedsMapping) clearNeedsMappingNotified(d, source.id);
 }
-
-export const __test = { notifiedKey };
