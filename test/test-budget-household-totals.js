@@ -238,3 +238,28 @@ test('picking a currency fetches its rate where a rate service is set up, and on
     delete process.env.FIXER_API_KEY;
   }
 });
+
+test('a stored code no rate service knows does not hold back the rates of the others', async () => {
+  const realFetch = globalThis.fetch;
+  /** @type {string[]} */
+  const asked = [];
+  process.env.FIXER_API_KEY = 'test-key';
+  // Free text from before #2302. Fixer answers an unknown symbol with an error for the whole request.
+  const old = db.prepare("INSERT INTO budget_accounts (name, currency, created_by) VALUES ('Old', 'XYZ1', ?)").run(ADA).lastInsertRowid;
+  test.after(() => db.prepare('DELETE FROM budget_accounts WHERE id = ?').run(old));
+  globalThis.fetch = /** @type {typeof fetch} */ (async (input, init) => {
+    const url = new URL(String(input));
+    if (url.hostname !== 'data.fixer.io') return realFetch(input, init);
+    const symbols = String(url.searchParams.get('symbols')).split(',');
+    asked.push(symbols.sort().join(','));
+    if (symbols.includes('XYZ1')) return new Response(JSON.stringify({ success: false, error: { code: 202, info: 'Invalid currency codes.' } }));
+    return new Response(JSON.stringify({ success: true, base: 'EUR', rates: { EUR: 1, SEK: 11 } }));
+  });
+  try {
+    await account('Stockholm', 'SEK');
+    assert.ok(db.prepare("SELECT 1 FROM subscription_exchange_rates WHERE base_currency = 'EUR' AND quote_currency = 'SEK'").get(), asked.join(' | '));
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.FIXER_API_KEY;
+  }
+});

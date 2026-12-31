@@ -20,6 +20,7 @@
 import type { Database } from '../authorize/index.ts';
 import { cachedRateInfo, getRates } from './subscription-rates.js';
 import type { TxDatabase } from '../db/tx.ts';
+import { CURRENCY_CODES } from '../../public/shared/currency-codes.ts';
 
 type UnconvertedAmount = { currency: string; income: number; expenses: number; transfers: number };
 
@@ -129,13 +130,14 @@ const askedAt = new Map<string, number>();
 /**
  * Asks the rate service for the account currencies whose cached rate is missing or older
  * than half a day. Without a key nothing is sent. No rate otherwise ever arrives for a
- * currency that no subscription uses.
+ * currency that no subscription uses. A stored code from before #2302 that is no currency
+ * stays out of the request, which the service would refuse as a whole.
  */
 export async function refreshAccountRates(db: Database & TxDatabase): Promise<void> {
   const base = householdCurrency(db);
   const now = Date.now();
   const due = [...new Set(foreignAccounts(db)
-    .filter(({ fetchedAt }) => !fetchedAt || now - Date.parse(fetchedAt) >= RATE_TTL_MS)
+    .filter(({ currency, fetchedAt }) => CURRENCY_CODES.includes(currency) && (!fetchedAt || now - Date.parse(fetchedAt) >= RATE_TTL_MS))
     .map(({ currency }) => currency))];
   // One request carries all that are due; none is sent while each was answered lately.
   if (due.every((currency) => now - (askedAt.get(`${base}:${currency}`) ?? 0) < RATE_TTL_MS)) return;
