@@ -53,7 +53,7 @@ async function startServer(/** @type {string} */ initialLabel) {
     res.writeHead(200);
     res.end(ICS_ONE_EVENT(label, '2026-07-01'));
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
   const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
   return {
     close: () => new Promise((resolve) => server.close(resolve)),
@@ -124,22 +124,22 @@ test('scheduled: re-armed after the source is reviewed and transitions into need
     const beforeReview = store.getSource(db, placeholder.id);
     const preview = store.previewImport(db, { sourceId: placeholder.id, icsText: ICS_ONE_EVENT('UnknownLabel', '2026-07-01') });
     const type = store.createType(db, { name: `Type-${randomUUID()}` }, ALICE);
-    store.commitImport(db, {
+    store.commitImport(db, /** @type {any} */ ({
       sourceId: placeholder.id,
       name: placeholder.name,
       icsText: ICS_ONE_EVENT('UnknownLabel', '2026-07-01'),
       mappingDecisions: [{ normalized_label: 'unknownlabel', type_id: type.id }],
       expectedVersion: beforeReview.version,
-      previewDigest: preview.digest,
+      previewDigest: /** @type {any} */ (preview).digest,
       userId: ALICE,
-    });
-    const afterCommit = store.recordUrlSourceAttempt(db, placeholder.id, {
+    }));
+    const afterCommit = store.recordUrlSourceAttempt(db, placeholder.id, /** @type {any} */ ({
       needsMapping: false, errorMessage: null, consecutiveFailures: 0,
       // Due right away, like the real route's own next_attempt_at would be once
       // the refresh interval has already passed - this test only cares that
       // leaving needs_mapping re-arms the notice, not about scheduling cadence.
       nextAttemptAt: null,
-    });
+    }));
     handleMappingTransition(db, {
       scheduled: false, wasNeedsMapping: beforeReview.needs_mapping === 1, isNeedsMapping: false, source: afterCommit,
     });
