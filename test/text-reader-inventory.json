@@ -34,6 +34,7 @@
   "test-calendar-shift-band-browser.js": {"class":"V","sBlocks":0,"targets":["public/styles/tokens/"],"fate":"stays:executed"},
   "test-calendar-week-blocks-browser.js": {"class":"V","sBlocks":0,"targets":["public/","public/styles/tokens/"],"fate":"stays:executed"},
   "test-calendar.js": {"class":"M","sBlocks":2,"targets":["public/index.html","public/styles/","public/styles/calendar.css","public/styles/layout.css","public/styles/time-grid.css","public/styles/tokens.css"],"fate":"falls-with:public/styles/calendar.css"},
+  "test-care-grant-end.js": {"class":"V","sBlocks":0,"targets":["server/","server/authorize/care.ts","server/migrations/"],"fate":"stays:tree-rule"},
   "test-category-manager-lifecycle.js": {"class":"M","sBlocks":1,"targets":["public/pages/"],"fate":"falls-with:public/pages/"},
   "test-category-manager.js": {"class":"V","sBlocks":0,"targets":["public/styles/"],"fate":"stays:cascade"},
   "test-changelog.js": {"class":"M","sBlocks":2,"targets":["public/router.ts","public/shell/"],"fate":"falls-with:public/router.ts"},
