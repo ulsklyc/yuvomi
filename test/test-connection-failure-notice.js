@@ -136,6 +136,7 @@ describe('ICS: a feed that keeps failing', () => {
   /** @type {http.Server} */
   let server;
   let status = 500;
+  /** @type {number} */
   let port;
 
   before(async () => {
@@ -146,8 +147,9 @@ describe('ICS: a feed that keeps failing', () => {
         res.writeHead(status).end('nope');
       }
     });
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    port = server.address().port;
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(undefined)));
+    const address = server.address();
+    port = typeof address === 'object' && address ? address.port : 0;
   });
   after(() => new Promise((resolve) => server.close(resolve)));
 
