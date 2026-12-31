@@ -568,17 +568,19 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth, 
 }
 
 /**
- * How many open tasks are still assigned to `userId`, as far as the caller sees
- * them: nobody else hands them over after a deactivation (#3783).
+ * The open tasks still assigned to `userId`, as far as the caller sees them -
+ * not just how many: nobody else hands them over after a deactivation, and a
+ * bare count gave the administrator nothing to act on (#3783). Ordered by id
+ * so the list reads the same on every call.
  */
-function openTasksOf(req: any, userId: number): number {
+function openTasksOf(req: any, userId: number): { id: number, title: string }[] {
   const reader = taskReader(req);
-  const row = db.get().prepare(`
-    SELECT COUNT(*) AS n FROM tasks t
+  return db.get().prepare(`
+    SELECT t.id, t.title FROM tasks t
     JOIN task_assignments ta ON ta.task_id = t.id AND ta.user_id = @userId
     WHERE t.status != 'done' AND t.archived_at IS NULL AND ${taskVisibleWhere(reader, 't')}
-  `).get({ userId, me: reader.userId }) as { n: number };
-  return row.n;
+    ORDER BY t.id
+  `).all({ userId, me: reader.userId }) as { id: number, title: string }[];
 }
 
 export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth }: { requireAuth: Middleware }) {
@@ -592,8 +594,9 @@ export function buildUserRemovalRoute(targetRouter: TargetRouter, { requireAuth 
    *   - Sonst wird es geloescht wie bisher.
    *
    * Die Antwort bleibt 200 `{ ok: true }` und sagt zusaetzlich, was geschah.
-   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }], open_tasks?: number }
-   * `open_tasks` only after deactivating (#3783).
+   * Response: { ok: true, outcome: 'deactivated'|'deleted', traces: [{ table, column, rows }], open_tasks?: { id, title }[] }
+   * `open_tasks` only after deactivating (#3783): the open tasks still assigned to the
+   * account, so the administrator sees which ones to hand over, not just how many.
    */
   targetRouter.delete('/users/:id', requireAuth, requireAdmin, csrfMiddleware, validateRequest(), (req: any, res: any) => {
     try {

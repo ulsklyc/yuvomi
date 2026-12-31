@@ -2565,7 +2565,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}} saját áttekintési elrendezése törlődik, így újra a háztartás alapértelmezését követi, beleértve a későbbi módosításokat is. A menüsorrend, a mobil gyorsgombok és a rejtett modulok visszaállnak alapértelmezettre. A jogosultságok nem változnak.",
         "resetMemberLayoutToast": "{{name}} elrendezése visszaállítva.",
         "memberDeactivatedToast": "{{name}} fiókja inaktiválva. A bejegyzések megmaradnak.",
-        "memberDeactivatedOpenTasks": "Még hozzárendelt nyitott feladatok: {{number}}.",
+        "memberDeactivatedOpenTasks": "Még hozzárendelt nyitott feladatok átadásra: {{titles}}.",
         "memberFormerBadge": "Korábbi tag",
         "reactivateMemberLabel": "Újraaktiválás",
         "reactivateMemberNamed": "{{name}} újraaktiválása",

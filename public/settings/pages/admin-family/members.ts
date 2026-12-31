@@ -175,9 +175,11 @@ async function removeMember(id: number, { users, renderMembers }: Household) {
     if (res?.outcome === 'deactivated') {
       // Role and time as the server has set them; the next read brings its own.
       if (idx !== -1) users[idx] = { ...users[idx], role: 'member', deactivated_at: new Date().toISOString() };
-      // The tasks stay assigned: the message says how many are to be handed over (#3783).
+      // The tasks stay assigned: the message names them, so there is something to hand over from (#3783).
       const said = [t('settings.memberDeactivatedToast', { name })];
-      if (res.open_tasks) said.push(t('settings.memberDeactivatedOpenTasks', { number: res.open_tasks }));
+      if (res.open_tasks?.length) {
+        said.push(t('settings.memberDeactivatedOpenTasks', { titles: res.open_tasks.map((task: { title: string }) => task.title).join(', ') }));
+      }
       showToast(said.join(' '), 'default');
     } else {
       if (idx !== -1) users.splice(idx, 1);

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Deactivating a member now names its open tasks, not just how many** (#3783). The message
+  lists the titles of the tasks still assigned to the account, so there is something to hand
+  over from; before, only a count was shown and the tasks themselves carried no note.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

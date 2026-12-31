@@ -2448,7 +2448,7 @@
         "resetMemberLayoutConfirmDetail": "A organização pessoal da visão geral de {{name}} é removida para voltar a seguir o padrão da casa, incluindo alterações futuras. A ordem do menu, os atalhos móveis e os módulos ocultos voltam ao padrão. As permissões de acesso não mudam.",
         "resetMemberLayoutToast": "O layout de {{name}} foi redefinido.",
         "memberDeactivatedToast": "Conta de {{name}} desativada. Os registros são mantidos.",
-        "memberDeactivatedOpenTasks": "Tarefas em aberto ainda atribuídas: {{number}}.",
+        "memberDeactivatedOpenTasks": "Tarefas em aberto ainda atribuídas, para repassar: {{titles}}.",
         "memberFormerBadge": "Ex-membro",
         "reactivateMemberLabel": "Reativar",
         "reactivateMemberNamed": "Reativar {{name}}",

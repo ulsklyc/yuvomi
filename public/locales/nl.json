@@ -2565,7 +2565,7 @@
         "resetMemberLayoutConfirmDetail": "De eigen overzichtsindeling van {{name}} wordt verwijderd zodat weer de standaard van het huishouden geldt, ook bij latere wijzigingen. Menuvolgorde, mobiele snelkoppelingen en verborgen modules keren terug naar standaard. Toegangsrechten veranderen niet.",
         "resetMemberLayoutToast": "De indeling van {{name}} is gereset.",
         "memberDeactivatedToast": "{{name}} gedeactiveerd. De items blijven bewaard.",
-        "memberDeactivatedOpenTasks": "Nog toegewezen open taken: {{number}}.",
+        "memberDeactivatedOpenTasks": "Nog toegewezen open taken, over te dragen: {{titles}}.",
         "memberFormerBadge": "Voormalig lid",
         "reactivateMemberLabel": "Opnieuw activeren",
         "reactivateMemberNamed": "{{name}} opnieuw activeren",

@@ -2806,7 +2806,7 @@
         "resetMemberLayoutConfirmDetail": "Osobisty układ przeglądu dla {{name}} zostanie usunięty, dzięki czemu ponownie obowiązuje domyślny układ gospodarstwa, w tym późniejsze zmiany. Kolejność menu, skróty mobilne i ukryte moduły wrócą do standardu. Uprawnienia dostępu nie ulegają zmianie.",
         "resetMemberLayoutToast": "Układ dla {{name}} został zresetowany.",
         "memberDeactivatedToast": "Konto {{name}} zostało dezaktywowane. Wpisy pozostają.",
-        "memberDeactivatedOpenTasks": "Otwarte zadania nadal przypisane: {{number}}.",
+        "memberDeactivatedOpenTasks": "Otwarte zadania nadal przypisane, do przekazania: {{titles}}.",
         "memberFormerBadge": "Były członek",
         "reactivateMemberLabel": "Reaktywuj",
         "reactivateMemberNamed": "Reaktywuj {{name}}",

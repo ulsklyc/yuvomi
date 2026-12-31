@@ -827,7 +827,18 @@ function authUserPaths() {
                   properties: {
                     ok: { type: 'boolean', enum: [true] },
                     outcome: { type: 'string', enum: ['deactivated', 'deleted'] },
-                    open_tasks: { type: 'integer', minimum: 0, description: 'Only after deactivating: the open tasks still assigned to the account that the caller can see.' },
+                    open_tasks: {
+                      type: 'array',
+                      description: 'Only after deactivating: the open tasks still assigned to the account that the caller can see, so they can be handed over - not just how many.',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'title'],
+                        properties: {
+                          id: { type: 'integer' },
+                          title: { type: 'string' },
+                        },
+                      },
+                    },
                     traces: {
                       type: 'array',
                       description: 'Columns that reference the account from shared data. Empty when the account was deleted.',

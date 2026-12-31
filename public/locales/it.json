@@ -2448,7 +2448,7 @@
         "resetMemberLayoutConfirmDetail": "La disposizione personale della panoramica di {{name}} viene eliminata così seguirà di nuovo l'impostazione predefinita della casa, incluse le modifiche successive. Ordine del menu, scorciatoie mobili e moduli nascosti tornano standard. I permessi di accesso non cambiano.",
         "resetMemberLayoutToast": "Il layout di {{name}} è stato ripristinato.",
         "memberDeactivatedToast": "Account di {{name}} disattivato. Le voci restano.",
-        "memberDeactivatedOpenTasks": "Attività aperte ancora assegnate: {{number}}.",
+        "memberDeactivatedOpenTasks": "Attività aperte ancora assegnate, da riassegnare: {{titles}}.",
         "memberFormerBadge": "Ex membro",
         "reactivateMemberLabel": "Riattiva",
         "reactivateMemberNamed": "Riattiva {{name}}",

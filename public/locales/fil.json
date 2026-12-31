@@ -2614,7 +2614,7 @@
         "resetMemberLayoutConfirmDetail": "Tatanggalin ang personal na ayos ng pangkalahatang-ideya ni {{name}} upang sundin ulit ang default ng sambahayan, kasama ang mga susunod na pagbabago. Ibabalik sa standard ang ayos ng menu, mobile shortcuts, at mga nakatagong module. Hindi nagbabago ang mga pahintulot sa pag-access.",
         "resetMemberLayoutToast": "Na-reset na ang layout ni {{name}}.",
         "memberDeactivatedToast": "Na-deactivate si {{name}}. Nananatili ang mga entry.",
-        "memberDeactivatedOpenTasks": "Mga bukas na gawaing nakatalaga pa rin: {{number}}.",
+        "memberDeactivatedOpenTasks": "Mga bukas na gawaing nakatalaga pa rin, para ilipat: {{titles}}.",
         "memberFormerBadge": "Dating miyembro",
         "reactivateMemberLabel": "I-reactivate",
         "reactivateMemberNamed": "I-reactivate si {{name}}",

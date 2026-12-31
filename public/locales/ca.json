@@ -2565,7 +2565,7 @@
         "resetMemberLayoutConfirmDetail": "La disposició personal del resum de {{name}} se suprimeix i torna a seguir el valor per defecte de la llar, incloent-hi els canvis que s'hi facin més endavant. L'ordre del menú, les dreceres del mòbil i els mòduls amagats tornen als valors estàndard. Els permisos d'accés no canvien.",
         "resetMemberLayoutToast": "S'ha restablert la disposició de {{name}}.",
         "memberDeactivatedToast": "S'ha desactivat {{name}}. Les entrades es conserven.",
-        "memberDeactivatedOpenTasks": "Tasques pendents que encara té assignades: {{number}}.",
+        "memberDeactivatedOpenTasks": "Tasques pendents que encara té assignades, per transferir: {{titles}}.",
         "memberFormerBadge": "Antic membre",
         "reactivateMemberLabel": "Reactiva",
         "reactivateMemberNamed": "Reactiva {{name}}",

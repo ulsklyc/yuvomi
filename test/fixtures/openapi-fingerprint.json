@@ -57,7 +57,7 @@
 ["paths /api/v1/auth/me/profile","fcc9059b2cdd661e2b78796271149ab262a4bef395de1a18f7f3f616d850461c"],
 ["paths /api/v1/auth/me/avatar/gravatar","f62e8ff018260cf51aa824cee3dcf34ee363150d9211a6c6bf7f74be692c4010"],
 ["paths /api/v1/auth/users","fa1ae7ee7b68c8d8e8848fa32636347457b1911bf3b5a3e7f966b3f8867204a9"],
-["paths /api/v1/auth/users/{id}","369f40c31af6859af73bdacb9b124bca637982ed5270f0cec018da2fadd30c61"],
+["paths /api/v1/auth/users/{id}","9cfa19b96cbf9c0e04bfea78fe08e73a0247dc48d8b16e1b3f568009c89c9565"],
 ["paths /api/v1/auth/users/{id}/reactivate","79ee0b87dcc41e46b5647e566cbd6a364d9cdd7e8f6936e4d3d7fc7b27c0749e"],
 ["paths /api/v1/auth/devices","adb3fa6e0cd068d8fdd3c35f820ebb436a5ee00acd9e9aeb0af250af5b7d3224"],
 ["paths /api/v1/auth/devices/pair","a6f5edcfbecce7c879b8b5a59112e688f51b0149475a465c26003bc5d9dc6496"],

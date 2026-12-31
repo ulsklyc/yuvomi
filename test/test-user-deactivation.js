@@ -316,7 +316,7 @@ test('ein Quick-Link genuegt: 200 und deaktiviert statt 500 (NO ACTION)', async 
   assert.equal(count('SELECT COUNT(*) AS n FROM quick_links WHERE id = ?', link), 1, 'der Quick-Link bleibt');
 });
 
-test('#3783: the answer counts the open tasks the account still has - only those the administrator sees', async () => {
+test('#3783: the answer lists the open tasks the account still has - which ones, not just how many - only those the administrator sees', async () => {
   const u = /** @type {any} */ (await member('Aufgaben'));
   const make = async (/** @type {any} */ by, /** @type {object} */ body) => {
     const r = await by('POST', '/tasks', body);
@@ -324,7 +324,7 @@ test('#3783: the answer counts the open tasks the account still has - only those
     return r.body.data.id;
   };
   const open = await make(admin, { title: 'Open', assigned_to: [u.id] });
-  await make(admin, { title: 'Second', assigned_to: [u.id] });
+  const second = await make(admin, { title: 'Second', assigned_to: [u.id] });
   await make(admin, { title: 'Of somebody else' });
   const done = await make(admin, { title: 'Done', assigned_to: [u.id] });
   db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(done);
@@ -333,7 +333,7 @@ test('#3783: the answer counts the open tasks the account still has - only those
   await make(u.call, { title: 'Private', assigned_to: [u.id], visibility: 'private' });
   const r = await remove(u);
   assert.equal(r.body.outcome, 'deactivated');
-  assert.equal(r.body.open_tasks, 2);
+  assert.deepEqual(r.body.open_tasks, [{ id: open, title: 'Open' }, { id: second, title: 'Second' }]);
   assert.equal(count('SELECT COUNT(*) AS n FROM task_assignments WHERE task_id = ? AND user_id = ?', open, u.id), 1, 'they stay assigned');
 });
 
