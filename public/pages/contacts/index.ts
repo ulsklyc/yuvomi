@@ -7,13 +7,13 @@
  * Entry of the contacts page: render() and __test. The parts are ordered from the bottom up (a
  * part imports only parts before it): types, state, common, data, phones, birthday-link,
  * views/filters, views/list, delete, select-mode, dialogs/form-parts, dialogs/contact-form,
- * views/detail, dialogs/category-manager, dialogs/import, master-detail, shell, this entry.
+ * views/detail, dialogs/category-manager, dialogs/import, master-detail, refresh, shell, this entry.
  */
 
 import type { ContactsUser } from './types.ts';
 import { state } from './state.ts';
 import { readOnly } from './common.ts';
-import { loadContacts } from './data.ts';
+import { applyContacts, fetchContacts, lastContacts } from './data.ts';
 import { enhancePhones } from './phones.ts';
 import { addContactToBirthdays, birthdayHref, linkContactToBirthday, openBirthdayImport } from './birthday-link.ts';
 import { filterCategoryKeys, renderCategoryFilters, wireWheelToRow } from './views/filters.ts';
@@ -24,6 +24,7 @@ import { buildContactForm, openContactModal } from './dialogs/contact-form.ts';
 import { contactCardEl, mountContactCard, openContactDetail, renderContactDetail } from './views/detail.ts';
 import { CONTACT_IMPORT_BYTES, importParsedContacts, importSelectionRowMarkup, openImportSelectionModal, showImportResult } from './dialogs/import.ts';
 import { mountContactsDetail } from './master-detail.ts';
+import { refreshContacts } from './refresh.ts';
 import { bindChrome, bindListEvents, dropFiltersForDeepLink, renderPage } from './shell.ts';
 
 export async function render(
@@ -37,24 +38,23 @@ export async function render(
   renderPage(container);
   bindListEvents();
 
-  let ready = false;
-  await loadContacts({
-    signal,
-    onMasterDataFresh: () => {
-      if (!ready || signal?.aborted || state._container !== container) return;
-      renderCategoryFilters();
-      renderList();
-    },
-  });
+  // A second visit draws the list of the last one and asks again behind it. A
+  // deep link may name a contact that list does not have, and offline the page
+  // waits for the service worker's copy as before.
+  const known = !new URLSearchParams(location.search).has('open') && navigator.onLine !== false
+    ? lastContacts() : null;
+  const answers = known ?? await fetchContacts();
   if (signal?.aborted || state._container !== container) return;
+  applyContacts(answers);
   renderCategoryFilters();
-  renderList({ animate: true });
-  ready = true;
+  renderList({ animate: !known });
 
   // Liste + Detail einhaengen, sobald die Zeilen stehen (master-detail.ts).
   if (!signal?.aborted) mountContactsDetail(signal);
 
   bindChrome(container);
+  // Not awaited: the router holds the old picture until render() settles.
+  if (known) void refreshContacts(container, signal);
 }
 
 

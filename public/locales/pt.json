@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "A fotografia é demasiado grande.",
         "errorPhotoNotAnImage": "A fotografia tem de ser uma imagem.",
         "errorPhotoTypeMismatch": "A fotografia não corresponde ao tipo de imagem declarado.",
-        "errorPhotoUnreadable": "Esta fotografia não pode ser lida."
+        "errorPhotoUnreadable": "Esta fotografia não pode ser lida.",
+        "refreshFailed": "Não foi possível atualizar. Esta lista é da sua última visita."
     },
     "budget": {
         "title": "Orçamento",

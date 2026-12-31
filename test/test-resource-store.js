@@ -3,12 +3,11 @@
  * into public/api.ts.
  *
  * Covers Stage 1 of #1806:
- * - Instant cached hit with quiet background refresh
- * - Cached vs fresh distinction (including SW offline cache)
- * - Concurrent request deduplication (cold, warm, and { fresh: true })
+ * - The last answer at once (peek), a new one on request (read)
+ * - Cached vs fresh distinction (SW offline copy)
+ * - Concurrent request deduplication
  * - Central write invalidation (direct API writes, yuvomi:write, aliases, in-flight write race)
  * - Sign-out and account-change safety (epoch clearing + late pre-logout response ignored)
- * - Caller AbortSignal unsubscribing background callbacks
  * - Real public/api.ts integration
  *
  * Run: npm run test:resource-store
@@ -96,15 +95,15 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 10));
 
 const store = await import('../public/utils/resource-store.ts');
 const { api, auth, isAbortError } = await import('../public/api.ts');
 
 const {
   readResource,
+  peekResource,
+  resourceVersion,
   invalidateResource,
-  invalidateResourcePrefix,
   invalidateResourcesForWrite,
   clearResourceStore,
   setResourceStoreAccount,
@@ -117,305 +116,158 @@ function reset() {
   clearResourceStore();
 }
 
-test('cold read fetches once and marks result fresh; second read returns cached immediately and refreshes quietly', async () => {
-  reset();
-  let calls = 0;
-  const secondFetch = deferred();
-  const fetcher = () => {
-    calls += 1;
-    if (calls === 1) return Promise.resolve({ data: { data: [{ key: 'a' }] }, fromCache: false });
-    return secondFetch.promise;
-  };
+/** @param {unknown} data */
+const fresh = (data) => () => Promise.resolve({ data, fromCache: false });
+/** @param {unknown} data */
+const offlineCopy = (data) => () => Promise.resolve({ data, fromCache: true });
+/** @param {string} key @param {unknown} data */
+const seed = (key, data) => readResource(key, fresh(data));
 
-  const first = await readResource('/contacts/categories', fetcher);
-  assert.deepEqual(first, { data: { data: [{ key: 'a' }] }, fromCache: false });
+test('an answer is remembered for the next visit, and every read asks again', async () => {
+  reset();
+  assert.equal(peekResource('/contacts'), undefined);
+  assert.deepEqual(await seed('/contacts', ['a']), { data: ['a'], fromCache: false });
+  assert.deepEqual(peekResource('/contacts'), ['a']);
+  assert.deepEqual(await seed('/contacts', ['b']), { data: ['b'], fromCache: false });
+  assert.deepEqual(peekResource('/contacts'), ['b']);
+});
+
+test('the offline copy of the service worker is marked and never replaces a remembered answer', async () => {
+  reset();
+  assert.deepEqual(await readResource('/contacts', offlineCopy(['sw'])), { data: ['sw'], fromCache: true });
+  assert.deepEqual(peekResource('/contacts'), ['sw']);
+  await seed('/contacts', ['server']);
+  assert.deepEqual(await readResource('/contacts', offlineCopy(['older'])), { data: ['older'], fromCache: true });
+  assert.deepEqual(peekResource('/contacts'), ['server']);
+});
+
+test('concurrent reads of one key share a single request', async () => {
+  reset();
+  const answer = deferred();
+  let calls = 0;
+  const fetcher = () => { calls += 1; return answer.promise; };
+  const first = readResource('/contacts/meta', fetcher);
+  const second = readResource('/contacts/meta', fetcher);
   assert.equal(calls, 1);
-
-  /** @type {any[]} */
-  const refreshed = [];
-  // Must resolve immediately with the cached entry before secondFetch settles.
-  const second = await readResource('/contacts/categories', fetcher, {
-    onFresh: (data) => refreshed.push(data),
-  });
-  assert.deepEqual(second, { data: { data: [{ key: 'a' }] }, fromCache: true });
-  assert.equal(calls, 2, 'quiet background refresh starts immediately');
-  assert.deepEqual(refreshed, [], 'onFresh has not fired while background fetch is pending');
-
-  secondFetch.resolve({ data: { data: [{ key: 'a' }, { key: 'b' }] }, fromCache: false });
-  await flush();
-  assert.deepEqual(refreshed, [{ data: [{ key: 'a' }, { key: 'b' }] }]);
-
-  const third = await readResource('/contacts/categories', () => Promise.resolve({ data: { data: [{ key: 'c' }] }, fromCache: false }));
-  assert.deepEqual(third, { data: { data: [{ key: 'a' }, { key: 'b' }] }, fromCache: true });
-  await flush();
+  answer.resolve({ data: 'teal', fromCache: false });
+  assert.deepEqual(await Promise.all([first, second]), [{ data: 'teal', fromCache: false }, { data: 'teal', fromCache: false }]);
 });
 
-test('SW offline cached answer stays marked fromCache, never overwrites fresh entry, and never fires onFresh', async () => {
+test('a failed read is not remembered and leaves the last answer standing', async () => {
   reset();
-  const coldSw = await readResource('/contacts/categories', () => Promise.resolve({
-    data: { data: [{ key: 'sw' }] },
-    fromCache: true,
-  }));
-  assert.deepEqual(coldSw, { data: { data: [{ key: 'sw' }] }, fromCache: true });
-
-  // A subsequent real fresh response upgrades the entry to fresh.
-  const fresh = await readResource('/contacts/categories', () => Promise.resolve({
-    data: { data: [{ key: 'fresh' }] },
-    fromCache: false,
-  }), { fresh: true });
-  assert.deepEqual(fresh, { data: { data: [{ key: 'fresh' }] }, fromCache: false });
-
-  // A later SW offline-cached response must not downgrade the fresh entry or call onFresh.
-  /** @type {any[]} */
-  const onFreshCalls = [];
-  const warm = await readResource('/contacts/categories', () => Promise.resolve({
-    data: { data: [{ key: 'stale-sw' }] },
-    fromCache: true,
-  }), { onFresh: (d) => onFreshCalls.push(d) });
-  await flush();
-  assert.deepEqual(warm, { data: { data: [{ key: 'fresh' }] }, fromCache: true });
-  assert.deepEqual(onFreshCalls, [], 'SW cached answer must not fire onFresh');
-
-  const after = await readResource('/contacts/categories', () => Promise.resolve({
-    data: { data: [{ key: 'next' }] },
-    fromCache: false,
-  }));
-  assert.deepEqual(after, { data: { data: [{ key: 'fresh' }] }, fromCache: true });
-  await flush();
+  const boom = () => Promise.reject(new Error('boom'));
+  await assert.rejects(() => readResource('/contacts', boom));
+  assert.equal(peekResource('/contacts'), undefined);
+  await seed('/contacts', ['ok']);
+  await assert.rejects(() => readResource('/contacts', boom));
+  assert.deepEqual(peekResource('/contacts'), ['ok']);
 });
 
-test('concurrent cold and warm requests for the same key deduplicate into a single in-flight fetch', async () => {
+test('a write drops the keys on its path and the aliases, the contact list also when another route writes contacts', async () => {
   reset();
-  const firstFetch = deferred();
-  let calls = 0;
-  const fetcher = () => {
-    calls += 1;
-    return firstFetch.promise;
-  };
+  const keys = ['/contacts', '/contacts/categories', '/contacts/meta', '/preferences', '/auth/users', '/family/members'];
+  for (const key of keys) await seed(key, key);
+  const held = () => keys.filter((key) => peekResource(key) !== undefined);
 
-  const p1 = readResource('/contacts/meta', fetcher);
-  const p2 = readResource('/contacts/meta', fetcher);
-  assert.equal(calls, 1, 'concurrent cold callers share one request');
+  // Unrelated writes keep everything.
+  invalidateResourcesForWrite('/shopping/items/4');
+  invalidateResourcesForWrite('/auth/onboarding-seen');
+  assert.deepEqual(held(), keys);
 
-  firstFetch.resolve({ data: { data: { categoryColors: ['teal'] } }, fromCache: false });
-  const [r1, r2] = await Promise.all([p1, p2]);
-  assert.deepEqual(r1, { data: { data: { categoryColors: ['teal'] } }, fromCache: false });
-  assert.deepEqual(r2, { data: { data: { categoryColors: ['teal'] } }, fromCache: false });
-
-  // Concurrent warm refresh + { fresh: true } caller share one background fetch.
-  const secondFetch = deferred();
-  const warmFetcher = () => {
-    calls += 1;
-    return secondFetch.promise;
-  };
-  /** @type {any[]} */
-  const freshA = [];
-  /** @type {any[]} */
-  const freshB = [];
-  const w1 = await readResource('/contacts/meta', warmFetcher, { onFresh: (d) => freshA.push(d) });
-  const w2 = await readResource('/contacts/meta', warmFetcher, { onFresh: (d) => freshB.push(d) });
-  const forced = readResource('/contacts/meta', warmFetcher, { fresh: true });
-  assert.equal(calls, 2, 'warm callers and fresh:true share the single in-flight request');
-  assert.equal(w1.fromCache, true);
-  assert.equal(w2.fromCache, true);
-
-  secondFetch.resolve({ data: { data: { categoryColors: ['rose'] } }, fromCache: false });
-  const forcedRes = await forced;
-  await flush();
-  assert.deepEqual(forcedRes, { data: { data: { categoryColors: ['rose'] } }, fromCache: false });
-  assert.deepEqual(freshA, [{ data: { categoryColors: ['rose'] } }]);
-  assert.deepEqual(freshB, [{ data: { categoryColors: ['rose'] } }]);
-});
-
-test('invalidation clears matching keys, respects prefix boundaries, and handles user/profile aliases', async () => {
-  reset();
-  const seed = async (/** @type {string} */ key, /** @type {unknown} */ value) => {
-    await readResource(key, () => Promise.resolve({ data: value, fromCache: false }));
-  };
-  await seed('/contacts/categories', 'cats');
-  await seed('/contacts/meta', 'meta');
-  await seed('/preferences', 'prefs');
-  await seed('/auth/users', 'users');
-  await seed('/family/members', 'members');
-
-  // Writing a single contact must NOT invalidate /contacts/categories or /contacts/meta.
   invalidateResourcesForWrite('/contacts/42');
-  assert.equal((await readResource('/contacts/categories', () => Promise.resolve({ data: 'new-cats', fromCache: false }))).data, 'cats');
-  assert.equal((await readResource('/contacts/meta', () => Promise.resolve({ data: 'new-meta', fromCache: false }))).data, 'meta');
-  await flush();
+  assert.deepEqual(held(), ['/contacts/categories', '/contacts/meta', '/preferences', '/auth/users', '/family/members']);
 
-  // Category mutation invalidates /contacts/categories only.
-  // (/contacts/meta quietly refreshed to 'new-meta' during the flush above.)
   invalidateResourcesForWrite('/contacts/categories/reorder');
-  const cats = await readResource('/contacts/categories', () => Promise.resolve({ data: 'reordered', fromCache: false }));
-  assert.deepEqual(cats, { data: 'reordered', fromCache: false });
-  assert.deepEqual(await readResource('/contacts/meta', () => Promise.resolve({ data: 'other-meta', fromCache: false })), { data: 'new-meta', fromCache: true });
-  await flush();
+  assert.deepEqual(held(), ['/contacts/meta', '/preferences', '/auth/users', '/family/members']);
 
-  // Preferences mutation with query string invalidates /preferences.
-  invalidateResourcesForWrite('/preferences?source=settings');
-  const prefs = await readResource('/preferences', () => Promise.resolve({ data: 'prefs-v2', fromCache: false }));
-  assert.deepEqual(prefs, { data: 'prefs-v2', fromCache: false });
+  for (const path of ['/birthdays/3', '/split-expenses/groups', '/housekeeping/workers', '/backup/restore', '/preferences?source=settings']) {
+    await seed('/contacts', 'again');
+    invalidateResourcesForWrite(path);
+    assert.equal(peekResource('/contacts'), undefined, path);
+  }
+  assert.deepEqual(held(), ['/contacts/meta', '/auth/users', '/family/members']);
 
-  // Profile change invalidates both /auth/users and /family/members.
+  await seed('/contacts', 'again');
   invalidateResourcesForWrite('/auth/me/profile');
-  assert.deepEqual(await readResource('/auth/users', () => Promise.resolve({ data: 'users-v2', fromCache: false })), { data: 'users-v2', fromCache: false });
-  assert.deepEqual(await readResource('/family/members', () => Promise.resolve({ data: 'members-v2', fromCache: false })), { data: 'members-v2', fromCache: false });
+  assert.deepEqual(held(), ['/contacts/meta']);
 
-  // Explicit single-key and prefix invalidation.
   invalidateResource('/contacts/meta');
-  assert.equal((await readResource('/contacts/meta', () => Promise.resolve({ data: 'meta-v2', fromCache: false }))).fromCache, false);
-  invalidateResourcePrefix('/contacts/');
-  assert.equal((await readResource('/contacts/categories', () => Promise.resolve({ data: 'cats-v3', fromCache: false }))).fromCache, false);
-  assert.equal((await readResource('/contacts/meta', () => Promise.resolve({ data: 'meta-v3', fromCache: false }))).fromCache, false);
+  assert.deepEqual(held(), []);
 });
 
-test('a write invalidation while a GET is in flight prevents the pre-write response from caching or firing onFresh', async () => {
+test('an answer asked for before a write is not remembered, and the version says so', async () => {
   reset();
-  await readResource('/contacts/categories', () => Promise.resolve({ data: ['old'], fromCache: false }));
-
+  await seed('/contacts', ['old']);
   const preWrite = deferred();
-  /** @type {any[]} */
-  const refreshed = [];
-  const cached = await readResource('/contacts/categories', () => preWrite.promise, {
-    onFresh: (d) => refreshed.push(d),
-  });
-  assert.deepEqual(cached, { data: ['old'], fromCache: true });
-
-  // Write happens BEFORE the in-flight GET returns.
-  invalidateResourcesForWrite('/contacts/categories');
-  preWrite.resolve({ data: ['stale-pre-write'], fromCache: false });
-  await flush();
-
-  assert.deepEqual(refreshed, [], 'stale pre-write refresh must not call onFresh');
-  const next = await readResource('/contacts/categories', () => Promise.resolve({ data: ['post-write'], fromCache: false }));
-  assert.deepEqual(next, { data: ['post-write'], fromCache: false });
+  const pending = readResource('/contacts', () => preWrite.promise);
+  const before = resourceVersion('/contacts');
+  invalidateResourcesForWrite('/contacts/1');
+  assert.notEqual(resourceVersion('/contacts'), before);
+  // A read after the write does not join the older request.
+  const after = readResource('/contacts', fresh(['post-write']));
+  preWrite.resolve({ data: ['pre-write'], fromCache: false });
+  await Promise.all([pending, after]);
+  assert.deepEqual(peekResource('/contacts'), ['post-write']);
 });
 
-test('a write invalidation while a cold GET is in flight does not cache the pre-write answer', async () => {
-  reset();
-  const cold = deferred();
-  const pending = readResource('/contacts/categories', () => cold.promise);
-  invalidateResourcesForWrite('/contacts/categories');
-  cold.resolve({ data: ['pre-write'], fromCache: false });
-
-  const result = await pending;
-  assert.equal(result.fromCache, true, 'pre-write cold answer must not claim freshness');
-
-  const next = await readResource('/contacts/categories', () => Promise.resolve({ data: ['post-write'], fromCache: false }));
-  assert.deepEqual(next, { data: ['post-write'], fromCache: false });
-});
-
-test('sign-out clears cached data and ignores late pre-logout responses (epoch guard)', async () => {
+test('sign-out clears remembered data and rejects a response still on its way', async () => {
   reset();
   setResourceStoreAccount('1');
-  await readResource('/preferences', () => Promise.resolve({ data: { region: 'DE', owner: 'user1' }, fromCache: false }));
-
-  const lateWarm = deferred();
-  /** @type {any[]} */
-  const lateFresh = [];
-  await readResource('/preferences', () => lateWarm.promise, {
-    onFresh: (d) => lateFresh.push(d),
-  });
-
-  const lateCold = deferred();
-  const coldPromise = readResource('/auth/users', () => lateCold.promise);
-
-  // Sign out while both requests are still in flight.
+  await seed('/contacts', ['user1']);
+  const late = deferred();
+  const pending = readResource('/contacts/categories', () => late.promise);
   clearResourceStore();
-
-  lateWarm.resolve({ data: { region: 'DE', owner: 'user1-late' }, fromCache: false });
-  lateCold.resolve({ data: [{ id: 1, name: 'User 1' }], fromCache: false });
-  await assert.rejects(() => coldPromise, (err) => isAbortError(err));
-  await flush();
-
-  assert.deepEqual(lateFresh, [], 'late pre-logout refresh must not call onFresh');
-
-  // Next user must start completely cold.
+  late.resolve({ data: ['user1-late'], fromCache: false });
+  await assert.rejects(() => pending, (err) => isAbortError(err));
   setResourceStoreAccount('2');
-  const nextPrefs = await readResource('/preferences', () => Promise.resolve({ data: { region: 'US', owner: 'user2' }, fromCache: false }));
-  assert.deepEqual(nextPrefs, { data: { region: 'US', owner: 'user2' }, fromCache: false });
-  const nextUsers = await readResource('/auth/users', () => Promise.resolve({ data: [{ id: 2, name: 'User 2' }], fromCache: false }));
-  assert.deepEqual(nextUsers, { data: [{ id: 2, name: 'User 2' }], fromCache: false });
+  assert.equal(peekResource('/contacts'), undefined);
+  assert.equal(peekResource('/contacts/categories'), undefined);
 });
 
-test('direct account change without logout clears cache and rejects late previous-account response', async () => {
+test('a direct account change drops the previous account, the same account keeps its data', async () => {
   reset();
   setResourceStoreAccount('1');
-  await readResource('/preferences', () => Promise.resolve({ data: { user: 'alice' }, fromCache: false }));
-
-  // Same account keeps cache.
+  await seed('/contacts', ['alice']);
   setResourceStoreAccount('1');
-  const stillAlice = await readResource('/preferences', () => deferred().promise);
-  assert.deepEqual(stillAlice, { data: { user: 'alice' }, fromCache: true });
-
-  const aliceLate = deferred();
-  const aliceCold = readResource('/contacts/categories', () => aliceLate.promise);
-
-  // Switch directly to account 2 (e.g., wall tablet sign-in without prior logout).
+  assert.deepEqual(peekResource('/contacts'), ['alice']);
+  const late = deferred();
+  const pending = readResource('/contacts/categories', () => late.promise);
   setResourceStoreAccount('2');
-  aliceLate.resolve({ data: ['alice-secret'], fromCache: false });
-  await assert.rejects(() => aliceCold, (err) => isAbortError(err));
-
-  const bobPrefs = await readResource('/preferences', () => Promise.resolve({ data: { user: 'bob' }, fromCache: false }));
-  assert.deepEqual(bobPrefs, { data: { user: 'bob' }, fromCache: false });
-  const bobCats = await readResource('/contacts/categories', () => Promise.resolve({ data: ['bob-cat'], fromCache: false }));
-  assert.deepEqual(bobCats, { data: ['bob-cat'], fromCache: false });
+  late.resolve({ data: ['alice-secret'], fromCache: false });
+  await assert.rejects(() => pending, (err) => isAbortError(err));
+  assert.equal(peekResource('/contacts'), undefined);
+  assert.equal(peekResource('/contacts/categories'), undefined);
 });
 
-test('unowned cached entries are cleared when an account id becomes known', async () => {
+test('entries without an owner are cleared when an account id becomes known', async () => {
   reset();
-  await readResource('/preferences', () => Promise.resolve({ data: { user: 'anon' }, fromCache: false }));
+  await seed('/contacts', ['anon']);
   setResourceStoreAccount('7');
-  const next = await readResource('/preferences', () => Promise.resolve({ data: { user: 'member7' }, fromCache: false }));
-  assert.deepEqual(next, { data: { user: 'member7' }, fromCache: false });
+  assert.equal(peekResource('/contacts'), undefined);
 });
 
-test('background refresh error keeps cached entry and notifies onError; cold error is not cached', async () => {
+test('a sign-out or another account in a second tab hides what this tab remembers', async () => {
   reset();
-  let shouldFail = true;
-  await assert.rejects(() => readResource('/contacts/meta', () => (shouldFail ? Promise.reject(new Error('boom')) : Promise.resolve({ data: 'ok', fromCache: false }))));
-  shouldFail = false;
-  const recovered = await readResource('/contacts/meta', () => Promise.resolve({ data: 'ok', fromCache: false }));
-  assert.deepEqual(recovered, { data: 'ok', fromCache: false });
-
-  /** @type {unknown[]} */
-  const errors = [];
-  const cached = await readResource('/contacts/meta', () => Promise.reject(new Error('offline')), {
-    onError: (err) => errors.push(err),
-  });
-  await flush();
-  assert.deepEqual(cached, { data: 'ok', fromCache: true });
-  assert.equal(errors.length, 1);
-
-  const stillCached = await readResource('/contacts/meta', () => Promise.resolve({ data: 'later', fromCache: false }));
-  assert.deepEqual(stillCached, { data: 'ok', fromCache: true });
-  await flush();
-});
-
-test('aborted caller signal skips its background callbacks without cancelling shared refresh', async () => {
-  reset();
-  await readResource('/contacts/categories', () => Promise.resolve({ data: ['v1'], fromCache: false }));
-
-  const bg = deferred();
-  const ac = new AbortController();
-  /** @type {any[]} */
-  const abortedCalls = [];
-  /** @type {any[]} */
-  const liveCalls = [];
-  await readResource('/contacts/categories', () => bg.promise, {
-    signal: ac.signal,
-    onFresh: (d) => abortedCalls.push(d),
-  });
-  await readResource('/contacts/categories', () => bg.promise, {
-    onFresh: (d) => liveCalls.push(d),
-  });
-  ac.abort();
-  bg.resolve({ data: ['v2'], fromCache: false });
-  await flush();
-
-  assert.deepEqual(abortedCalls, []);
-  assert.deepEqual(liveCalls, [['v2']]);
+  /** @type {Map<string, string>} */
+  const shared = new Map();
+  const before = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
+    getItem: (/** @type {string} */ k) => shared.get(k) ?? null,
+    setItem: (/** @type {string} */ k, /** @type {string} */ v) => shared.set(k, v),
+    removeItem: (/** @type {string} */ k) => shared.delete(k),
+  } });
+  try {
+    setResourceStoreAccount('1');
+    await seed('/contacts', ['one']);
+    assert.deepEqual(peekResource('/contacts'), ['one']);
+    shared.clear(); // the other tab signed out
+    assert.equal(peekResource('/contacts'), undefined);
+    shared.set('yuvomi:account', '2'); // and someone else signed in there
+    assert.equal(peekResource('/contacts'), undefined);
+  } finally {
+    clearResourceStore();
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: before });
+  }
 });
 
 test('real api.ts wires writes, logout (even offline), 401 expiry and account switch into the resource store', async () => {
@@ -425,26 +277,26 @@ test('real api.ts wires writes, logout (even offline), 401 expiry and account sw
     return mockResponse(200, { data: { ok: true } });
   };
   await auth.me();
-  await readResource('/preferences', () => Promise.resolve({ data: { region: 'DE' }, fromCache: false }));
-  await readResource('/contacts/categories', () => Promise.resolve({ data: [{ key: 'family' }], fromCache: false }));
+  await seed('/preferences', 'DE');
+  await seed('/contacts/categories', 'cats');
 
-  // Successful api.put('/preferences') invalidates /preferences only.
+  // Successful api.put('/preferences') drops /preferences only.
   await api.put('/preferences', { region: 'AT' });
-  assert.equal((await readResource('/preferences', () => Promise.resolve({ data: { region: 'AT' }, fromCache: false }))).fromCache, false);
-  assert.equal((await readResource('/contacts/categories', () => Promise.resolve({ data: [{ key: 'other' }], fromCache: false }))).fromCache, true);
-  await flush();
+  assert.equal(peekResource('/preferences'), undefined);
+  assert.equal(peekResource('/contacts/categories'), 'cats');
 
   // Offline logout failure still clears the store.
   mockFetch = () => Promise.reject(new TypeError('offline'));
   await assert.rejects(() => auth.logout(), (/** @type {any} */ err) => err?.name === 'ApiError' && err?.status === 0);
-  assert.equal((await readResource('/contacts/categories', () => Promise.resolve({ data: [{ key: 'fresh-after-logout' }], fromCache: false }))).fromCache, false);
+  assert.equal(peekResource('/contacts/categories'), undefined);
 
   // 401 on a session endpoint clears the store.
+  await seed('/contacts/categories', 'cats');
   mockFetch = () => mockResponse(401, { error: 'expired' });
   await assert.rejects(() => api.get('/contacts'));
-  assert.equal((await readResource('/contacts/categories', () => Promise.resolve({ data: [{ key: 'fresh-after-401' }], fromCache: false }))).fromCache, false);
+  assert.equal(peekResource('/contacts/categories'), undefined);
 
-  // Direct account switch via /auth/me clears the store and rejects late pre-switch request.
+  // Direct account switch via /auth/me clears the store and rejects the pre-switch request.
   mockFetch = () => mockResponse(200, { user: { id: 10 } });
   await auth.me();
   const late = deferred();
@@ -453,35 +305,29 @@ test('real api.ts wires writes, logout (even offline), 401 expiry and account sw
   await auth.me();
   late.resolve({ data: [{ id: 10 }], fromCache: false });
   await assert.rejects(() => pending, (err) => isAbortError(err));
-  assert.deepEqual(
-    await readResource('/auth/users', () => Promise.resolve({ data: [{ id: 20 }], fromCache: false })),
-    { data: [{ id: 20 }], fromCache: false },
-  );
+  assert.equal(peekResource('/auth/users'), undefined);
 });
 
 test('yuvomi:write window event invalidates matching resource keys', async () => {
   reset();
-  await readResource('/contacts/categories', () => Promise.resolve({ data: ['v1'], fromCache: false }));
+  await seed('/contacts/categories', 'v1');
   window.dispatchEvent(/** @type {any} */ (new FakeCustomEvent('yuvomi:write', { detail: { path: '/contacts/categories/family' } })));
-  const next = await readResource('/contacts/categories', () => Promise.resolve({ data: ['v2'], fromCache: false }));
-  assert.deepEqual(next, { data: ['v2'], fromCache: false });
+  assert.equal(peekResource('/contacts/categories'), undefined);
 });
 
 test('the auth:expired window event clears the store, whoever dispatches it', async () => {
   reset();
-  await readResource('/preferences', () => Promise.resolve({ data: 'old', fromCache: false }));
+  await seed('/preferences', 'old');
   window.dispatchEvent(/** @type {any} */ (new FakeCustomEvent('auth:expired')));
-  const next = await readResource('/preferences', () => Promise.resolve({ data: 'new', fromCache: false }));
-  assert.deepEqual(next, { data: 'new', fromCache: false });
+  assert.equal(peekResource('/preferences'), undefined);
 });
 
 test('real api.ts: a session found expired while renewing the CSRF token clears the store', async () => {
   reset();
-  await readResource('/preferences', () => Promise.resolve({ data: 'old', fromCache: false }));
+  await seed('/preferences', 'old');
   mockFetch = (url) => (url === '/api/v1/auth/me'
     ? mockResponse(401, {})
     : mockResponse(403, { reason: 'csrf_invalid' }));
   await assert.rejects(() => api.put('/contacts/1', {}), (/** @type {any} */ err) => err?.status === 401);
-  const next = await readResource('/preferences', () => Promise.resolve({ data: 'new', fromCache: false }));
-  assert.deepEqual(next, { data: 'new', fromCache: false });
+  assert.equal(peekResource('/preferences'), undefined);
 });

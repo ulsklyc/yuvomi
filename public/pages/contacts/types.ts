@@ -108,6 +108,8 @@ export interface ContactsState {
   searchQuery: string;
   selectMode: boolean;
   selected: Set<number>;
+  /** Removed on screen, the DELETE still waits for the undo window. */
+  pendingDeletes: Set<number>;
   defaultCountry: string | null;
   user: ContactsUser | null;
   _container: HTMLElement | null;

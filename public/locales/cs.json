@@ -1756,7 +1756,8 @@
         "errorPhotoTooLarge": "Fotka je příliš velká.",
         "errorPhotoNotAnImage": "Fotka musí být obrázek.",
         "errorPhotoTypeMismatch": "Fotka neodpovídá typu obrázku, který uvádí.",
-        "errorPhotoUnreadable": "Tuto fotku nelze přečíst."
+        "errorPhotoUnreadable": "Tuto fotku nelze přečíst.",
+        "refreshFailed": "Aktualizace se nezdařila. Tento seznam je z vaší poslední návštěvy."
     },
     "budget": {
         "title": "Rozpočet",

@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "写真のサイズが大きすぎます。",
         "errorPhotoNotAnImage": "写真は画像ファイルである必要があります。",
         "errorPhotoTypeMismatch": "写真が申告された画像形式と一致しません。",
-        "errorPhotoUnreadable": "この写真は読み取れません。"
+        "errorPhotoUnreadable": "この写真は読み取れません。",
+        "refreshFailed": "更新できませんでした。この一覧は前回表示したときのものです。"
     },
     "budget": {
         "title": "家計",

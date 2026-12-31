@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "A fotó túl nagy.",
         "errorPhotoNotAnImage": "A fotónak képnek kell lennie.",
         "errorPhotoTypeMismatch": "A fotó nem egyezik a megadott képtípussal.",
-        "errorPhotoUnreadable": "Ez a fotó nem olvasható."
+        "errorPhotoUnreadable": "Ez a fotó nem olvasható.",
+        "refreshFailed": "A frissítés nem sikerült. Ez a lista az előző látogatásodból származik."
     },
     "budget": {
         "title": "Költségvetés",

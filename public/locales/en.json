@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "The photo is too large.",
         "errorPhotoNotAnImage": "The photo must be an image.",
         "errorPhotoTypeMismatch": "The photo does not match the image type it claims to be.",
-        "errorPhotoUnreadable": "This photo cannot be read."
+        "errorPhotoUnreadable": "This photo cannot be read.",
+        "refreshFailed": "Could not refresh. This list is from your last visit."
     },
     "budget": {
         "title": "Budget",

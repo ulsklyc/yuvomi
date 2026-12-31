@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "La photo est trop volumineuse.",
         "errorPhotoNotAnImage": "La photo doit être une image.",
         "errorPhotoTypeMismatch": "La photo ne correspond pas au type d’image qu’elle annonce.",
-        "errorPhotoUnreadable": "Cette photo ne peut pas être lue."
+        "errorPhotoUnreadable": "Cette photo ne peut pas être lue.",
+        "refreshFailed": "Actualisation impossible. Cette liste date de votre dernière visite."
     },
     "budget": {
         "title": "Budget",

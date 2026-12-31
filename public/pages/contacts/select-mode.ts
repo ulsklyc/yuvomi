@@ -120,7 +120,7 @@ function syncSelectChrome() {
   if (item) item.disabled = state.selectMode;
 }
 
-function updateSelectUI() {
+export function updateSelectUI() {
   if (!state.selectMode) { setSelectionBulk(state._md, null); return; }
   const n = state.selected.size;
   const actions: BulkAction[] = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
@@ -174,6 +174,8 @@ export async function deleteSelected() {
   const idSet   = new Set(ids);
   const removed = state.contacts.filter((c) => idSet.has(c.id));
   state.contacts = state.contacts.filter((c) => !idSet.has(c.id));
+  ids.forEach((id) => state.pendingDeletes.add(id));
+  const settled = () => ids.forEach((id) => state.pendingDeletes.delete(id));
   exitSelectMode();
   vibrate([30, 50, 30]);
 
@@ -183,13 +185,14 @@ export async function deleteSelected() {
     // liefen in das Limit von 300 Anfragen pro Minute. Schon geloescht ist
     // ein Erfolg (#1909), ein Kontakt eines Haushaltsmitglieds bleibt.
     commit: async ({ keepalive }: { keepalive?: boolean }) => {
-      const kept = await deleteManyOnServer(ids, { keepalive });
+      const kept = await deleteManyOnServer(ids, { keepalive }).finally(settled);
       if (!kept.length) return;
       const back = new Set(kept);
       state.contacts = [...state.contacts, ...removed.filter((c) => back.has(c.id))].sort(byName);
       renderList();
     },
     restore: (err: unknown) => {
+      settled();
       state.contacts = [...state.contacts, ...removed].sort(byName);
       renderList();
       if (err) showToast(errorSentence(err), 'danger');

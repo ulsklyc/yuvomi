@@ -1932,7 +1932,8 @@
         "errorPhotoTooLarge": "الصورة كبيرة جدًا.",
         "errorPhotoNotAnImage": "يجب أن تكون الصورة ملف صورة.",
         "errorPhotoTypeMismatch": "الصورة لا تطابق نوع الصورة المُعلن.",
-        "errorPhotoUnreadable": "لا يمكن قراءة هذه الصورة."
+        "errorPhotoUnreadable": "لا يمكن قراءة هذه الصورة.",
+        "refreshFailed": "تعذّر التحديث. هذه القائمة من زيارتك السابقة."
     },
     "budget": {
         "title": "الميزانية",

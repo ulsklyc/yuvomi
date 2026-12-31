@@ -1861,7 +1861,8 @@
         "errorPhotoTooLarge": "Zdjęcie jest za duże.",
         "errorPhotoNotAnImage": "Zdjęcie musi być obrazem.",
         "errorPhotoTypeMismatch": "Zdjęcie nie odpowiada podanemu typowi obrazu.",
-        "errorPhotoUnreadable": "Nie można odczytać tego zdjęcia."
+        "errorPhotoUnreadable": "Nie można odczytać tego zdjęcia.",
+        "refreshFailed": "Nie udało się odświeżyć. Ta lista pochodzi z Twojej ostatniej wizyty."
     },
     "budget": {
         "title": "Budżet",

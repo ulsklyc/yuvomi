@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "फ़ोटो बहुत बड़ी है।",
         "errorPhotoNotAnImage": "फ़ोटो एक छवि होनी चाहिए।",
         "errorPhotoTypeMismatch": "फ़ोटो उस छवि प्रकार से मेल नहीं खाती जो वह बताती है।",
-        "errorPhotoUnreadable": "यह फ़ोटो पढ़ी नहीं जा सकती।"
+        "errorPhotoUnreadable": "यह फ़ोटो पढ़ी नहीं जा सकती।",
+        "refreshFailed": "रीफ़्रेश नहीं हो सका। यह सूची आपकी पिछली विज़िट की है।"
     },
     "budget": {
         "title": "बजट",

@@ -1664,7 +1664,8 @@
         "errorPhotoTooLarge": "Fotoğraf çok büyük.",
         "errorPhotoNotAnImage": "Fotoğraf bir resim olmalı.",
         "errorPhotoTypeMismatch": "Fotoğraf belirttiği resim türüne uymuyor.",
-        "errorPhotoUnreadable": "Bu fotoğraf okunamıyor."
+        "errorPhotoUnreadable": "Bu fotoğraf okunamıyor.",
+        "refreshFailed": "Yenilenemedi. Bu liste son ziyaretinizden."
     },
     "budget": {
         "title": "Bütçe",
