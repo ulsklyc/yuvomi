@@ -141,7 +141,7 @@ function nextLunarOccurrence(lunar, today = todayKey(null)) {
  * Die naechste Wiederkehr eines Geburtstags, lunar oder Gregorianisch (#2759).
  * Der EINE Einstiegspunkt fuer Kalendertermin, Erinnerung und Hydration, damit
  * keiner von ihnen das lunare Feld einzeln vergisst.
- * @param {{is_lunar?: unknown, birth_date: string, lunar_month?: unknown, lunar_day?: unknown, lunar_leap?: unknown}} birthday
+ * @param {{is_lunar?: unknown, birth_date?: string, lunar_month?: unknown, lunar_day?: unknown, lunar_leap?: unknown}} birthday
  */
 function occurrenceDate(birthday, today = todayKey(null)) {
   if (birthday.is_lunar !== 1 && birthday.is_lunar !== true) return nextBirthdayDate(birthday.birth_date, today);
