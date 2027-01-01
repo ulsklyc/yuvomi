@@ -20,7 +20,7 @@ import { occurrenceRowsOf } from './calendar-outbound/shared-object.js';
 import { CalendarOccurrenceError, baseOccurrenceFor } from './calendar-occurrence-overrides/core.js';
 import { parseRRule } from './recurrence.js';
 
-/** @typedef {ReturnType<typeof import('../db.js').get>} Db */
+/** @typedef {any} Db a connection of server/db.js; the driver has no types */
 /** @typedef {{ id: number, reach: 'this'|'following', recurrence_id: string, day: string, until_day: string|null, failed: number }} Exclusion */
 
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
