@@ -9,6 +9,7 @@ import { refreshModuleCountsUnlessPageProvides } from './nav-counts.ts';
 import { pageMountTarget } from '/utils/page-mount.ts';
 import { restoreScrollPorts, noteRestoringScroll } from '/utils/scroll-restore.ts';
 import { holdFabAcrossSwap, clearPageFab, adoptPageFab, wirePageToolbars, markFabShortcut } from './fab-dock.ts';
+import { consumeNewShortcut } from '/utils/fab.ts';
 import { clearBulkPill } from '/utils/bulk-pill.ts';
 import { dismissFilterPopovers } from '/utils/filter-sheet.ts';
 import { moduleSectionOf } from './branding.ts';
@@ -364,6 +365,11 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
     // Anlege-/Speicherversuch nur in einen 403. Die verbindliche Sperre bleibt
     // serverseitig; dies ist die ehrliche UI-Entsprechung.
     applyModuleReadonly(route.module!, pageWrapper);
+
+    // `?new` (App-Shortcut des Manifests, #3009): NACH dem Readonly-Flag oben -
+    // triggerPageFab() darin liest `data-module-readonly` auf <html>, das erst
+    // applyModuleReadonly() fuer DIESE Seite gesetzt hat.
+    consumeNewShortcut();
 
     // Route-Announcer: Screenreader über Seitenwechsel informieren (gezielt, nicht gesamter Inhalt)
     const announcer = document.getElementById('route-announcer');
