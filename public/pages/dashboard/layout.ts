@@ -26,6 +26,8 @@ import { renderPantryWidget } from './tiles/pantry.ts';
 import { renderQuickLinks } from './tiles/quick-links.ts';
 import { renderRewardsWidget } from './tiles/rewards.ts';
 import { renderScheduleWidget } from './tiles/schedule.ts';
+import { renderSchoolWidget } from './tiles/school.ts';
+import { todayKey as householdToday } from '/shared/date.ts';
 import { renderShoppingTile } from './tiles/shopping.ts';
 import { renderUrgentTasks } from './tiles/tasks.ts';
 import { renderWasteWidget } from './tiles/waste.ts';
@@ -116,6 +118,7 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     nutrition: (size) => renderNutritionWidget(data.nutrition, size),
     housekeeping: (size) => renderHousekeepingWidget(data.housekeeping ?? {}, currency, size),
     schedule: (size) => renderScheduleWidget(data.schedule, data.users ?? [], size),
+    school: (size) => renderSchoolWidget(data.schedule, data.users ?? [], size, undefined, householdToday()),
     waste: (size) => renderWasteWidget(data.waste, size),
     pantry: (size) => renderPantryWidget(data.pantryExpiring, size),
     family: (size) => renderFamilyWidget(data.users ?? [], data, { manageHref: familyManage as null, size }),

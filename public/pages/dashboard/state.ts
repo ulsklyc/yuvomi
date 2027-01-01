@@ -78,6 +78,8 @@ export interface OverviewShiftType {
 export interface OverviewShift {
   shift_type?: OverviewShiftType | null;
   crosses_midnight?: boolean;
+  /** The plan of a lesson: a day of lessons of one plan is one row. */
+  plan?: { id?: number; category?: string; kind?: string; name?: string } | null;
 }
 
 /** The payload of `/dashboard` as far as the overview's today parts read it. */

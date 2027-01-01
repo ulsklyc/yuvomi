@@ -40,7 +40,7 @@ async function loadSlices(ses: OverviewSession, previousWaste: string): Promise<
   if (wasteChoice(ses.widgetConfig) !== previousWaste) ses.data.waste = undefined;
   const shown = new Set([...ses.widgetConfig, ...(ses.phoneWidgetConfig ?? [])].filter((w) => w.visible).map((w) => w.id));
   if (shown.has('cycle')) await ses.ensureCycleSlice();
-  if (shown.has('schedule')) await ses.ensureScheduleSlice();
+  if (shown.has('schedule') || shown.has('school')) await ses.ensureScheduleSlice();
   if (shown.has('waste')) await ses.ensureWasteSlice();
 }
 
