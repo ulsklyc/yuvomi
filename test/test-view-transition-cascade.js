@@ -113,6 +113,24 @@ test('reduzierte Bewegung: jede Gruppe steht, Wurzel und Kopf blenden kurz, die 
   for (const name of ['fremd', 'sidebar-panel']) for (const kind of /** @type {const} */ (['old', 'new'])) assert.equal(vt.run(kind, name), 'steht', `${kind}(${name})`);
 });
 
+test('das Siegel reist von der Kachel in den Kopf nur unter html.seal-travel, nur ueber translate und scale (#1803)', () => {
+  const names = /** @type {Record<string, 'both'>} */ ({ 'module-seal': 'both' });
+  for (const env of [PHONE, DESKTOP]) {
+    const vt = pictures({ names, classes: ['page-swapping', 'page-cut', 'seal-travel'], env });
+    assert.equal(vt.run('old', 'module-seal'), 'weg', 'das alte Siegel laege als zweites ueber dem reisenden');
+    for (const [kind, prop] of /** @type {const} */ ([['group', 'translate'], ['new', 'scale']])) {
+      const { name, ms: took, curve } = running(vt.run(kind, 'module-seal'), kind);
+      assert.deepEqual(moved(name), [prop], `${kind}: ${name}`);
+      assert.deepEqual([took, curve], [ms('--duration-md'), token('--ease-out')], kind);
+    }
+    // Ohne Partner im neuen Kopf steht nichts, und ein einzelnes altes Bild verblasst nicht an seinem Ort.
+    const lone = pictures({ names, env });
+    assert.deepEqual([lone.run('group', 'module-seal'), lone.run('old', 'module-seal'), lone.run('new', 'module-seal')], ['steht', 'weg', 'steht']);
+  }
+  const still = pictures({ names, classes: ['seal-travel'], env: reduced(PHONE) });
+  assert.deepEqual([still.run('group', 'module-seal'), still.run('old', 'module-seal'), still.run('new', 'module-seal')], ['steht', 'weg', 'steht'], 'reduzierte Bewegung: nichts davon');
+});
+
 /** Der Weg eines Stuetzpunkts in Prozent der Region, mit eingesetzter Richtung. @param {ReturnType<typeof pictures>} vt @param {'old' | 'new'} kind @param {string} name @param {number} stop */
 function travel(vt, kind, name, stop) {
   const raw = frames(name).get(stop)?.get('translate');

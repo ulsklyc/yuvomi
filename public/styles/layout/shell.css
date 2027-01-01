@@ -454,6 +454,47 @@ html.page-swapping .fab-layer .page-fab {
   animation: none;
 }
 
+/* KACHEL ZU MODUL (#1803): das Siegel der angetippten Kachel reist in den
+ * Seitenkopf, waehrend die Seite darum schneidet. Zu sehen ist nur das neue,
+ * lebende Siegel. Die Gruppe steht am Ziel, ihr `translate` holt sie an den
+ * Ausgangsort; das Bild darin ist dort um `scale` kleiner. Breite und Hoehe
+ * werden nicht animiert. Die Werte und `html.seal-travel` setzt travelSeal
+ * (utils/view-transition.ts) nur, wenn beide Enden im Bild sind; ohne sie
+ * steht alles. Guards: test:view-transition-cascade, test:motion. */
+::view-transition-group(module-seal),
+::view-transition-new(module-seal) {
+  animation: none;
+}
+
+::view-transition-old(module-seal) {
+  display: none;
+}
+
+/* Die Gruppe steht im Baum dort, wo das Siegel im ALTEN Bild stand, also unter
+ * dem neuen Seitenkopf: ohne eigene Ebene verschwindet es beim Ankommen dahinter. */
+::view-transition-group(module-seal) {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.seal-travel::view-transition-group(module-seal) {
+    animation: seal-travel-place var(--duration-md) var(--ease-out) both;
+  }
+
+  html.seal-travel::view-transition-new(module-seal) {
+    transform-origin: 0 0;
+    animation: seal-travel-size var(--duration-md) var(--ease-out) both;
+  }
+}
+
+@keyframes seal-travel-place {
+  from { translate: var(--seal-travel-x) var(--seal-travel-y); }
+}
+
+@keyframes seal-travel-size {
+  from { scale: var(--seal-travel-scale); }
+}
+
 /* ZWISCHEN GLEICHRANGIGEN ZIELEN EIN HARTER TAUSCH (Critique R22, D1).
  * Tab-Leiste, Seitenleiste, Mehr-Blatt, Befehlspalette, Kuechen-Reiter: der
  * Wechsel blendete 200ms, alter und neuer Inhalt standen 13-15 Frames doppelt
