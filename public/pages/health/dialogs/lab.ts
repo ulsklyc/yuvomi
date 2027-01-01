@@ -99,9 +99,9 @@ export function openLabModal(report: LabReportRow | null) {
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector('[data-action="lab-delete"]')?.addEventListener('click', () => deleteLabReport(report));
 
-      panel.querySelector('#lab-form').addEventListener('submit', async (e: Event) => {
+      panel.querySelector<HTMLFormElement>('#lab-form')!.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
-        const submitBtn = panel.querySelector('[type="submit"]');
+        const submitBtn = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).

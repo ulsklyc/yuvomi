@@ -64,10 +64,10 @@ router.get('/labs', validateRequest(), (req, res) => {
   const reports = listLabReports(viewerId(req), req.query);
   const docViewer = documentViewer(req);
   const byReport = loadDocumentLinks(db.get(), {
-    ...DOCS, ownerIds: reports.map((r) => r.id), viewer: docViewer,
+    ...DOCS, ownerIds: reports.map((/** @type {any} */ r) => r.id), viewer: docViewer,
   });
   res.json({
-    data: reports.map((r) => ({ ...r, attachments: documentLinksOf(byReport, r.id, docViewer) })),
+    data: reports.map((/** @type {any} */ r) => ({ ...r, attachments: documentLinksOf(byReport, r.id, docViewer) })),
   });
 });
 
