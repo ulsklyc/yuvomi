@@ -17,7 +17,7 @@ import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { mayChangeContactEmails } from './contact-identity.js';
 import { sameCredentialOrigin } from '../utils/credential-origin.js';
 import { createCardDAVClient } from '../utils/caldav-client.js';
-import { dropPendingWrites, hasPendingWrites, noteUnreachable, writePendingContacts } from './cardav-outbound.ts';
+import { dropPendingWrites, hasPendingWrites, noteNotConnected, writePendingContacts } from './cardav-outbound.ts';
 import { calendarDisplayName } from '../utils/calendar-meta.js';
 
 // --------------------------------------------------------
@@ -914,7 +914,7 @@ function flushContactWriteBack(accountId, { createClient = createCardDAVClient }
       if (!account || !hasPendingWrites(conn, accountId)) return;
       await writeBack(conn, account, await createClient(account));
     } catch (err) {
-      noteUnreachable(conn, accountId);
+      noteNotConnected(conn, accountId, err);
       log.warn(`Writing back for account ${accountId} waits for the next sync (${/** @type {any} */ (err)?.status ?? /** @type {any} */ (err)?.name}).`);
     }
   });

@@ -473,6 +473,14 @@ describe('CardDAV write-back: conflicts and failures', () => {
     assert.ok(s.row().carddav_dirty);
   });
 
+  it('a refused password is named as a refusal, not as an unreachable server', async () => {
+    const s = await scene();
+    dav.refuse({ method: 'PROPFIND', status: 401 });
+    await edit(s, { notes: 'later' });
+    assert.equal((await errors())[0].reason, 'refused');
+    assert.ok(s.row().carddav_dirty);
+  });
+
   it('a card it cannot patch safely is not touched', async () => {
     const card = 'BEGIN:VCARD\r\nVERSION:2.1\r\nUID:uid-1\r\nN:Sample;Cy\r\nNOTE;ENCODING=QUOTED-PRINTABLE:a=3Db\r\nEND:VCARD\r\n';
     const s = await scene(card);

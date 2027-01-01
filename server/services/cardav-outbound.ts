@@ -85,12 +85,13 @@ function pending(conn: Conn, accountId: number): PendingRow[] {
   `).all(accountId) as PendingRow[];
 }
 
-/** The server could not be reached before any contact was tried: say so, keep the marks. */
-export function noteUnreachable(conn: Conn, accountId: number): void {
+/** No connection, so no contact was tried: say why, keep the marks. */
+export function noteNotConnected(conn: Conn, accountId: number, err: unknown): void {
+  const status = (err as Failure | undefined)?.status;
   conn.prepare(`
-    UPDATE contacts SET carddav_write_error = 'unreachable'
+    UPDATE contacts SET carddav_write_error = ?
     WHERE carddav_account_id = ? AND carddav_dirty IS NOT NULL
-  `).run(accountId);
+  `).run(status === 401 || status === 403 ? 'refused' : 'unreachable', accountId);
 }
 
 export function hasPendingWrites(conn: Conn, accountId: number): boolean {
