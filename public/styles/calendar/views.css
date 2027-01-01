@@ -991,6 +991,68 @@
 /* Unter einer Stunde bleibt im 40px-Raster nur der Titel; renderDayEvent
  * liefert die Meta-Zeile dann gar nicht erst (eine angeschnittene zweite Zeile
  * ist schlechter als keine). */
+/* Read-only Apple travel time block directly before a timed event (#2536).
+ * Subtle hatched surface and dashed start edge keep it distinct from the event
+ * itself while respecting Safari 15.4+ fallbacks before color-mix(). */
+.cal-travel-block {
+  --ev-color: var(--color-accent);
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-1);
+  border-start-start-radius: var(--radius-xs);
+  border-start-end-radius: var(--radius-xs);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  border: 1px dashed var(--color-border-strong);
+  border-color: color-mix(in srgb, var(--ev-color) 45%, var(--color-border-strong));
+  border-inline-start: var(--cal-event-edge) dashed var(--ev-color);
+  border-bottom: 0;
+  background-color: var(--color-surface-receded);
+  background-color: color-mix(in srgb, var(--ev-color) var(--tint-wash), var(--color-surface-work));
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    var(--color-border-subtle) 5px,
+    var(--color-border-subtle) 6px
+  );
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    color-mix(in srgb, var(--ev-color) 14%, transparent) 5px,
+    color-mix(in srgb, var(--ev-color) 14%, transparent) 6px
+  );
+  color: var(--color-text-receded);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: auto;
+  box-sizing: border-box;
+  container: travel-block / size;
+}
+
+.cal-travel-block--clipped {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-top-style: dotted;
+}
+
+.cal-travel-block__label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container travel-block (max-height: 16px) {
+  .cal-travel-block__label {
+    display: none;
+  }
+}
+
 .day-event--tight {
   padding-block: 0;
 }

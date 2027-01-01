@@ -377,7 +377,9 @@ function parseICS(ics, { onSkip, allowMissingUid = false, maxEntries = Infinity 
     // braucht den Unterschied - eine vorhandene Zeile heisst, der Server
     // spricht ueber DIESEN Termin.
     const hasColor = get('COLOR') !== null;
-    events.push({ uid, summary, description, location, dtstart, dtend, rrule, allDay, color, hasColor, exdates, exdateRaws, recurrenceId, recurrenceIdRaw, tzid, formerTimes, categories, status, hasRDate });
+    // Read-only Apple travel time (#2536): never alters dtstart/dtend.
+    const travelMinutes = parseTravelDurationMinutes(get('X-APPLE-TRAVEL-DURATION'));
+    events.push({ uid, summary, description, location, dtstart, dtend, rrule, allDay, color, hasColor, exdates, exdateRaws, recurrenceId, recurrenceIdRaw, tzid, formerTimes, categories, status, hasRDate, travelMinutes });
   }
   return events;
 }
@@ -796,6 +798,7 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
         description: vevent.description, location: vevent.location,
         dtstart: occStart, dtend: occEnd, rrule: null, allDay: vevent.allDay,
         color: vevent.color, status: vevent.status ?? null,
+        travelMinutes: vevent.travelMinutes ?? null,
       });
     }
     // seriesDay ist DTSTART und damit der Anker: ohne ihn schreibt eine
@@ -806,6 +809,36 @@ function expandRRULE(vevent, windowStart, windowEnd, budget = createExpansionBud
     if (keyDay) keyDay = nextOccurrence(keyDay, keyRule, { anchor: keyStart });
   }
   return results;
+}
+
+const MAX_TRAVEL_MINUTES = 24 * 60;
+
+/**
+ * Parses Apple's `X-APPLE-TRAVEL-DURATION` ISO 8601 duration value into whole
+ * minutes (1..1440). Returns null for absent, empty, malformed, negative, zero
+ * or out-of-range values (#2536).
+ * @param {string | null | undefined} raw
+ * @returns {number | null}
+ */
+function parseTravelDurationMinutes(raw) {
+  if (typeof raw !== 'string') return null;
+  const text = raw.trim();
+  if (!text || /T$/i.test(text)) return null;
+  const m = /^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i.exec(text);
+  if (!m) return null;
+  if (m[1] === undefined && m[2] === undefined && m[3] === undefined && m[4] === undefined && m[5] === undefined) {
+    return null;
+  }
+  const weeks = parseInt(m[1] || '0', 10);
+  const days = parseInt(m[2] || '0', 10);
+  const hours = parseInt(m[3] || '0', 10);
+  const mins = parseInt(m[4] || '0', 10);
+  const secs = parseInt(m[5] || '0', 10);
+  const totalSeconds = weeks * 604800 + days * 86400 + hours * 3600 + mins * 60 + secs;
+  if (!Number.isSafeInteger(totalSeconds) || totalSeconds <= 0) return null;
+  const minutes = Math.round(totalSeconds / 60);
+  if (minutes <= 0 || minutes > MAX_TRAVEL_MINUTES) return null;
+  return minutes;
 }
 
 /**

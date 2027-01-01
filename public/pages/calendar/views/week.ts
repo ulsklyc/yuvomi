@@ -12,14 +12,14 @@ import type { CalendarEvent } from '../state.ts';
 import { DAY_NAMES_SHORT, MOBILE_MEDIA_QUERY } from '../constants.ts';
 import { addDays, dayHeadingText, mobileWeekDays, startOfWeekOf } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
-import { chronological, clickedTime, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
+import { chronological, clickedTime, layoutOverlaps, nowMinutes, occupiedRange, timeRangeForEvent, travelBlockRange } from '../time-text.ts';
 import { bandSegments, isMarkerEvent, markerBandSegments } from '../bands.ts';
 import { findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
 import { eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { openEventDetail } from '../detail.ts';
 import { switchToDayView } from '../period-title.ts';
-import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderWeekBand, renderWeekEvent, scrollToHour, wireTimeGridCreate } from './time-grid.ts';
+import { handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderTravelBlock, renderWeekBand, renderWeekEvent, scrollToHour, travelFromNextDay, wireTimeGridCreate } from './time-grid.ts';
 
 // --------------------------------------------------------
 // Wochenansicht
@@ -46,7 +46,8 @@ export function renderWeekView(container: HTMLElement) {
   const timedEvs: CalendarEvent[][] = days.map((d) =>
     eventsOnDay(d).filter((e: CalendarEvent) => !isAllDayLike(e) && !isMarkerEvent(e))
   );
-  const layouts = timedEvs.map((events, i) => layoutOverlaps(events, days[i]));
+  const travelOnly = days.map((d) => travelFromNextDay(d));
+  const layouts = timedEvs.map((events, i) => layoutOverlaps([...events, ...travelOnly[i]], days[i]));
   const schedule = days.map((d) => scheduleEntriesOnDay(d));
   const scheduleChips = schedule.map((items) => state.scheduleDisplay === 'compact' ? items : items.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry)));
   // Die Bloecke fragen scheduleBlocksOnDay(): eine Nachtschicht vom Vortag
@@ -146,7 +147,15 @@ export function renderWeekView(container: HTMLElement) {
               <div class="week-view__col" data-date="${d}">${timeGridHourLinesHtml()}
                 ${chronological([
                   ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry, d), html: () => renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry), d) })),
-                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i], d)) })),
+                  ...[...timedEvs[i], ...travelOnly[i]].flatMap((ev) => {
+                    const evLayout = layouts[i].get(ev);
+                    const lanes = scheduleBandLanes(occupiedRange(ev, d), scheduleBlocks[i], scheduleLayouts[i], d);
+                    const travel = travelBlockRange(ev, d);
+                    const items: Array<{ range: { start: number; end: number }; html: () => string }> = [];
+                    if (travel) items.push({ range: travel, html: () => renderTravelBlock(ev, evLayout, d, lanes, 'week') });
+                    if (!travelOnly[i].includes(ev)) items.push({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, evLayout, d, lanes) });
+                    return items;
+                  }),
                 ])}
                 ${d === state.today ? timeGridNowLineHtml(nowMinutes(), { id: 'now-line' }) : ''}
               </div>
@@ -183,7 +192,7 @@ export function renderWeekView(container: HTMLElement) {
   wireTimeGridCreate(weekCols, {
     scroller: container.querySelector<HTMLElement>('#week-scroll'),
     slotAt: (e) => {
-      if ((e.target as Element | null)?.closest?.('.schedule-time-block, .week-event')) return null;
+      if ((e.target as Element | null)?.closest?.('.schedule-time-block, .week-event, .cal-travel-block')) return null;
       const col = (e.target as Element | null)?.closest?.<HTMLElement>('[data-date]');
       return col ? { date: col.dataset.date!, time: clickedTime(e, col), col } : null;
     },

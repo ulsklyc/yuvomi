@@ -7829,6 +7829,99 @@ test('#3786: holiday labels stay unchanged for a single region and show the regi
   assert(!holidayLabelHtml(xss).includes('<img') && !holidayLabelHtml(xss).includes('<b>'), 'escapes name and region');
 });
 
+test('#2536: travelBlockRange computes proportional block, clamps at midnight, and skips invalid/all-day/marker/day-2', async () => {
+  const { travelBlockRange } = await import('../public/pages/calendar/time-text.ts');
+  const base = { id: 1, title: 'Dentist', start_datetime: '2026-12-20T10:00', end_datetime: '2026-12-20T11:00', all_day: /** @type {0 | 1} */ (0), attachment_document_id: null, attachment_preview_url: null, attachment_download_url: null, attachment_data: null };
+  assert(JSON.stringify(travelBlockRange({ ...base, travel_minutes: 30 }, '2026-12-20')) === JSON.stringify({ start: 570, end: 600, minutes: 30, clipped: false }), '30m before 10:00');
+  assert(travelBlockRange({ ...base, travel_minutes: 30, provider_status: 'CANCELLED' }, '2026-12-20') === null, 'a cancelled event needs no travel');
+  assert(JSON.stringify(travelBlockRange({ ...base, start_datetime: '2026-12-20T00:15', end_datetime: '2026-12-20T01:00', travel_minutes: 45 }, '2026-12-19')) === JSON.stringify({ start: 1410, end: 1440, minutes: 45, clipped: false }), 'the rest stands on the day before');
+  assert(JSON.stringify(travelBlockRange({ ...base, start_datetime: '2026-12-20T00:00', end_datetime: '2026-12-20T01:00', travel_minutes: 30 }, '2026-12-19')) === JSON.stringify({ start: 1410, end: 1440, minutes: 30, clipped: false }), 'a 00:00 start travels on the day before');
+  assert(travelBlockRange({ ...base, travel_minutes: 30 }, '2026-12-19') === null, 'no travel on the day before a 10:00 start');
+  assert(JSON.stringify(travelBlockRange({ ...base, start_datetime: '2026-12-20T00:15', end_datetime: '2026-12-20T01:00', travel_minutes: 30 }, '2026-12-20')) === JSON.stringify({ start: 0, end: 15, minutes: 30, clipped: true }), 'clamped at 00:00');
+  assert(travelBlockRange({ ...base, start_datetime: '2026-12-20T00:00', end_datetime: '2026-12-20T01:00', travel_minutes: 30 }, '2026-12-20') === null, '00:00 start leaves no room');
+  assert(travelBlockRange({ ...base, start_datetime: '2026-12-20T22:00', end_datetime: '2026-12-21T01:30', travel_minutes: 30 }, '2026-12-21') === null, 'day 2 of overnight event skipped');
+  assert(travelBlockRange({ ...base, all_day: 1, travel_minutes: 30 }, '2026-12-20') === null, 'all-day skipped');
+  assert(travelBlockRange({ ...base, is_marker: 1, travel_minutes: 30 }, '2026-12-20') === null, 'marker skipped');
+  assert(travelBlockRange({ ...base, travel_minutes: null }, '2026-12-20') === null, 'null skipped');
+  assert(travelBlockRange({ ...base, travel_minutes: 0 }, '2026-12-20') === null, 'zero skipped');
+});
+
+test('#2536: travel time takes its own room in the day layout and crosses into the day before', () => {
+  const st = calendarHelpers.state;
+  const before = { view: st.view, cursor: st.cursor, today: st.today, weekStart: st.weekStart, events: st.events, tasks: st.tasks, holidays: st.holidays, scheduleEntries: st.scheduleEntries, wasteOccurrences: st.wasteOccurrences, people: st.people, hiddenSources: st.hiddenSources, assignedToMe: st.assignedToMe };
+  const events = [
+    { id: 20, title: 'Standup', start_datetime: '2026-12-20T09:00', end_datetime: '2026-12-20T09:45', all_day: 0, assigned_users: [] },
+    { id: 21, title: 'Dentist', start_datetime: '2026-12-20T10:00', end_datetime: '2026-12-20T11:00', all_day: 0, travel_minutes: 30, assigned_users: [] },
+    { id: 22, title: 'Red eye', start_datetime: '2026-12-21T00:15', end_datetime: '2026-12-21T01:00', all_day: 0, travel_minutes: 45, assigned_users: [] },
+  ];
+  let html = '';
+  const container = {
+    replaceChildren() { html = ''; },
+    insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ chunk) { html += chunk; },
+    querySelector: () => ({ addEventListener() {}, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0, height: 960 }) }),
+  };
+  const tag = (/** @type {RegExp} */ re) => html.match(re)?.[0] ?? '';
+  try {
+    Object.assign(st, { cursor: '2026-12-20', today: '2026-12-20', weekStart: 1, events, tasks: [], holidays: [], scheduleEntries: [], wasteOccurrences: [], people: new Set(), hiddenSources: new Set(), assignedToMe: false });
+    for (const view of /** @type {const} */ (['day', 'week'])) {
+      st.view = view;
+      calendarHelpers[view === 'day' ? 'renderDayView' : 'renderWeekView'](/** @type {any} */ (container));
+      const standup = tag(new RegExp(`<div class="${view}-event[^"]*" data-id="20"[^>]*>`));
+      const travel = tag(/<div class="cal-travel-block[^>]*data-travel-for="21"[^>]*>/);
+      assert(/width:calc\(50% /.test(standup), `${view}: travel must not cover the event before it: ${standup}`);
+      assert(/inset-inline-start:calc\(50% /.test(travel), `${view}: travel stands beside it: ${travel}`);
+      assert(/aria-label="[^"]*: Dentist"/.test(travel), `${view}: the label names the event: ${travel}`);
+      const carried = tag(/<div class="cal-travel-block[^>]*data-travel-for="22"[^>]*>/);
+      assert(carried.includes('top:calc(var(--cal-hour-height) * 23.5);height:calc(var(--cal-hour-height) * 0.5)'), `${view}: 23:30 to midnight on the day before: ${carried}`);
+    }
+  } finally {
+    Object.assign(st, before);
+  }
+});
+
+test('#2536: renderDayView and renderWeekView draw read-only travel blocks before timed events', () => {
+  const st = calendarHelpers.state;
+  const before = { view: st.view, cursor: st.cursor, today: st.today, weekStart: st.weekStart, events: st.events, tasks: st.tasks, holidays: st.holidays, scheduleEntries: st.scheduleEntries, wasteOccurrences: st.wasteOccurrences, people: st.people, hiddenSources: st.hiddenSources, assignedToMe: st.assignedToMe };
+  const events = [
+    { id: 10, title: 'Dentist', start_datetime: '2026-12-20T10:00', end_datetime: '2026-12-20T11:00', all_day: 0, travel_minutes: 30, assigned_users: [] },
+    { id: 11, title: 'Early flight', start_datetime: '2026-12-20T00:15', end_datetime: '2026-12-20T01:00', all_day: 0, travel_minutes: 45, assigned_users: [] },
+    { id: 12, title: 'Holiday', start_datetime: '2026-12-20', end_datetime: '2026-12-20', all_day: 1, travel_minutes: 60, assigned_users: [] },
+    { id: 13, title: 'Marker', start_datetime: '2026-12-20T14:00', end_datetime: '2026-12-20T15:00', all_day: 0, is_marker: 1, travel_minutes: 30, assigned_users: [] },
+    { id: 14, title: 'Overnight', start_datetime: '2026-12-20T22:00', end_datetime: '2026-12-21T01:30', all_day: 0, travel_minutes: 30, assigned_users: [] },
+  ];
+  const renderHtml = (/** @type {(c: any) => void} */ render) => {
+    let html = '';
+    const container = {
+      replaceChildren() { html = ''; },
+      insertAdjacentHTML(/** @type {string} */ _where, /** @type {string} */ chunk) { html += chunk; },
+      querySelector: () => ({ addEventListener() {}, querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0, height: 960 }) }),
+    };
+    render(container);
+    return html;
+  };
+  try {
+    Object.assign(st, { cursor: '2026-12-20', today: '2026-12-20', weekStart: 1, events, tasks: [], holidays: [], scheduleEntries: [], wasteOccurrences: [], people: new Set(), hiddenSources: new Set(), assignedToMe: false });
+    st.view = 'day';
+    const dayHtml = renderHtml((c) => calendarHelpers.renderDayView(c));
+    const dayBlocks = dayHtml.match(/<div class="cal-travel-block(?:\s[^"]*)?"[^>]*>/g) ?? [];
+    assert(dayBlocks.length === 3, `day expected 3 travel blocks (Dentist, Early flight, Overnight), got ${dayBlocks.length}`);
+    assert(dayHtml.includes('cal-travel-block--clipped'), 'midnight-crossing block gets clipped modifier');
+    assert(dayHtml.indexOf('data-travel-for="10"') < dayHtml.indexOf('class="day-event" data-id="10"'), 'travel block precedes its event in DOM');
+    assert(dayHtml.includes('top:calc(var(--cal-hour-height) * 9.5);height:calc(var(--cal-hour-height) * 0.5)'), '30m travel before 10:00 has proportional top and height');
+    assert(dayHtml.includes('top:calc(var(--cal-hour-height) * 0);height:calc(var(--cal-hour-height) * 0.25)'), '45m travel before 00:15 clips cleanly to 00:00-00:15');
+    assert(!dayBlocks.some((tag) => /role="button"|tabindex=/.test(tag)), 'travel blocks are read-only, not interactive buttons');
+    assert(dayBlocks.every((tag) => /role="img"/.test(tag) && /aria-label="/.test(tag)), 'travel blocks carry accessible label');
+
+    st.view = 'week';
+    const weekHtml = renderHtml((c) => calendarHelpers.renderWeekView(c));
+    const weekBlocks = weekHtml.match(/<div class="cal-travel-block(?:\s[^"]*)?"[^>]*>/g) ?? [];
+    assert(weekBlocks.length === 3, `week expected 3 travel blocks (none duplicated on 2026-12-21), got ${weekBlocks.length}`);
+    assert(weekHtml.indexOf('data-travel-for="10"') < weekHtml.indexOf('class="week-event" data-id="10"'), 'week travel block precedes its event in DOM');
+  } finally {
+    Object.assign(st, before);
+  }
+});
+
 // --------------------------------------------------------
 // Ergebnis
 // --------------------------------------------------------

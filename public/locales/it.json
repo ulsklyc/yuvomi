@@ -1116,6 +1116,8 @@
         "viewAgenda": "Agenda",
         "allDay": "Tutto il giorno",
         "allDayShort": "tutto il giorno",
+        "travelTime": "{{minutes}} min di viaggio",
+        "travelTimeShort": "{{minutes}} min",
         "moreEvents": "+{{count}} altri",
         "monthDayEntries": "{{count}} voci",
         "monthDayEntries_one": "{{count}} voce",

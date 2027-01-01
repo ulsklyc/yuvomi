@@ -11,7 +11,8 @@ import { state } from './state.ts';
 import type { CalendarEvent } from './state.ts';
 import { measuredHourHeight } from './constants.ts';
 import { addDays, localDate, localTime, pad, timeToMinutes } from './dates.ts';
-import { agendaSegmentKind } from './filters-model.ts';
+import { isMarkerEvent } from './bands.ts';
+import { agendaSegmentKind, isAllDayLike } from './filters-model.ts';
 
 /**
  * Blöcke einer Rasterspalte in der Reihenfolge ihrer Uhrzeit - Schichten und
@@ -163,6 +164,36 @@ export function timeRangeForEvent(ev: CalendarEvent, dayStr: string | null = nul
   };
 }
 
+/**
+ * The minutes of `dayStr` an event's travel time covers, or null (#2536). Travel
+ * ends where the event starts; what reaches past midnight stands on the day before.
+ * All-day, multi-day, marker and cancelled events have none.
+ */
+export function travelBlockRange(ev: CalendarEvent, dayStr: string): { start: number; end: number; minutes: number; clipped: boolean } | null {
+  const minutes = Math.round(Number(ev.travel_minutes));
+  if (!(minutes > 0) || ev.provider_status === 'CANCELLED') return null;
+  if (isAllDayLike(ev) || isMarkerEvent(ev)) return null;
+  const startDay = localDate(ev.start_datetime);
+  const eventStart = timeToMinutes(localTime(ev.start_datetime));
+  const rawStart = eventStart - minutes;
+  if (dayStr === startDay) {
+    return eventStart > 0 ? { start: Math.max(0, rawStart), end: eventStart, minutes, clipped: rawStart < 0 } : null;
+  }
+  if (rawStart < 0 && dayStr === addDays(startDay, -1)) {
+    return { start: Math.max(0, 24 * 60 + rawStart), end: 24 * 60, minutes, clipped: false };
+  }
+  return null;
+}
+
+/** What an event takes of a day in the time grid: its own hours and its travel time (#2536). */
+export function occupiedRange(ev: CalendarEvent, dayStr: string | null = null): { start: number; end: number } {
+  const travel = dayStr ? travelBlockRange(ev, dayStr) : null;
+  // On the day before the event itself is not there, only the way to it.
+  if (travel && dayStr! < localDate(ev.start_datetime)) return travel;
+  const own = timeRangeForEvent(ev, dayStr);
+  return travel ? { start: travel.start, end: own.end } : own;
+}
+
 // `dayStr` reicht den gerenderten Tag bis in die Spanne durch: ein Termin über
 // Mitternacht belegt in jeder Spalte nur seinen Anteil und zieht die
 // Überlappungs-Gruppe des Nachbartags nicht auf (#1313).
@@ -183,7 +214,7 @@ export function timeRangeForEvent(ev: CalendarEvent, dayStr: string | null = nul
 // Termins sind `assigned_users`, dieselbe Quelle wie Personenfilter und Farbe.
 export function layoutOverlaps(events: CalendarEvent[], dayStr: string | null = null) {
   return assignLanesByPerson(events, {
-    rangeFn: (ev: CalendarEvent) => timeRangeForEvent(ev, dayStr),
+    rangeFn: (ev: CalendarEvent) => occupiedRange(ev, dayStr),
     peopleFn: (ev: CalendarEvent) => (ev.assigned_users ?? []).map((u) => u.id),
     rank: memberRank(state.users),
   } as Parameters<typeof assignLanesByPerson>[1]);

@@ -350,8 +350,8 @@ function prepareInbound(conn) {
     INSERT INTO calendar_events
       (title, description, start_datetime, end_datetime, all_day,
        location, color, external_calendar_id, external_source, recurrence_rule, tzid, calendar_ref_id, created_by,
-       external_object_url, caldav_account_id, provider_status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'caldav', ?, ?, ?, ?, ?, ?, ?)
+       external_object_url, caldav_account_id, provider_status, travel_minutes)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'caldav', ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   // Die Absage des Anbieters (#2499), bei jedem Abruf, auch zurueck auf
   // CONFIRMED oder NULL - sonst bliebe ein wieder zugesagter Termin stumm.
@@ -359,6 +359,11 @@ function prepareInbound(conn) {
   const updProviderStatus = conn.prepare(`
     UPDATE calendar_events SET provider_status = ?
     WHERE id = ? AND provider_status IS NOT ?
+  `);
+  // Read-only Apple travel time (#2536), updated independently so unchanged sync runs write nothing.
+  const updTravelMinutes = conn.prepare(`
+    UPDATE calendar_events SET travel_minutes = ?
+    WHERE id = ? AND travel_minutes IS NOT ?
   `);
   // Die Serie einer neu angelegten Ausnahme (#2202), im selben Konto.
   const selSeriesRow = conn.prepare(`
@@ -371,7 +376,7 @@ function prepareInbound(conn) {
   const createdBy = ownerRow ? ownerRow.id : 1;
 
   return {
-    conn, rowForUid, updEvent, legacyCutoff, healBurntInColor, insEvent, updProviderStatus,
+    conn, rowForUid, updEvent, legacyCutoff, healBurntInColor, insEvent, updProviderStatus, updTravelMinutes,
     selSeriesRow, createdBy,
   };
 }
@@ -728,7 +733,7 @@ function parseCalendarObject(obj) {
  * @param {InboundEvent} ev
  */
 function applyInboundEvent(inbound, acc, cal, obj, ev) {
-  const { conn, rowForUid, updEvent, insEvent, updProviderStatus, selSeriesRow, createdBy } = inbound;
+  const { conn, rowForUid, updEvent, insEvent, updProviderStatus, updTravelMinutes, selSeriesRow, createdBy } = inbound;
   const { account, heal } = acc;
   const { selCal, calRefId } = cal;
   // Vor dem catch (#3181): eine unlesbare Notiz beendet den Lauf des Kontos.
@@ -870,6 +875,8 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
       if (changed) followInboundStartChange(conn, eventId, existing.start_datetime, when.dtstart);
       const providerStatus = providerStatusOf(ev);
       if (updProviderStatus.run(providerStatus, existing.id, providerStatus).changes > 0) changed = true;
+      const travelMinutes = ev.travelMinutes ?? null;
+      if (updTravelMinutes.run(travelMinutes, existing.id, travelMinutes).changes > 0) changed = true;
       // Von einem Kalender in einen anderen verschoben (#1270): die
       // unangetastete Standard-Zuweisung zieht mit um.
       reassignDefaultOnCalendarMove(conn, eventId, {
@@ -882,7 +889,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
       const inserted = insEvent.run(
         ev.summary, ev.description, ev.dtstart, ev.dtend,
         ev.allDay ? 1 : 0, ev.location, evColor, ev.uid, ev.rrule, ev.tzid ?? null, calRefId, createdBy,
-        obj.url ?? null, account.id, providerStatusOf(ev)
+        obj.url ?? null, account.id, providerStatusOf(ev), ev.travelMinutes ?? null
       );
       eventId = Number(inserted.lastInsertRowid);
       changed = true;

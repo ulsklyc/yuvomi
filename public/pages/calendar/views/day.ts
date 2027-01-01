@@ -14,13 +14,13 @@ import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '.
 import { addDays, eventGlyphsHtml } from '../dates.ts';
 import { eventsOnDay, isAllDayLike } from '../filters-model.ts';
 import { isMarkerEvent } from '../bands.ts';
-import { chronological, clickedTime, eventTimeText, gridTimeText, layoutOverlaps, nowMinutes, timeRangeForEvent } from '../time-text.ts';
+import { chronological, clickedTime, eventTimeText, gridTimeText, layoutOverlaps, nowMinutes, occupiedRange, timeRangeForEvent, travelBlockRange } from '../time-text.ts';
 import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, navigateToWasteOccurrence, openScheduleEntryDetailModal, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleEntriesOnDay, scheduleHasTimes, scheduleIsFullDayShift, wasteOccurrencesOnDay } from '../overlays.ts';
 import { dayGroup, dayGroupIsEmpty, eventForChip, holidayLabelHtml, holidayTitleText, holidaysOnDay, occurrenceAttr, renderTaskChip, tasksOnDay } from '../day-items.ts';
 import { openTaskFromCalendar } from '../data.ts';
 import { eventBlockAttrs, openEventDetail } from '../detail.ts';
 import { agendaDayHeadHtml, dayGroupHtml, handleDayRowActivation } from './agenda.ts';
-import { dayEmptyHintText, handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, scrollToHour, wireTimeGridCreate } from './time-grid.ts';
+import { dayEmptyHintText, handleGridKeydown, layoutScheduleBlocks, renderAllDayEvent, renderTravelBlock, scrollToHour, travelFromNextDay, wireTimeGridCreate } from './time-grid.ts';
 
 // --------------------------------------------------------
 // Tagesansicht
@@ -30,7 +30,8 @@ export function renderDayView(container: HTMLElement) {
   const dayEvs: CalendarEvent[] = eventsOnDay(state.cursor!);
   const allday  = dayEvs.filter((e) => isAllDayLike(e) || isMarkerEvent(e));
   const timed   = dayEvs.filter((e) => !isAllDayLike(e) && !isMarkerEvent(e));
-  const layout = layoutOverlaps(timed, state.cursor!);
+  const travelOnly = travelFromNextDay(state.cursor!);
+  const layout = layoutOverlaps([...timed, ...travelOnly], state.cursor!);
   const schedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(state.cursor!);
   const scheduleChips = state.scheduleDisplay === 'compact' ? schedule : schedule.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry));
   // Die Bloecke fragen scheduleBlocksOnDay(): eine Nachtschicht vom Vortag
@@ -67,7 +68,15 @@ export function renderDayView(container: HTMLElement) {
           <div class="day-view__col" data-date="${state.cursor}" id="day-col">${timeGridHourLinesHtml()}
             ${chronological([
               ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry, state.cursor!), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry), state.cursor!) })),
-              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout, state.cursor!)) })),
+              ...[...timed, ...travelOnly].flatMap((ev) => {
+                const evLayout = layout.get(ev);
+                const lanes = scheduleBandLanes(occupiedRange(ev, state.cursor!), scheduleBlocks, scheduleLayout, state.cursor!);
+                const travel = travelBlockRange(ev, state.cursor!);
+                const items: Array<{ range: { start: number; end: number }; html: () => string }> = [];
+                if (travel) items.push({ range: travel, html: () => renderTravelBlock(ev, evLayout, state.cursor!, lanes, 'day') });
+                if (!travelOnly.includes(ev)) items.push({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, evLayout, state.cursor!, lanes) });
+                return items;
+              }),
             ])}
             ${dayEvs.length === 0 && schedule.length === 0 && scheduleBlocks.length === 0 ? `<div class="day-view__empty-hint" id="day-empty-hint" tabindex="-1" style="top:calc(${hourOffset(state.cursor === state.today ? nowMinutes() : 9 * 60)} + 16px)">${dayEmptyHintText()}</div>` : ''}
           </div>
@@ -143,7 +152,7 @@ export function renderDayView(container: HTMLElement) {
   wireTimeGridCreate(dayCol, {
     scroller: container.querySelector<HTMLElement>('#day-scroll'),
     slotAt: (e) => {
-      if ((e.target as Element | null)?.closest?.('.schedule-time-block, .day-event')) return null;
+      if ((e.target as Element | null)?.closest?.('.schedule-time-block, .day-event, .cal-travel-block')) return null;
       return { date: day, time: clickedTime(e, dayCol), col: dayCol };
     },
   });

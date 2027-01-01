@@ -756,5 +756,61 @@ test('parseICS: the keys of exceptions and moved occurrences stay as they were s
   assert(moved.uid === 'shift@x::2027-03-27', moved.uid);
 });
 
+test('parseICS: X-APPLE-TRAVEL-DURATION parses valid ISO 8601 durations into minutes (#2536)', () => {
+  const cases = [
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT30M', 30],
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT1H15M', 75],
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:+PT45M', 45],
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P0DT0H30M0S', 30],
+    ['X-APPLE-TRAVEL-DURATION:PT20M', 20],
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT1800S', 30],
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P1D', 1440],
+    ['X-APPLE-TRAVEL-DURATION;VALUE=DURATION:pt15m', 15],
+  ];
+  for (const [line, expected] of cases) {
+    const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:tr@x\r\nSUMMARY:Dentist\r\nDTSTART:20260615T100000Z\r\nDTEND:20260615T110000Z\r\n${line}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+    const [ev] = parseICS(ics);
+    assert(ev.travelMinutes === expected, `${line}: expected ${expected}, got ${ev.travelMinutes}`);
+    assert(ev.dtstart === '2026-06-15T10:00:00Z', `${line}: must not alter dtstart`);
+    assert(ev.dtend === '2026-06-15T11:00:00Z', `${line}: must not alter dtend`);
+  }
+});
+
+test('parseICS: X-APPLE-TRAVEL-DURATION ignores absent, zero, negative, invalid and absurd values (#2536)', () => {
+  const ignored = [
+    null,
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT0M',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:-PT30M',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT99999999999999999999M',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT0S',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P0D',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:-PT',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:invalid',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P2D',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT25H',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P9999D',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT10S',
+    'X-APPLE-TRAVEL-DURATION;VALUE=DURATION:P1DT1M',
+  ];
+  for (const line of ignored) {
+    const lines = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:tr@x', 'SUMMARY:Dentist', 'DTSTART:20260615T100000Z'];
+    if (line) lines.push(line);
+    lines.push('END:VEVENT', 'END:VCALENDAR');
+    const [ev] = parseICS(lines.join('\r\n'));
+    assert(ev.travelMinutes === null, `${line ?? '(absent)'}: expected null, got ${ev.travelMinutes}`);
+  }
+});
+
+test('expandRRULE: preserves travelMinutes on expanded occurrences (#2536)', () => {
+  const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:tr-rec@x\r\nSUMMARY:Checkup\r\nDTSTART:20260615T100000Z\r\nDTEND:20260615T110000Z\r\nRRULE:FREQ=WEEKLY;COUNT=2\r\nX-APPLE-TRAVEL-DURATION;VALUE=DURATION:PT45M\r\nEND:VEVENT\r\nEND:VCALENDAR';
+  const [ev] = parseICS(ics);
+  const occ = expandRRULE(ev, '2026-06-01', '2026-06-30');
+  assert(occ.length === 2, `expected 2, got ${occ.length}`);
+  assert(occ[0].travelMinutes === 45, `occ[0]: ${occ[0].travelMinutes}`);
+  assert(occ[1].travelMinutes === 45, `occ[1]: ${occ[1].travelMinutes}`);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

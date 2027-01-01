@@ -1280,6 +1280,8 @@
         "viewAgenda": "Порядок денний",
         "allDay": "Весь день",
         "allDayShort": "весь день",
+        "travelTime": "{{minutes}} хв у дорозі",
+        "travelTimeShort": "{{minutes}} хв",
         "moreEvents": "+{{count}} ще",
         "monthDayEntries": "{{count}} записів",
         "monthDayEntries_one": "{{count}} запис",

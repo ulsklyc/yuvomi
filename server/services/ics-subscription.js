@@ -337,8 +337,8 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
       INSERT INTO calendar_events
         (title, description, start_datetime, end_datetime, all_day, location,
          color, external_calendar_id, external_source, subscription_id, recurrence_rule, user_modified, created_by,
-         feed_original, provider_status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ics', ?, ?, 0, ?, ?, ?)
+         feed_original, provider_status, travel_minutes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ics', ?, ?, 0, ?, ?, ?, ?)
     `);
 
     // #2499: die Absage des Anbieters. Wie der Feed-Stand auch an lokal
@@ -347,6 +347,12 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
     const updateProviderStatus = database.prepare(`
       UPDATE calendar_events SET provider_status = ?
       WHERE id = ? AND provider_status IS NOT ?
+    `);
+
+    // #2536: read-only travel time from X-APPLE-TRAVEL-DURATION, kept current even on locally edited rows.
+    const updateTravelMinutes = database.prepare(`
+      UPDATE calendar_events SET travel_minutes = ?
+      WHERE id = ? AND travel_minutes IS NOT ?
     `);
 
     // D#2330: der Feed-Stand (Reset-Vorlage). Jeder Sync schreibt ihn, auch an
@@ -426,6 +432,8 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
             updateFeedOriginal.run(feedOriginal, existing.id, feedOriginal);
             const providerStatus = providerStatusOf(ev);
             changedEvents += updateProviderStatus.run(providerStatus, existing.id, providerStatus).changes;
+            const travelMinutes = ev.travelMinutes ?? null;
+            changedEvents += updateTravelMinutes.run(travelMinutes, existing.id, travelMinutes).changes;
             // Im Feed verschoben (#1377): die Erinnerungen ziehen mit. Nur wenn
             // das UPDATE griff - eine lokal bearbeitete Zeile (user_modified)
             // behaelt ihren Start und damit auch ihre Erinnerungen.
@@ -433,7 +441,7 @@ async function syncOne(database, sub, { rethrowFetch = false } = {}) {
           } else {
             insertedIds.push(insertEvent.run(ev.summary, ev.description, ev.dtstart, ev.dtend,
               ev.allDay ? 1 : 0, ev.location, color, ev.uid, sub.id, ev.rrule, createdBy, feedOriginal,
-              providerStatusOf(ev)).lastInsertRowid);
+              providerStatusOf(ev), ev.travelMinutes ?? null).lastInsertRowid);
             changedEvents++;
           }
         } catch (err) { log.error(`Upsert UID ${ev.uid}: ${err.message}`); }

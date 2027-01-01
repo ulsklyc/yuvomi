@@ -38,6 +38,8 @@ export const RESOLVER_EVENT_COLUMNS = Object.freeze([
   // Die Absage des Anbieters (#2499): der Kalender zeigt den Termin
   // durchgestrichen, die Sammelflaechen lassen ihn per SQL aus.
   'provider_status',
+  // Read-only Apple travel time in minutes (#2536).
+  'travel_minutes',
 ]);
 
 export const BODY_FREE_EVENT_COLUMNS = Object.freeze([

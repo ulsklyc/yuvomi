@@ -10,9 +10,9 @@ import { hourOffset, scrollGridToNow } from '/utils/time-grid.ts';
 import { assignLanes } from '/utils/overlap-lanes.ts';
 import { nowFields } from '/shared/timezone.ts';
 import { chipAssigneeStack, chipAssigneeTitleSuffix, eventSurfaceStyle } from '../colors.ts';
-import { eventGlyphsHtml, localDate } from '../dates.ts';
-import { agendaSegmentKind, eventEndDate, eventLocalCalendarDisplayName } from '../filters-model.ts';
-import { eventTimeText, gridTimeText, timeRangeForEvent } from '../time-text.ts';
+import { addDays, eventGlyphsHtml, localDate } from '../dates.ts';
+import { agendaSegmentKind, eventEndDate, eventLocalCalendarDisplayName, eventsOnDay } from '../filters-model.ts';
+import { eventTimeText, gridTimeText, timeRangeForEvent, travelBlockRange } from '../time-text.ts';
 import { bandClasses, bandContinuationHtml, bandSpokenWhen, isBandEvent, isMarkerEvent, multiDayPositionText } from '../bands.ts';
 import { bandInsetStyle, bandedEventBox, findScheduleEntryByKey, openScheduleEntryDetailModal, scheduleBlockTimeRange } from '../overlays.ts';
 import { eventForChip, occurrenceAttr } from '../day-items.ts';
@@ -384,6 +384,42 @@ export function renderWeekBand(band: GridBandSegment, { marker = false, rowOffse
     <div class="${bandClasses(baseClass, band)}" data-id="${ev.id}" data-start="${esc(startKey)}" data-end="${esc(endKey)}"
          style="grid-column:${first + 2} / span ${last - first + 1};grid-row:${lane + 1 + rowOffset};${eventSurfaceStyle(ev)}"${eventBlockAttrs(ev, spoken)}${occurrenceAttr(ev)}
          title="${[ev.title, bandSpokenWhen(ev), eventLocalCalendarDisplayName(ev)].filter(Boolean).map((part) => esc(part)).join(' · ')}${chipAssigneeTitleSuffix(ev)}">${continuesBefore ? bandContinuationHtml('before') : ''}${eventGlyphsHtml(ev)}<span class="allday-event__line"><span class="allday-event__label"><span>${esc(ev.title)}</span>${allDayChipTimeHtml(from)}</span>${until ? `<small class="allday-event__time cal-band__until">${esc(until)}</small>` : ''}${marker || isMarkerEvent(ev) ? '' : chipAssigneeStack(ev, { size: 14, maxVisible: 2 })}</span>${continuesAfter ? bandContinuationHtml('after') : ''}</div>`;
+}
+
+/** The next day's events whose travel time begins before midnight, on `dayStr` (#2536). */
+export function travelFromNextDay(dayStr: string): CalendarEvent[] {
+  const next = addDays(dayStr, 1);
+  return eventsOnDay(next).filter((ev) => localDate(ev.start_datetime) === next && !!travelBlockRange(ev, dayStr));
+}
+
+/** The read-only travel-time block of an event, in the event's overlap lane (#2536). */
+export function renderTravelBlock(
+  ev: CalendarEvent,
+  layout: { colIndex: number; totalCols: number } | null = null,
+  dayStr: string,
+  bandLanes = 0,
+  variant: 'day' | 'week' = 'week',
+): string {
+  const travel = travelBlockRange(ev, dayStr);
+  if (!travel) return '';
+  const top = hourOffset(travel.start);
+  const height = hourOffset(travel.end - travel.start);
+  const [startPad, totalPad] = variant === 'day' ? [4, 14] : [2, 4];
+  const { inset, width } = bandLanes
+    ? bandedEventBox(layout, startPad, totalPad)
+    : {
+      inset: layout ? `calc(${(layout.colIndex / layout.totalCols) * 100}% + ${startPad}px)` : `${startPad}px`,
+      width: layout ? `calc(${100 / layout.totalCols}% - ${totalPad}px)` : `calc(100% - ${totalPad}px)`,
+    };
+  const label = `${t('calendar.travelTime', { minutes: travel.minutes })}: ${ev.title}`;
+  const shortLabel = t('calendar.travelTimeShort', { minutes: travel.minutes });
+  return `
+    <div class="cal-travel-block${travel.clipped ? ' cal-travel-block--clipped' : ''}" data-travel-for="${ev.id}"
+         style="top:${top};height:${height};inset-inline-start:${inset};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"
+         role="img" aria-label="${esc(label)}" title="${esc(label)}">
+      <span class="cal-travel-block__label" aria-hidden="true">${esc(shortLabel)}</span>
+    </div>
+  `;
 }
 
 export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; totalCols: number } | null = null, dayStr: string | null = null, bandLanes = 0) {

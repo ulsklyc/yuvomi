@@ -233,7 +233,8 @@ test('a backup from before migration 335 restores as before', async () => {
   await backupToFile(backup);
   const file = new Database(backup);
   file.exec('DROP TABLE oauth_records; DROP TABLE oauth_connections; DROP TABLE oauth_clients; DROP TABLE oauth_signing_key;');
-  file.exec('DELETE FROM schema_migrations WHERE version >= 335');
+  // Only its own row: a later migration stays applied, its columns are still in the file.
+  file.exec('DELETE FROM schema_migrations WHERE version = 335');
   file.close();
   await restoreFromFile(backup);
   assert.equal(database().prepare('SELECT COUNT(*) AS n FROM oauth_connections').get().n, 0);

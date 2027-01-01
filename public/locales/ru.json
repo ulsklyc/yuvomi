@@ -1280,6 +1280,8 @@
         "viewAgenda": "Повестка",
         "allDay": "Весь день",
         "allDayShort": "весь день",
+        "travelTime": "{{minutes}} мин в пути",
+        "travelTimeShort": "{{minutes}} мин",
         "moreEvents": "Ещё {{count}}",
         "monthDayEntries": "{{count}} записей",
         "monthDayEntries_one": "{{count}} запись",

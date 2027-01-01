@@ -1116,6 +1116,8 @@
         "viewAgenda": "Napirend",
         "allDay": "Egész nap",
         "allDayShort": "egész nap",
+        "travelTime": "{{minutes}} perc utazási idő",
+        "travelTimeShort": "{{minutes}} perc",
         "moreEvents": "+{{count}} további",
         "monthDayEntries": "{{count}} bejegyzés",
         "monthDayEntries_one": "{{count}} bejegyzés",

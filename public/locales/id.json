@@ -1135,6 +1135,8 @@
         "viewAgenda": "Agenda",
         "allDay": "Sepanjang hari",
         "allDayShort": "seharian",
+        "travelTime": "{{minutes}} mnt perjalanan",
+        "travelTimeShort": "{{minutes}} mnt",
         "moreEvents": "+{{count}} lagi",
         "monthDayEntries": "{{count}} entri",
         "monthDayEntries_one": "{{count}} entri",
