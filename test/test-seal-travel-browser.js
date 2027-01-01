@@ -348,30 +348,41 @@ test('the arriving seal is drawn over the page head, not behind it', async () =>
   for (const viewport of [PHONE, DESKTOP]) {
     const { page } = await open({ viewport });
     await showTile(page);
+    // Slowed to minutes and jumped close to the end, never paused (Chrome may end a
+    // paused transition): the seal stands just short of its place, over the page head.
     await page.evaluate((/** @type {string} */ selector) => {
+      const root = document.documentElement;
+      root.style.setProperty('--duration-md', '600s');
+      root.style.setProperty('--ease-out', 'linear');
       const start = document.startViewTransition.bind(document);
       document.startViewTransition = (/** @type {any} */ arg) => {
         const transition = start(arg);
         transition.ready.then(() => {
-          for (const a of document.getAnimations()) { a.pause(); a.currentTime = Number(a.effect?.getComputedTiming().duration) - 0.01; }
-          document.documentElement.dataset.held = '';
+          for (const a of document.getAnimations()) {
+            if (!(/** @type {KeyframeEffect} */ (a.effect).pseudoElement?.includes('(module-seal)'))) continue;
+            a.currentTime = 0.97 * Number(a.effect?.getComputedTiming().duration);
+          }
+          root.dataset.held = '';
         });
         return transition;
       };
       /** @type {HTMLElement} */ (document.querySelector(selector)).click();
     }, TILE_LINK);
     await page.waitForSelector('html[data-held]');
-    await sleep(200);
-    const clip = await page.evaluate(() => {
-      const { x, y, width, height } = /** @type {Element} */ (document.querySelector('.module-seal--head')).getBoundingClientRect();
-      return { x: x + width / 4, y: y + height / 4, width: width / 2, height: height / 2 };
+    await sleep(300);
+    // The middle of the disc, where it is now and where it will rest.
+    const { now, rest } = await page.evaluate(() => {
+      const to = /** @type {Element} */ (document.querySelector('.module-seal--head')).getBoundingClientRect();
+      const offset = (/** @type {string} */ name) => parseFloat(document.documentElement.style.getPropertyValue(name));
+      const rest = { x: to.x + to.width / 4, y: to.y + to.height / 4, width: to.width / 2, height: to.height / 2 };
+      return { rest, now: { ...rest, x: rest.x + 0.03 * offset('--seal-travel-x'), y: rest.y + 0.03 * offset('--seal-travel-y') } };
     });
-    const held = await page.screenshot({ clip, encoding: 'base64' });
-    await page.evaluate(() => { for (const a of document.getAnimations()) a.play(); });
+    const held = await page.screenshot({ clip: now, encoding: 'base64' });
+    assert.ok(await page.evaluate(() => document.documentElement.classList.contains('seal-travel')), 'still under way');
+    await page.evaluate(() => { for (const a of document.getAnimations()) if (/** @type {KeyframeEffect} */ (a.effect).pseudoElement) a.finish(); });
     await arrived(page);
-    const atRest = await page.screenshot({ clip, encoding: 'base64' });
-    // Mean colour of each crop, then their largest distance: a title that settles by a
-    // pixel does not count, a disc that is not there does.
+    const atRest = await page.screenshot({ clip: rest, encoding: 'base64' });
+    // Mean colour of each crop, then their largest distance.
     const difference = await page.evaluate(async (/** @type {string[]} */ shots) => {
       const [a = [], b = []] = await Promise.all(shots.map(async (data) => {
         const image = new Image();
@@ -384,6 +395,6 @@ test('the arriving seal is drawn over the page head, not behind it', async () =>
       }));
       return Math.max(...a.map((value, i) => Math.abs(value - Number(b[i]))));
     }, [held, atRest]);
-    assert.ok(difference < 20, `${viewport.width}px: the last frame differs from the resting seal by ${difference}`);
+    assert.ok(difference < 20, `${viewport.width}px: the arriving seal differs from the resting one by ${difference}`);
   }
 });
