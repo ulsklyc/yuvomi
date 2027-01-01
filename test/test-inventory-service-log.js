@@ -107,10 +107,12 @@ const FUTURE_DATE = '2099-06-01';
 // --------------------------------------------------------
 
 test('POST .../dates/:dateId/complete mit interval_months rollt das Datum vor (Monats-Klemmung) und die Erinnerung zieht mit - gleiche id', async () => {
+  // Weit in der Zukunft: eine Erinnerung, deren Zeitpunkt schon vorbei ist, legt
+  // der Server nicht an. Mit dem 2027-01-31 war das ab dem 2027-01-01 der Fall.
   const created = await call('POST', '/items', {
     body: {
       name: 'Auto', category: 'vehicles',
-      tracked_dates: [{ label: 'HU/TÜV', date: '2027-01-31', reminder_offset_days: 30, interval_months: 1 }],
+      tracked_dates: [{ label: 'HU/TÜV', date: '2099-01-31', reminder_offset_days: 30, interval_months: 1 }],
     },
   });
   assert.equal(created.status, 201, JSON.stringify(created.body));
@@ -119,26 +121,26 @@ test('POST .../dates/:dateId/complete mit interval_months rollt das Datum vor (M
   const firstRemindAt = trackedDateReminders(dateId)[0].remind_at;
 
   const completed = await call('POST', `/items/${created.body.data.id}/dates/${dateId}/complete`, {
-    body: { performed_on: '2027-01-30', odometer: 42000, vendor: 'Werkstatt Meier', note: 'alles ok' },
+    body: { performed_on: '2099-01-30', odometer: 42000, vendor: 'Werkstatt Meier', note: 'alles ok' },
   });
   assert.equal(completed.status, 201, JSON.stringify(completed.body));
 
   const rolled = completed.body.data.tracked_dates.find((d) => d.id === dateId);
   assert.ok(rolled, 'die Frist behaelt ihre id (ICS-UID-Stabilitaet)');
-  // 31. Januar + 1 Monat -> 28. Februar (2027 ist kein Schaltjahr) - Klemmung
+  // 31. Januar + 1 Monat -> 28. Februar (2099 ist kein Schaltjahr) - Klemmung
   // ueber den geteilten Helfer server/utils/interval-date.js#addMonthsClamped.
-  assert.equal(rolled.date, '2027-02-28');
+  assert.equal(rolled.date, '2099-02-28');
 
   const reminders = trackedDateReminders(dateId);
   assert.equal(reminders.length, 1, 'genau eine Erinnerung, nicht zwei');
   assert.notEqual(reminders[0].remind_at, firstRemindAt, 'die Erinnerung muss mit umziehen');
-  assert.equal(reminders[0].remind_at, '2027-01-29T09:00', '30 Tage vor dem neuen Datum');
+  assert.equal(reminders[0].remind_at, '2099-01-29T09:00', '30 Tage vor dem neuen Datum');
 
   const logRows = db.prepare('SELECT * FROM inventory_item_service_log WHERE item_id = ?').all(created.body.data.id);
   assert.equal(logRows.length, 1);
   assert.equal(logRows[0].item_date_id, dateId);
   assert.equal(logRows[0].label, 'HU/TÜV');
-  assert.equal(logRows[0].performed_on, '2027-01-30');
+  assert.equal(logRows[0].performed_on, '2099-01-30');
   assert.equal(logRows[0].vendor, 'Werkstatt Meier');
 });
 
