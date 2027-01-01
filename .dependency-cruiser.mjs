@@ -84,6 +84,11 @@ export const SHARED_MODULES = [
   // t() in the browser and translate() on the server read the same ko.json (push texts,
   // ICS feeds, stored calendar titles); two copies would print both forms in a notification.
   'korean-particles',
+  // #2759: Gregorian ↔ Chinese lunar (农历) date conversion, via Intl's chinese calendar.
+  // The route derives each year's occurrence of a lunar birthday with it, the lunar date
+  // field builds its month/day options with it; two copies could round-trip a leap month
+  // to a different Gregorian date than the one the page shows.
+  'lunar-calendar',
   // #704: what a checklist line is. The renderer decides which line gets a tappable box, the
   // route which line may change a tick; two copies would draw a box that answers 409, or let
   // a line without a box be rewritten through the route.
