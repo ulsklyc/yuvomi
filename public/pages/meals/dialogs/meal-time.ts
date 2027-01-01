@@ -44,22 +44,23 @@ export function mealTimeFields(meal: Meal | null | undefined, mealType: string):
 /**
  * A change of the meal type moves an untouched start time to the new default, a
  * change of the scope (the returned function) shows what that scope has stored.
- * An entered value stays.
+ * An entered value stays - tracked per field from the moment the user touches it
+ * (#4064: matching it to "still shows what's stored" breaks once a coincidence
+ * makes the entered value equal to the other scope's own stored value).
  */
 export function wireMealTimeFields(panel: HTMLElement, meal: Meal | null | undefined): () => void {
   const typeField = panel.querySelector<HTMLInputElement>('#modal-type');
   const start = panel.querySelector<HTMLInputElement>('#modal-start-time');
   if (!typeField || !start) return () => {};
   const duration = panel.querySelector<HTMLInputElement>('#modal-duration');
-  let type = typeField.value;
-  let stored = storedMealTime(panel, meal);
+  let startEdited = false;
+  let durationEdited = false;
+  start.addEventListener('input', () => { startEdited = true; });
+  duration?.addEventListener('input', () => { durationEdited = true; });
   const refresh = () => {
-    const before = mealTime({ meal_type: type, ...stored });
-    type = typeField.value;
-    stored = storedMealTime(panel, meal);
-    const now = mealTime({ meal_type: type, ...stored });
-    if (parseTimeInput(start.value) === before.start) start.value = formatTimeInput(now.start);
-    if (duration && duration.value === String(before.duration)) duration.value = String(now.duration);
+    const now = mealTime({ meal_type: typeField.value, ...storedMealTime(panel, meal) });
+    if (!startEdited) start.value = formatTimeInput(now.start);
+    if (duration && !durationEdited) duration.value = String(now.duration);
   };
   typeField.addEventListener('change', refresh);
   return refresh;
