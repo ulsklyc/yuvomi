@@ -81,6 +81,7 @@ export interface ShoppingPageState {
   categories: ShoppingCategory[];
   stores: ShoppingStore[];
   currency: string;
+  shoppingWebhookConfigured: boolean;
   listsError: any;
   itemsError: any;
   currentUserId: number | null;
