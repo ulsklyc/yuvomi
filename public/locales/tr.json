@@ -2448,7 +2448,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}} için kişisel genel bakış düzeni silinir ve sonraki değişiklikler dahil ev varsayılanı yeniden geçerli olur. Menü sırası, mobil kısayollar ve gizli modüller standarda döner. Erişim izinleri değişmez.",
         "resetMemberLayoutToast": "{{name}} düzeni sıfırlandı.",
         "memberDeactivatedToast": "{{name}} devre dışı bırakıldı. Kayıtlar korunuyor.",
-        "memberDeactivatedOpenTasks": "Hâlâ atanmış açık görevler: {{number}}.",
+        "memberDeactivatedOpenTasks": "Hâlâ atanmış açık görevler, devredilecek: {{titles}}.",
         "memberFormerBadge": "Eski üye",
         "reactivateMemberLabel": "Yeniden etkinleştir",
         "reactivateMemberNamed": "{{name}} hesabını yeniden etkinleştir",

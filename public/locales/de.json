@@ -2614,7 +2614,7 @@
         "resetMemberLayoutConfirmDetail": "Die eigene Übersichtsanordnung von {{name}} wird gelöscht, sodass wieder die Vorgabe des Haushalts gilt - auch bei späteren Änderungen. Menüreihenfolge, Schnellzugriffe auf dem Handy und ausgeblendete Module kehren zum Standard zurück. Zugriffsrechte ändern sich nicht.",
         "resetMemberLayoutToast": "Das Layout von {{name}} wurde zurückgesetzt.",
         "memberDeactivatedToast": "{{name}} deaktiviert. Die Einträge bleiben erhalten.",
-        "memberDeactivatedOpenTasks": "Noch zugewiesene offene Aufgaben: {{number}}.",
+        "memberDeactivatedOpenTasks": "Noch zugewiesene offene Aufgaben zum Übergeben: {{titles}}.",
         "memberFormerBadge": "Ehemalig",
         "reactivateMemberLabel": "Reaktivieren",
         "reactivateMemberNamed": "{{name}} reaktivieren",

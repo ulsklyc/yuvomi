@@ -2565,7 +2565,7 @@
         "resetMemberLayoutConfirmDetail": "Den personlige oversiktsordningen for {{name}} slettes slik at husholdningens standard gjelder igjen, inkludert senere endringer. Menyrekkefølge, mobilsnarveier og skjulte moduler settes tilbake til standard. Tilgangsrettigheter endres ikke.",
         "resetMemberLayoutToast": "Oppsettet til {{name}} er tilbakestilt.",
         "memberDeactivatedToast": "{{name}} er deaktivert. Oppføringene beholdes.",
-        "memberDeactivatedOpenTasks": "Åpne oppgaver som fortsatt er tildelt: {{number}}.",
+        "memberDeactivatedOpenTasks": "Åpne oppgaver som fortsatt er tildelt, til overlevering: {{titles}}.",
         "memberFormerBadge": "Tidligere medlem",
         "reactivateMemberLabel": "Aktiver igjen",
         "reactivateMemberNamed": "Aktiver {{name}} igjen",

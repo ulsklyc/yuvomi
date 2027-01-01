@@ -2448,7 +2448,7 @@
         "resetMemberLayoutConfirmDetail": "Se elimina la disposición personal del resumen de {{name}} para que vuelva a seguir el valor predeterminado del hogar, incluidos cambios posteriores. El orden del menú, los accesos rápidos móviles y los módulos ocultos vuelven al estándar. Los permisos de acceso no cambian.",
         "resetMemberLayoutToast": "Se ha restablecido el diseño de {{name}}.",
         "memberDeactivatedToast": "Cuenta de {{name}} desactivada. Las entradas se conservan.",
-        "memberDeactivatedOpenTasks": "Tareas abiertas aún asignadas: {{number}}.",
+        "memberDeactivatedOpenTasks": "Tareas abiertas aún asignadas, para traspasar: {{titles}}.",
         "memberFormerBadge": "Antiguo miembro",
         "reactivateMemberLabel": "Reactivar",
         "reactivateMemberNamed": "Reactivar a {{name}}",

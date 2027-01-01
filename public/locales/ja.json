@@ -2448,7 +2448,7 @@
         "resetMemberLayoutConfirmDetail": "{{name}}の個人の概要配置を削除し、今後の変更を含めて世帯のデフォルトに従うように戻します。メニュー順序、モバイルのショートカット、非表示のモジュールも標準に戻ります。アクセス権限は変更されません。",
         "resetMemberLayoutToast": "{{name}}のレイアウトをリセットしました。",
         "memberDeactivatedToast": "{{name}} を無効化しました。項目は残ります。",
-        "memberDeactivatedOpenTasks": "割り当てられたままの未完了タスク：{{number}}件。",
+        "memberDeactivatedOpenTasks": "割り当てられたままの未完了タスク（引き継ぎ用）：{{titles}}。",
         "memberFormerBadge": "元メンバー",
         "reactivateMemberLabel": "再有効化",
         "reactivateMemberNamed": "{{name}}を再有効化",

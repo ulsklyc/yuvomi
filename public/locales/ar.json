@@ -2734,7 +2734,7 @@
         "resetMemberLayoutConfirmDetail": "سيتم حذف ترتيب النظرة العامة الشخصي لـ {{name}} ليتبع الإعداد الافتراضي للأسرة مجددًا، بما في ذلك التغييرات اللاحقة عليه. سيعود ترتيب القائمة والاختصارات على الهاتف والوحدات المخفية إلى الوضع القياسي. لا تتغير صلاحيات الوصول.",
         "resetMemberLayoutToast": "تمت إعادة تعيين تخطيط {{name}}.",
         "memberDeactivatedToast": "تم تعطيل حساب {{name}}. الإدخالات محفوظة.",
-        "memberDeactivatedOpenTasks": "المهام المفتوحة التي لا تزال مُسندة: {{number}}.",
+        "memberDeactivatedOpenTasks": "المهام المفتوحة التي لا تزال مُسندة، لتسليمها: {{titles}}.",
         "memberFormerBadge": "عضو سابق",
         "reactivateMemberLabel": "إعادة التفعيل",
         "reactivateMemberNamed": "إعادة تفعيل {{name}}",

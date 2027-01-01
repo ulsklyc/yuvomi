@@ -2638,7 +2638,7 @@
         "resetMemberLayoutConfirmDetail": "Личное расположение обзора для {{name}} будет удалено, чтобы снова действовали настройки дома по умолчанию, включая будущие изменения. Порядок меню, ярлыки на телефоне и скрытые модули вернутся к стандарту. Права доступа не меняются.",
         "resetMemberLayoutToast": "Макет для {{name}} сброшен.",
         "memberDeactivatedToast": "Учётная запись {{name}} отключена. Записи сохранены.",
-        "memberDeactivatedOpenTasks": "Открытые задачи, всё ещё назначенные: {{number}}.",
+        "memberDeactivatedOpenTasks": "Открытые задачи, всё ещё назначенные, для передачи: {{titles}}.",
         "memberFormerBadge": "Бывший участник",
         "reactivateMemberLabel": "Активировать снова",
         "reactivateMemberNamed": "Активировать {{name}} снова",

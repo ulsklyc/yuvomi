@@ -2638,7 +2638,7 @@
         "resetMemberLayoutConfirmDetail": "Особисте розташування огляду для {{name}} буде видалено, щоб знову діяли стандартні налаштування домогосподарства, включно з подальшими змінами. Порядок меню, ярлики на телефоні та приховані модулі повернуться до стандарту. Права доступу не змінюються.",
         "resetMemberLayoutToast": "Макет для {{name}} скинуто.",
         "memberDeactivatedToast": "Обліковий запис {{name}} вимкнено. Записи збережено.",
-        "memberDeactivatedOpenTasks": "Відкриті завдання, які досі призначені: {{number}}.",
+        "memberDeactivatedOpenTasks": "Відкриті завдання, які досі призначені, для передачі: {{titles}}.",
         "memberFormerBadge": "Колишній учасник",
         "reactivateMemberLabel": "Активувати знову",
         "reactivateMemberNamed": "Активувати {{name}} знову",

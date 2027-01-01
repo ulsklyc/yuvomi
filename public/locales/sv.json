@@ -2448,7 +2448,7 @@
         "resetMemberLayoutConfirmDetail": "Den personliga översiktsordningen för {{name}} tas bort så att hushållets standard gäller igen, även vid senare ändringar. Menyordning, mobilgenvägar och dolda moduler återgår till standard. Behörigheter ändras inte.",
         "resetMemberLayoutToast": "Layouten för {{name}} har återställts.",
         "memberDeactivatedToast": "{{name}} har inaktiverats. Posterna finns kvar.",
-        "memberDeactivatedOpenTasks": "Öppna uppgifter som fortfarande är tilldelade: {{number}}.",
+        "memberDeactivatedOpenTasks": "Öppna uppgifter som fortfarande är tilldelade, att lämna över: {{titles}}.",
         "memberFormerBadge": "Tidigare medlem",
         "reactivateMemberLabel": "Återaktivera",
         "reactivateMemberNamed": "Återaktivera {{name}}",

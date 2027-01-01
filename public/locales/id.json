@@ -2614,7 +2614,7 @@
         "resetMemberLayoutConfirmDetail": "Susunan ringkasan pribadi milik {{name}} dihapus agar kembali mengikuti default rumah tangga, termasuk perubahan berikutnya. Urutan menu, pintasan seluler, dan modul tersembunyi kembali ke standar. Izin akses tidak berubah.",
         "resetMemberLayoutToast": "Tata letak {{name}} telah diatur ulang.",
         "memberDeactivatedToast": "{{name}} dinonaktifkan. Entri tetap disimpan.",
-        "memberDeactivatedOpenTasks": "Tugas terbuka yang masih ditugaskan: {{number}}.",
+        "memberDeactivatedOpenTasks": "Tugas terbuka yang masih ditugaskan, untuk dialihkan: {{titles}}.",
         "memberFormerBadge": "Mantan anggota",
         "reactivateMemberLabel": "Aktifkan kembali",
         "reactivateMemberNamed": "Aktifkan kembali {{name}}",

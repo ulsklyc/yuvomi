@@ -2694,7 +2694,7 @@
         "resetMemberLayoutConfirmDetail": "Osobní uspořádání přehledu pro {{name}} se smaže, takže se znovu použije výchozí rozložení domácnosti včetně pozdějších změn. Pořadí nabídky, zkratky v mobilu a skryté moduly se vrátí na standard. Oprávnění přístupu se nemění.",
         "resetMemberLayoutToast": "Rozložení pro {{name}} bylo obnoveno.",
         "memberDeactivatedToast": "Účet {{name}} byl deaktivován. Záznamy zůstávají.",
-        "memberDeactivatedOpenTasks": "Stále přiřazené otevřené úkoly: {{number}}.",
+        "memberDeactivatedOpenTasks": "Stále přiřazené otevřené úkoly k předání: {{titles}}.",
         "memberFormerBadge": "Bývalý člen",
         "reactivateMemberLabel": "Znovu aktivovat",
         "reactivateMemberNamed": "Znovu aktivovat {{name}}",
