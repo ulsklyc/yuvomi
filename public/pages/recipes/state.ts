@@ -55,6 +55,7 @@ export const state: RecipesPageState = {
   // Fuer den Besuch der Seite, nicht gespeichert - die gespeicherte Zahl ist
   // die des Rezepts. Einplanen und „Auf die Einkaufsliste" nehmen die Wahl mit.
   servingsChoice: new Map(),
+  usualIngredients: new Map(),
 };
 
 /** Die gewaehlten Portionen eines Rezepts (sonst seine eigenen bzw. 1). */

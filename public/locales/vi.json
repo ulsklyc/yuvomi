@@ -4407,6 +4407,8 @@
         "ingredientMatchSaved": "Đã lưu liên kết.",
         "ingredientMatchCleared": "Đã bỏ liên kết.",
         "ingredientMatchLoadError": "Không tải được kho dự trữ.",
+        "usuallyAtHomeMark": "Đánh dấu {{name}} là thường có sẵn ở nhà",
+        "usuallyAtHomeRemove": "Bỏ đánh dấu thường có sẵn ở nhà cho {{name}}",
         "servingsLabel": "Khẩu phần",
         "servingsMultipleLabel": "Lượng",
         "servingsFewer": "Ít khẩu phần hơn",

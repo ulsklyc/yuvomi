@@ -14,7 +14,7 @@ import { ensureMealTypeNames } from '/utils/meal-types.ts';
 import { releaseAddressOnClose, splitViewDetailHtml } from '/utils/master-detail.ts';
 import { state, recipesMod, recipesHooks } from './state.ts';
 import { openRecipeSheet, mountRecipeDetail } from './views/master-detail.ts';
-import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes } from './data.ts';
+import { loadRecipes, loadCategories, loadShoppingLists, loadPlannedRecipes, loadUsualIngredients } from './data.ts';
 import { renderSourceFilter } from './views/source-filter.ts';
 import { renderRecipeList, fabEl } from './views/list.ts';
 import { openRecipeModal } from './dialogs/recipe-form.ts';
@@ -175,7 +175,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   // dieser Aufruf, die der Seite brachte elementsOf() schon mit.
   if (window.lucide) window.lucide.createIcons({ el: container });
 
-  await Promise.all([loadRecipes(), loadCategories(), loadShoppingLists(), loadPlannedRecipes(), ensureMealTypeNames()]);
+  await Promise.all([loadRecipes(), loadCategories(), loadShoppingLists(), loadPlannedRecipes(), loadUsualIngredients(), ensureMealTypeNames()]);
   // Ein Seitenwechsel waehrend des Ladens: die Seite ist schon abgebaut, ein
   // Einhaengen jetzt schriebe in eine fremde Adresse.
   if (signal?.aborted || !page.isConnected) return;

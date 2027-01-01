@@ -80,6 +80,25 @@ export async function loadShoppingLists() {
   }
 }
 
+// Household-wide names marked as usually at home (#3792): the mark belongs to
+// the name, not the recipe, so it is loaded once for the page, the same way
+// public/pages/shopping/dialogs/usual-ingredients.ts reads it for its own
+// management list.
+export async function loadUsualIngredients() {
+  if (isModuleDisabled('shopping')) {
+    state.usualIngredients = new Map();
+    return;
+  }
+  try {
+    const res = await api.get('/shopping/usual-ingredients');
+    state.usualIngredients = new Map((res.data ?? []).map(
+      (row: { id: number; ingredient_key: string; name: string }) => [row.ingredient_key, { id: row.id, name: row.name }],
+    ));
+  } catch {
+    state.usualIngredients = new Map();
+  }
+}
+
 // „Diese Woche geplant": die Rezepteliste kannte ihren eigenen Wochenplan
 // nicht - die Verbindung der beiden Kuechen-Raeume war nur im Meals-Tab
 // sichtbar, und die Liste las sich als kontextlose CRUD-Ablage (Critique

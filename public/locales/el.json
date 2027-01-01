@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Η αντιστοίχιση αποθηκεύτηκε.",
         "ingredientMatchCleared": "Η αντιστοίχιση καταργήθηκε.",
         "ingredientMatchLoadError": "Δεν ήταν δυνατή η φόρτωση του αποθέματος.",
+        "usuallyAtHomeMark": "Επισήμανση {{name}} ως συνήθως στο σπίτι",
+        "usuallyAtHomeRemove": "Κατάργηση επισήμανσης {{name}} ως συνήθως στο σπίτι",
         "servingsLabel": "Μερίδες",
         "servingsMultipleLabel": "Ποσότητα",
         "servingsFewer": "Λιγότερες μερίδες",

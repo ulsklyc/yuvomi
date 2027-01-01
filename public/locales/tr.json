@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Eşleştirme kaydedildi.",
         "ingredientMatchCleared": "Eşleştirme kaldırıldı.",
         "ingredientMatchLoadError": "Kiler yüklenemedi.",
+        "usuallyAtHomeMark": "{{name}} malzemesini genelde evde olan olarak işaretle",
+        "usuallyAtHomeRemove": "{{name}} malzemesinin genelde evde olan işaretini kaldır",
         "servingsLabel": "Porsiyon",
         "servingsMultipleLabel": "Miktar",
         "servingsFewer": "Daha az porsiyon",

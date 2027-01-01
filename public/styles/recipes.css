@@ -567,6 +567,47 @@ button.recipe-detail__ingredient-match:hover {
   white-space: nowrap;
 }
 
+/* Vorrats-Zuordnung und "meist zu Hause" (#3792) teilen sich die dritte
+ * Spalte: ein gemeinsamer Flex-Rahmen, wenn beide stehen (siehe die
+ * `extras()`-Zusammenfuehrung in views/detail.ts). */
+.recipe-detail__ingredient-extras {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Die "meist zu Hause"-Markierung dieser Schreibweise (#3792): als stiller
+ * Text, wo das Konto den Einkauf nicht schreiben darf, sonst als Knopf - ein
+ * Haus-Symbol, dazu das Wort nur, wenn die Zutat schon markiert ist (derselbe
+ * Platz bleibt, ohne dass die unmarkierte Zutat im Rezept ein Wort dafuer
+ * braucht, dass es noch nichts zu sagen gibt). */
+.recipe-detail__ingredient-usual {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--type-caption);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+button.recipe-detail__ingredient-usual {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button.recipe-detail__ingredient-usual:hover {
+  color: var(--color-text-secondary);
+}
+
+.recipe-detail__ingredient-usual.is-marked {
+  color: var(--color-text-secondary);
+}
+
 .recipe-detail__match-open {
   justify-self: start;
 }

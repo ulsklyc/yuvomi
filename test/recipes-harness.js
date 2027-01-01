@@ -104,7 +104,7 @@ export const PANTRY = {
 /** Der Modulzustand, wie das Laden der Seite ihn setzt. */
 const freshState = () => ({
   recipes: [], categories: [], lists: [], query: '', loadError: null, sourceFilter: 'all',
-  cookableOnly: false, plannedRecipeIds: new Set(), servingsChoice: new Map(),
+  cookableOnly: false, plannedRecipeIds: new Set(), servingsChoice: new Map(), usualIngredients: new Map(),
 });
 
 /**
@@ -145,6 +145,7 @@ export async function renderRecipes({
     '/preferences': { data: {} },
     '/shopping': { data: lists },
     '/shopping/categories': { data: [{ name: 'Sonstiges' }, { name: 'Haushalt' }] },
+    '/shopping/usual-ingredients': { data: [] },
     ...answers,
   };
   /** @type {string[]} */

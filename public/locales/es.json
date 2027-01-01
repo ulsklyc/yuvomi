@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Asignación guardada.",
         "ingredientMatchCleared": "Asignación eliminada.",
         "ingredientMatchLoadError": "No se pudo cargar la despensa.",
+        "usuallyAtHomeMark": "Marcar {{name}} como habitual en casa",
+        "usuallyAtHomeRemove": "Quitar la marca de habitual en casa de {{name}}",
         "servingsLabel": "Raciones",
         "servingsMultipleLabel": "Cantidad",
         "servingsFewer": "Menos raciones",

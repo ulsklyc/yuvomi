@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "対応づけを保存しました。",
         "ingredientMatchCleared": "対応づけを解除しました。",
         "ingredientMatchLoadError": "在庫を読み込めませんでした。",
+        "usuallyAtHomeMark": "{{name}} をいつもの常備品としてマーク",
+        "usuallyAtHomeRemove": "{{name}} のいつもの常備品のマークを解除",
         "servingsLabel": "人数",
         "servingsMultipleLabel": "分量",
         "servingsFewer": "人数を減らす",

@@ -4407,6 +4407,8 @@
         "ingredientMatchSaved": "Link saved.",
         "ingredientMatchCleared": "Link removed.",
         "ingredientMatchLoadError": "The pantry could not be loaded.",
+        "usuallyAtHomeMark": "Mark {{name}} as usually at home",
+        "usuallyAtHomeRemove": "Remove {{name}} from usually at home",
         "servingsLabel": "Servings",
         "servingsMultipleLabel": "Amount",
         "servingsFewer": "Fewer servings",

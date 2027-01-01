@@ -4407,6 +4407,8 @@
         "ingredientMatchSaved": "Kobling lagret.",
         "ingredientMatchCleared": "Kobling fjernet.",
         "ingredientMatchLoadError": "Skapet kunne ikke lastes.",
+        "usuallyAtHomeMark": "Merk {{name}} som vanligvis hjemme",
+        "usuallyAtHomeRemove": "Fjern merkingen vanligvis hjemme fra {{name}}",
         "servingsLabel": "Porsjoner",
         "servingsMultipleLabel": "Mengde",
         "servingsFewer": "Færre porsjoner",

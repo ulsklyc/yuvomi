@@ -4426,6 +4426,8 @@
         "ingredientMatchSaved": "Verknüpfung gespeichert.",
         "ingredientMatchCleared": "Verknüpfung gelöst.",
         "ingredientMatchLoadError": "Der Vorrat konnte nicht geladen werden.",
+        "usuallyAtHomeMark": "{{name}} als meist zu Hause markieren",
+        "usuallyAtHomeRemove": "Markierung „meist zu Hause\" bei {{name}} aufheben",
         "servingsLabel": "Portionen",
         "servingsMultipleLabel": "Menge",
         "servingsFewer": "Weniger Portionen",

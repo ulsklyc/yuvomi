@@ -4503,6 +4503,8 @@
         "ingredientMatchSaved": "Сопоставление сохранено.",
         "ingredientMatchCleared": "Сопоставление снято.",
         "ingredientMatchLoadError": "Не удалось загрузить запасы.",
+        "usuallyAtHomeMark": "Отметить «{{name}}» как обычно есть дома",
+        "usuallyAtHomeRemove": "Снять отметку «обычно есть дома» с «{{name}}»",
         "servingsLabel": "Порции",
         "servingsMultipleLabel": "Количество",
         "servingsFewer": "Меньше порций",

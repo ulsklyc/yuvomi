@@ -4255,6 +4255,8 @@
         "ingredientMatchSaved": "Associação salva.",
         "ingredientMatchCleared": "Associação removida.",
         "ingredientMatchLoadError": "Não foi possível carregar a despensa.",
+        "usuallyAtHomeMark": "Marcar {{name}} como geralmente em casa",
+        "usuallyAtHomeRemove": "Remover a marcação geralmente em casa de {{name}}",
         "servingsLabel": "Porções",
         "servingsMultipleLabel": "Quantidade",
         "servingsFewer": "Menos porções",

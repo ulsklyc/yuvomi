@@ -4426,6 +4426,8 @@
         "ingredientMatchSaved": "연결을 저장했습니다.",
         "ingredientMatchCleared": "연결을 해제했습니다.",
         "ingredientMatchLoadError": "재고를 불러오지 못했습니다.",
+        "usuallyAtHomeMark": "{{name}}을(를) 보통 집에 있는 재료로 표시",
+        "usuallyAtHomeRemove": "{{name}}의 보통 집에 있는 재료 표시 해제",
         "servingsLabel": "인분",
         "servingsMultipleLabel": "분량",
         "servingsFewer": "인분 줄이기",

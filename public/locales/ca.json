@@ -4407,6 +4407,8 @@
         "ingredientMatchSaved": "S'ha desat el vincle.",
         "ingredientMatchCleared": "S'ha suprimit el vincle.",
         "ingredientMatchLoadError": "No s'ha pogut carregar el rebost.",
+        "usuallyAtHomeMark": "Marca {{name}} com a normalment a casa",
+        "usuallyAtHomeRemove": "Treu la marca de normalment a casa de {{name}}",
         "servingsLabel": "Racions",
         "servingsMultipleLabel": "Quantitat",
         "servingsFewer": "Menys racions",

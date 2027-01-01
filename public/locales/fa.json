@@ -4426,6 +4426,8 @@
         "ingredientMatchSaved": "اختصاص ذخیره شد.",
         "ingredientMatchCleared": "اختصاص برداشته شد.",
         "ingredientMatchLoadError": "انبار بارگذاری نشد.",
+        "usuallyAtHomeMark": "علامت‌گذاری {{name}} به عنوان معمولاً در خانه",
+        "usuallyAtHomeRemove": "حذف علامت معمولاً در خانه از {{name}}",
         "servingsLabel": "تعداد پرس",
         "servingsMultipleLabel": "مقدار",
         "servingsFewer": "پرس کمتر",

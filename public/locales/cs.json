@@ -5409,6 +5409,8 @@
         "ingredientMatchSaved": "Přiřazení uloženo.",
         "ingredientMatchCleared": "Přiřazení zrušeno.",
         "ingredientMatchLoadError": "Spíž se nepodařilo načíst.",
+        "usuallyAtHomeMark": "Označit {{name}} jako běžně doma",
+        "usuallyAtHomeRemove": "Zrušit označení {{name}} jako běžně doma",
         "servingsLabel": "Porce",
         "servingsMultipleLabel": "Množství",
         "servingsFewer": "Méně porcí",

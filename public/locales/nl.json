@@ -4407,6 +4407,8 @@
         "ingredientMatchSaved": "Koppeling opgeslagen.",
         "ingredientMatchCleared": "Koppeling verwijderd.",
         "ingredientMatchLoadError": "De voorraad kon niet worden geladen.",
+        "usuallyAtHomeMark": "{{name}} markeren als meestal in huis",
+        "usuallyAtHomeRemove": "Markering meestal in huis verwijderen bij {{name}}",
         "servingsLabel": "Porties",
         "servingsMultipleLabel": "Hoeveelheid",
         "servingsFewer": "Minder porties",

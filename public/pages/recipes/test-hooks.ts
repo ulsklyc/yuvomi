@@ -14,8 +14,10 @@ import { planRecipe } from './dialogs/plan.ts';
 import { removeRecipe, duplicateRecipe } from './recipe-actions.ts';
 import { openPantryMatchModal, openPantryBulkMatchModal } from './dialogs/pantry-match.ts';
 import { pantryMatchEl, pantryMatchBulkEl } from './views/pantry-match.ts';
+import { usuallyAtHomeEl } from './views/usual-ingredient.ts';
 import { pantryChoices, pantrySelectOptions, applyHouseholdMatch } from './pantry-choices.ts';
 import { takeRecipeFromPantry } from './take.ts';
+import { toggleUsualIngredient } from './usual-ingredient-actions.ts';
 
 const testDoor = {
   // #1290: der Transfer in den Einkauf braucht BEIDE Schreibrechte - Knopf und
@@ -55,6 +57,10 @@ const testDoor = {
   // (test-recipe-take-from-pantry-ui.js).
   takeRecipeFromPantry,
   renderIngredientSections,
+  // #3792: die "meist zu Hause"-Markierung im Rezeptdetail - Zeichnen und
+  // Schreibweg als Programm (test-recipe-usual-ingredient-ui.js).
+  usuallyAtHomeEl,
+  toggleUsualIngredient,
 };
 
 /**
