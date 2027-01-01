@@ -161,12 +161,23 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   const rotationSection = renderRotationSection(users, task);
   const recurrenceTucked = !rule;
   // A subtask and a task kept in a CalDAV list cannot be routines.
+  const routineOn = newRoutine || Boolean(task?.is_routine);
+  const selectedArea = task?.area_id != null ? String(task.area_id) : '';
   const routineField = task?.parent_task_id || task?.external_source === 'caldav' ? nothing : html`
       <div class="form-group" id="task-routine-row" ?hidden=${!rule}>
         ${foreign(formSwitchRowHtml({
-          label: t('tasks.routineToggle'), checked: newRoutine || Boolean(task?.is_routine),
+          label: t('tasks.routineToggle'), checked: routineOn,
           hint: t('tasks.routineHint'), hintId: 'task-routine-hint', attrs: { id: 'task-routine', name: 'routine' },
         }))}
+      </div>
+      <div class="form-group" id="task-area-row" ?hidden=${!rule || !routineOn}>
+        <label class="label" for="task-area">${t('tasks.routineAreaLabel')}</label>
+        <select class="input" id="task-area" name="area_id" data-selected="${selectedArea}">
+          <option value="" ?selected=${selectedArea === ''}>${t('tasks.routineAreaNone')}</option>
+          ${state.routineAreas.map((area) =>
+            html`<option value="${area.id}" ?selected=${selectedArea === String(area.id)}>${area.name}</option>`
+          )}
+        </select>
       </div>`;
   const reminderTucked = !reminder && reminderSection !== nothing;
   const advancedHint = taskAdvancedTopics({

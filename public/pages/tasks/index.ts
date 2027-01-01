@@ -25,7 +25,7 @@ import { taskState, taskHooks, state, SHOW_FUTURE_KEY } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadCollapsedGroups, loadCollapsedKanbanCols } from './groups.ts';
 import { applyDueTodayFromAddress, restoreGroupMode, restoreAssignedToMe } from './filters-store.ts';
-import { taskQuery, loadTasks, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, orderSaved, refreshTaskList } from './data.ts';
+import { taskQuery, loadTasks, loadRoutineAreas, loadSyncedLists, dropHiddenListFilter, loadTaskForEdit, loadReminderForTask, orderSaved, refreshTaskList } from './data.ts';
 import { wireTagBadgeFilter } from './views/card.ts';
 import { syncSplitHeight } from './pane-sync.ts';
 import { destroyKanbanSortables, kanbanColsShown } from './views/kanban.ts';
@@ -313,6 +313,11 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
 
   // showFuture aus localStorage wiederherstellen
   try { state.showFuture = localStorage.getItem(SHOW_FUTURE_KEY) === '1'; } catch {}
+  try {
+    state.routineView = localStorage.getItem('yuvomi-tasks-routine-view') === 'area' ? 'area' : 'turn';
+  } catch {
+    state.routineView = 'turn';
+  }
   // „Bis heute faellig" kommt nur aus der Adresse (siehe state.dueToday).
   applyDueTodayFromAddress(window.location.search);
 
@@ -354,6 +359,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
       loadDisplayPeople(state.user),
       // Catches its own error: without the lists the page stands without that filter.
       loadSyncedLists(),
+      loadRoutineAreas(),
     ]);
     state.loadError = null;
     // `metaData` traegt jetzt `{ data, fromCache }` - der Rumpf steht in `.data`.

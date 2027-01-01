@@ -191,3 +191,46 @@ export function openTaskCategoryManager(container: HTMLElement) {
     // Loeschen. Das Element entsteht je Oeffnen neu und geht mit dem Overlay.
   });
 }
+
+// --------------------------------------------------------
+// Routine areas manager (#2400)
+// --------------------------------------------------------
+
+export function openRoutineAreaManager(container: HTMLElement) {
+  if (readOnly()) return;
+  const onChanged = async () => {
+    try {
+      const { data } = await api.getWithSource('/tasks/routine-areas');
+      state.routineAreas = data.data ?? [];
+      await loadTasks(container);
+    } catch (err) {
+      console.error('[Tasks] Refresh after routine area change failed:', err);
+      showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
+    }
+  };
+  openSharedModal({
+    title: t('tasks.manageRoutineAreas'),
+    content: '<yuvomi-category-manager></yuvomi-category-manager>',
+    size: 'lg',
+    onSave: (panel) => {
+      const manager = panel.querySelector('yuvomi-category-manager');
+      manager.addEventListener('category-manager-changed', onChanged);
+      manager.configure({
+        basePath: '/tasks/routine-areas',
+        groups: [{ key: '', addLabelKey: 'tasks.addRoutineArea' }],
+        labelResolver: (item: any) => item.name,
+        titleKey: 'tasks.manageRoutineAreas',
+        hintKey: 'tasks.manageRoutineAreasHint',
+        addPlaceholderKey: 'tasks.addRoutineArea',
+        deleteConfirmKey: 'tasks.routineAreaDeleteConfirm',
+        deleteDetailKey: 'tasks.routineAreaDeleteDetail',
+        addedKey: 'tasks.routineAreaAdded',
+        renamedKey: 'tasks.routineAreaRenamed',
+        deletedKey: 'tasks.routineAreaDeleted',
+        deleteNamedKey: 'tasks.routineAreaDeleteNamed',
+        alreadyDeletedReason: 'routine_area_not_found',
+        numericKeys: true,
+      });
+    },
+  });
+}

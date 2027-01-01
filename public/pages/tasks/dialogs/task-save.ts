@@ -105,6 +105,11 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   // Without the switch (subtask, CalDAV task) the stored choice is left alone.
   const routineToggle = form.querySelector('#task-routine');
   if (routineToggle) body.is_routine = routineToggle.checked && rrule.is_recurring ? 1 : 0;
+  // Only a changed choice: sending it back untouched would overwrite another member's change.
+  const areaSelect = form.querySelector('#task-area') as HTMLSelectElement | null;
+  if (areaSelect?.dataset.changed) {
+    body.area_id = areaSelect.value ? Number(areaSelect.value) : null;
+  }
   const syncTargetField = form.querySelector('#task-sync-target');
   if (syncTargetField) body.sync_target = syncTargetField.value;
   const dueTimeRaw = form.due_time?.value || '';

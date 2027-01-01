@@ -9,7 +9,7 @@ import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.ts';
 import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail/writes.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
 import { feedbackScope, showToast } from '/utils/toast-show.ts';
-import { taskState, state } from './state.ts';
+import { taskState, taskHooks, state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS, DISPLAY_WRITE_ACTIONS, actingAsDisplay } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';
 import { loadTasks, loadTaskForEdit, loadReminderForTask } from './data.ts';
@@ -17,6 +17,7 @@ import { DOER_PANEL_PREFIX, doerPanelTaskId } from './views/card.ts';
 import { EXIT_HOLD_MS, reloadWithRowMotion } from './row-motion.ts';
 import { toggleTaskStatus, acknowledgeStatusToggle, taskSnapshot, toggleFailedSentence, completeTaskFor } from './status-toggle.ts';
 import { handleRenameSubtask, handleDeleteSubtask } from './dialogs/task-save.ts';
+import { openRoutineAreaManager } from './dialogs/tags.ts';
 import { toggleTaskSelection } from './bulk.ts';
 import { openTaskView, openTaskSheet, openTaskForm } from './master-detail.ts';
 
@@ -301,6 +302,21 @@ export function wireTaskList(container: HTMLElement) {
     const erlaubt = READ_SAFE_ACTIONS.has(action)
       || (actingAsDisplay() && DISPLAY_WRITE_ACTIONS.has(action));
     if (readOnly() && !erlaubt) return;
+
+    if (action === 'set-routine-view') {
+      const next = target.dataset.routineView === 'area' ? 'area' : 'turn';
+      if (state.routineView !== next) {
+        state.routineView = next;
+        try { localStorage.setItem('yuvomi-tasks-routine-view', next); } catch {}
+        taskHooks.renderTaskList!(container);
+      }
+      return;
+    }
+
+    if (action === 'manage-routine-areas') {
+      openRoutineAreaManager(container);
+      return;
+    }
 
     if (action === 'toggle-select') {
       toggleTaskSelection(target, container);

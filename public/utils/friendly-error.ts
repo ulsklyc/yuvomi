@@ -397,6 +397,9 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['tasks_routine_subtask', 'tasks.errorRoutine'],
   ['tasks_routine_needs_interval', 'tasks.errorRoutine'],
   ['tasks_routine_synced', 'tasks.errorRoutine'],
+  ['routine_area_exists', 'tasks.routineAreaErrorExists'],
+  ['routine_area_not_found', 'tasks.routineAreaErrorNotFound'],
+  ['routine_area_unknown', 'tasks.routineAreaErrorNotFound'],
   // Eine Serie, deren Regel eine andere App fuehrt (#2506): abgehakt wird dort.
   // Alle Wege nach 'done' erreichen ihn (Liste, Wisch, Detail, Tablett, Kanban).
   ['task_foreign_series', 'tasks.errorForeignSeries'],
@@ -760,6 +763,7 @@ export const GONE_REASONS: ReasonSet = new Set<string>([
   'budget_category_not_found',
   'budget_subcategory_not_found',
   'tasks_category_not_found',
+  'routine_area_not_found',
   'contacts_category_not_found',
   'notes_category_not_found',
   'pantry_location_not_found',

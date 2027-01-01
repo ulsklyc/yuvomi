@@ -2,6 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { beginRowFill, drawRowIcons } from '/utils/row-fill.ts';
 import { stagger, drawIconsInSightOrder } from '/utils/stagger.ts';
 import { maybeShowSwipeHint } from '/utils/swipe-row.ts';
@@ -209,6 +210,8 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false, quie
     carriers.forEach(refreshTaskHandleLabels);
   } });
   drawTaskIcons(listEl);
+  // The switch of the routines tab is drawn anew with the list; the key lets the capsule glide on.
+  attachSegmentIndicator(listEl.querySelector('.routines-bar .segmented'), { key: 'tasks-routine-view' });
   syncPaneAfterRender(listEl, orderBefore, { quiet: paneQuiet });
   stagger(listEl.querySelectorAll('.swipe-row, .kanban-card'), { host: listEl });
   updateBulkActionsBar(container);

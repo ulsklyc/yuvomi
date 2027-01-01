@@ -193,7 +193,7 @@ function isFollowupSubtasksTouched(followup: any) {
 }
 
 /** What spawnRecurrenceFollowup() copies as it is: a difference is somebody's edit. */
-const HOUSEHOLD_FIELDS = ['category', 'points', 'visibility', 'countdown', 'locked', 'is_routine'];
+const HOUSEHOLD_FIELDS = ['category', 'points', 'visibility', 'countdown', 'locked', 'is_routine', 'area_id'];
 /** Copied as well, but the app that leads a foreign series writes these too. */
 const CONTENT_FIELDS = ['title', 'description', 'priority', 'due_time', 'is_recurring', 'recurrence_rule',
   'recurrence_from_completion', 'rotation_mode'];
@@ -451,8 +451,8 @@ export function spawnRecurrenceFollowup(task: any) {
       INSERT INTO tasks (title, description, category, priority, status,
         start_date, due_date, due_time, assigned_to, created_by, is_recurring, recurrence_rule,
         points, visibility, recurrence_from_completion, countdown, locked, recurrence_origin_id,
-        target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order, is_routine)
-      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        target_caldav_account_id, target_caldav_list_url, recurrence_series_id, sort_order, is_routine, area_id)
+      VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       task.title, task.description, task.category, task.priority,
       shiftedStartDate(task.start_date, task.due_date, nextDate),
@@ -489,7 +489,8 @@ export function spawnRecurrenceFollowup(task: any) {
       // Aufgaben sind die, die man ordnet.
       task.sort_order ?? null,
       // A routine stays one from turn to turn (#1713).
-      task.is_routine ? 1 : 0
+      task.is_routine ? 1 : 0,
+      task.area_id ?? null
     );
     // Rotation: das neue Vorkommen traegt genau den einen Empfaenger, nicht die
     // kopierte Alt-Zuordnung - und der Zeiger wandert mit, damit round_robin

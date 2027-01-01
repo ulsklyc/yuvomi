@@ -6,6 +6,7 @@
 # GET /api/v1/tasks/26 200
 # GET /api/v1/tasks/26/comments 200
 # GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks/routine-areas 200
 # GET /api/v1/tasks/sync-targets 200
 # GET /api/v1/tasks/synced-lists 200
 # GET /api/v1/tasks?status=open 200
@@ -3983,6 +3984,16 @@
                     Rückt weiter, statt überfällig zu werden, und bleibt aus dem Kalender heraus.
                   </p>
                 </div>
+              </div>
+              <div class="form-group" hidden id="task-area-row">
+                <label class="label" for="task-area">
+                  Bereich
+                </label>
+                <select class="input" data-selected id="task-area" name="area_id">
+                  <option :selected value>
+                    Ohne Bereich
+                  </option>
+                </select>
               </div>
               <div class="form-group" hidden id="task-rotation-section">
                 <label class="label" for="task-rotation-mode">

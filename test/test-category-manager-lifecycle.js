@@ -667,6 +667,7 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     'pantry/dialogs/locations.ts: pantry_location_not_found',
     'shopping/dialogs/managers.ts: shopping_category_not_found',
     'shopping/dialogs/managers.ts: shopping_store_not_found',
+    'tasks/dialogs/tags.ts: routine_area_not_found',
     'tasks/dialogs/tags.ts: tasks_category_not_found',
   ]);
 });
@@ -835,7 +836,7 @@ test('without numericKeys the order of the sub rows stays the key text', async (
 
 // The shopping categories joined in #2810 (group 8): their keys are row ids too,
 // and the route reads the order as numbers.
-test('numericKeys: only the managers keyed by row ids switch it on (pantry and inventory locations, shopping categories)', async () => {
+test('numericKeys: only the managers keyed by row ids switch it on (pantry and inventory locations, shopping categories, routine areas)', async () => {
   const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
@@ -846,7 +847,7 @@ test('numericKeys: only the managers keyed by row ids switch it on (pantry and i
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);
     }
   }
-  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry/dialogs/locations.ts: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories']);
+  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry/dialogs/locations.ts: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories', 'tasks/dialogs/tags.ts: /tasks/routine-areas']);
 });
 
 // ── Icons of one's own categories (#1991) ───────────────────────────────────

@@ -539,6 +539,7 @@
         "rotation_last_position": null,
         "external_rrule": null,
         "is_routine": 0,
+        "area_id": null,
         "assigned_name": "child",
         "assigned_color": "#D97706",
         "assigned_users": [
@@ -602,6 +603,7 @@
         "rotation_last_position": null,
         "external_rrule": null,
         "is_routine": 0,
+        "area_id": null,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -653,6 +655,7 @@
         "rotation_last_position": null,
         "external_rrule": null,
         "is_routine": 0,
+        "area_id": null,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -704,6 +707,7 @@
         "rotation_last_position": null,
         "external_rrule": null,
         "is_routine": 0,
+        "area_id": null,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [
@@ -755,6 +759,7 @@
         "rotation_last_position": null,
         "external_rrule": null,
         "is_routine": 0,
+        "area_id": null,
         "assigned_name": null,
         "assigned_color": null,
         "assigned_users": [

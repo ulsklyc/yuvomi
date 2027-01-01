@@ -114,6 +114,15 @@ export function resolveTaskSyncTarget(value: any, current: any = null) {
 // gegen das validateRequest() jede Anfrage vor dem Handler prueft (#2810).
 const FALLBACK_CATEGORY = 'misc';
 
+// Its own reason, not the "gone" one of /routine-areas: a dialog must not read
+// this answer to a save as "the task is gone".
+const UNKNOWN_AREA = { error: 'Unknown routine area.', code: 400, reason: 'routine_area_unknown' };
+
+/** The schema has checked the shape (positive integer or null); this asks whether the area exists. */
+function areaExists(id: number | null): boolean {
+  return id === null || !!db.get().prepare('SELECT 1 FROM routine_areas WHERE id = ?').get(id);
+}
+
 /** Nur die Keys — für die dynamische category-Validierung. */
 function validTaskCategoryKeys() {
   return loadTaskCategories().map((c: any) => c.key);
@@ -570,6 +579,8 @@ export function registerTaskCreateRoute(router: any) {
       if (!routine.ok) return res.status(400).json(routine.refusal);
       ({ due_date, start_date } = savedTurn(routine.due_date, start_date, recurrence_rule, todayInHouseholdZone()));
     }
+    const areaId: number | null = req.body.area_id ?? null;
+    if (!areaExists(areaId)) return res.status(400).json(UNKNOWN_AREA);
     // Ohne expliziten Wert greift der Haushalt-Standard (#578) — aber nur für
     // Hauptaufgaben: Subtasks sind Checklisten-Punkte der Elternaufgabe und
     // würden den Punktewert sonst vervielfachen. Eine ausdrückliche 0 bleibt 0.
@@ -664,13 +675,13 @@ export function registerTaskCreateRoute(router: any) {
       INSERT INTO tasks
         (title, description, category, priority, status, start_date, due_date, due_time,
          assigned_to, created_by, parent_task_id, is_recurring, recurrence_rule,
-         recurrence_from_completion, points, visibility, countdown, locked, is_routine)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         recurrence_from_completion, points, visibility, countdown, locked, is_routine, area_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
         title.trim(), description, category, priority, status,
         start_date, due_date, due_time, firstUid, req.authUserId || req.session.userId, parent_task_id,
         is_recurring ? 1 : 0, recurrence_rule, recurrence_from_completion ? 1 : 0, points, visibility,
-        countdown ? 1 : 0, req.body.locked ? 1 : 0, isRoutine ? 1 : 0
+        countdown ? 1 : 0, req.body.locked ? 1 : 0, isRoutine ? 1 : 0, areaId
       );
       setAssignments(db.get(), result.lastInsertRowid, userIds);
       if (rotationIn.mode !== undefined || rotationIn.pool !== undefined) {
@@ -796,6 +807,9 @@ export function registerTaskUpdateRoute(router: any) {
       if (!routine.ok) return res.status(400).json(routine.refusal);
       ({ due_date, start_date } = resavedTurn(task, routine.due_date, start_date, recurrence_rule, req.body.start_date !== undefined));
     }
+    // Omitted keeps the area: an older client does not know the field.
+    const areaId: number | null = req.body.area_id === undefined ? task.area_id ?? null : req.body.area_id;
+    if (req.body.area_id !== undefined && !areaExists(areaId)) return res.status(400).json(UNKNOWN_AREA);
 
     // `status: 'archived'` aus einem Bestandsclient legt ab, statt den Status zu
     // überschreiben (#688). Das Statusfeld selbst kennt den Wert nicht mehr.
@@ -879,6 +893,7 @@ export function registerTaskUpdateRoute(router: any) {
         recurrence_from_completion: recurrence_from_completion ? 1 : 0,
         countdown: countdown ? 1 : 0, points, visibility,
         is_routine: isRoutine ? 1 : 0,
+        area_id: areaId,
       };
       // Die Beschreibung auf BEIDEN Seiten so gelesen, wie normalizeBlankTaskFields
       // die gesendete liest (getrimmt, leer -> NULL). Ein alter Schreibweg liess
@@ -969,13 +984,13 @@ export function registerTaskUpdateRoute(router: any) {
         title = ?, description = ?, category = ?, priority = ?,
         status = ?, start_date = ?, due_date = ?, due_time = ?, assigned_to = ?,
         is_recurring = ?, recurrence_rule = ?, recurrence_from_completion = ?,
-        points = ?, visibility = ?, countdown = ?, locked = ?, is_routine = ?,
+        points = ?, visibility = ?, countdown = ?, locked = ?, is_routine = ?, area_id = ?,
         sort_order = CASE WHEN category = ? THEN sort_order ELSE NULL END
       WHERE id = ?
     `).run(title.trim(), description, category, priority,
              status, start_date, due_date, due_time, firstUid,
              is_recurring ? 1 : 0, recurrence_rule, recurrence_from_completion ? 1 : 0,
-             points, visibility, countdown ? 1 : 0, locked, isRoutine ? 1 : 0,
+             points, visibility, countdown ? 1 : 0, locked, isRoutine ? 1 : 0, areaId,
              // Der Rang gilt in der alten Nachbarschaft, nicht in der neuen: die
              // Aufgabe landete sonst an einem beliebigen Platz einer Liste, die
              // jemand anderes geordnet hat, meist gleichauf mit der, die diese
