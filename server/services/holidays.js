@@ -1192,8 +1192,9 @@ function mergeOverlappingByName(rows) {
  * @param {string} to   YYYY-MM-DD
  * @returns {Array<{id: any, type: any, start_date: any, end_date: any, name: any, color: string | null, regions?: string[]}>}
  */
-function getForRange(database, from, to) {
-  const regions    = getConfiguredRegions(database);
+function getForRange(database, from, to, { primaryOnly = false } = {}) {
+  // `primaryOnly`: the household's own region, not the ones it only shows (schedule plan pauses).
+  const regions    = getConfiguredRegions(database).filter((region) => !primaryOnly || region.isPrimary);
   const showPublic = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
   const showSchool = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
   const pubColor   = database.prepare("SELECT value FROM sync_config WHERE key='holiday_public_color'").get()?.value ?? '#FF3B30';

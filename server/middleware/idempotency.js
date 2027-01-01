@@ -16,8 +16,8 @@
  * dagegen selbst eine Falle - der nächste Aufrufer probiert sie beim zweiten
  * und bekommt stillschweigend seine Dublette.
  *
- * NUR POST. PUT und DELETE sind per HTTP-Definition schon idempotent, GET ist
- * folgenlos. PATCH bleibt bewusst draußen: dort ist die Wiederholung fachlich
+ * NUR POST. PUT und DELETE sind per HTTP-Definition schon idempotent (Ausnahme:
+ * addsRowsByPut()), GET ist folgenlos. PATCH bleibt bewusst draußen: dort ist die Wiederholung fachlich
  * mehrdeutig (ein „setze auf X" ist idempotent, ein „erhöhe um 1" nicht), und
  * eine halbe Zusage ist schlechter als keine.
  *
@@ -43,6 +43,16 @@ const TTL_HOURS = 24;
  *  während der Ausführung gestorben). Ohne sie bliebe der Schlüssel bis zum
  *  Ablauf der TTL blockiert und der Aufrufer käme nie wieder durch. */
 const IN_FLIGHT_TIMEOUT_SECONDS = 60;
+
+/**
+ * PUT /schedule/days/:dateKey adds extra shifts, so unlike other PUTs a repeat
+ * of it is not harmless.
+ * @param {any} req
+ */
+function addsRowsByPut(req) {
+  // Express takes any case and a trailing slash, so this does too.
+  return req.method === 'PUT' && /^\/schedule\/days\/[^/]+\/?$/i.test(req.path);
+}
 
 /**
  * Kanonische Serialisierung für den Fingerabdruck.
@@ -266,7 +276,7 @@ function idempotencyMiddleware(req, res, next) {
   // `undefined` heisst „kein Header" - ein LEERER Header dagegen ist ein
   // Aufrufer, der Retry-Sicherheit zu haben glaubt und keine bekaeme. Der wird
   // abgewiesen statt still durchgewunken.
-  if (key === undefined || req.method !== 'POST') return next();
+  if (key === undefined || !(req.method === 'POST' || addsRowsByPut(req))) return next();
 
   const trimmed = normalizeIdempotencyKey(key);
   if (trimmed === null) return res.status(400).json({ ...INVALID_KEY_BODY });

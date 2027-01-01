@@ -51,6 +51,7 @@ function overlayMeta(entry) {
 function buildVEvent(entry, dtstamp, feedZone) {
   const type = entry.shift_type;
   const summary = type.short_code ? `${type.short_code} · ${type.name}` : type.name;
+  const lesson = entry.source === 'plan' ? entry.lesson : null;
   const lines = [
     'BEGIN:VEVENT',
     // Ein Override bleibt bei hoechstens einem Eintrag je (Nutzer, Tag), der
@@ -61,7 +62,8 @@ function buildVEvent(entry, dtstamp, feedZone) {
     // Ohne das traegen zwei VEVENTs desselben Tages dieselbe UID, und ein
     // Kalender-Client (Google/Apple/Outlook) dedupliziert per RFC 5545
     // danach: eine der beiden Schichten verschwaende beim Abonnenten spurlos.
-    `UID:schedule-entry-${entry.user_id}-${entry.date_key}${entry.source === 'extra' ? `-extra-${entry.extra_id}` : entry.source === 'pattern' ? `-pattern-${entry.pattern_day_id}` : ''}@yuvomi`,
+    // A lesson carries its plan item id, which a plan save keeps.
+    `UID:schedule-entry-${entry.user_id}-${entry.date_key}${entry.source === 'extra' ? `-extra-${entry.extra_id}` : entry.source === 'pattern' ? `-pattern-${entry.pattern_day_id}` : lesson ? `-plan-${entry.plan_item_id}` : ''}@yuvomi`,
     `DTSTAMP:${dtstamp}`,
   ];
   // Ein Schichttyp ohne Zeiten (z.B. Urlaub, Krank) ist ein GANZTAGS-Eintrag,
@@ -87,7 +89,8 @@ function buildVEvent(entry, dtstamp, feedZone) {
     );
   }
   lines.push(`SUMMARY:${escapeICSText(summary)}`);
-  const description = overlayMeta(entry);
+  if (lesson?.room) lines.push(`LOCATION:${escapeICSText(lesson.room)}`);
+  const description = lesson ? [lesson.teacher, lesson.label, entry.note].filter(Boolean).join(' · ') : overlayMeta(entry);
   if (description) lines.push(`DESCRIPTION:${escapeICSText(description)}`);
   lines.push('END:VEVENT');
   return lines.map(foldLine);
@@ -112,7 +115,7 @@ function buildScheduleFeed(conn, userId, now = new Date()) {
   const from = shiftDateKey(today, -FEED_PAST_DAYS);
   const to = shiftDateKey(today, FEED_FUTURE_DAYS);
   const { entries } = scheduleData(conn, from, to, userId);
-  const timedEntries = entries.filter((entry) => entry.shift_type && entry.shift_type.start_time && entry.shift_type.end_time);
+  const timedEntries = entries.filter((entry) => !entry.cancelled && entry.shift_type?.start_time && entry.shift_type?.end_time);
 
   // Gleiche Verankerung wie der Kalender-Feed (#818, ics-export.js): naive
   // Wanduhrzeit bekommt die Haushaltszone statt floating/UTC-per-Client-Rauten.
@@ -136,7 +139,8 @@ function buildScheduleFeed(conn, userId, now = new Date()) {
   // Freie Tage bleiben aussen vor - ein Feed voller "nichts los" waere Rauschen
   // im abonnierten Kalender, den Zweck (die Schichten sehen) verfehlte er.
   for (const entry of entries) {
-    if (!entry.shift_type) continue;
+    // A cancelled lesson leaves the subscribed calendar.
+    if (!entry.shift_type || entry.cancelled) continue;
     out.push(...buildVEvent(entry, dtstamp, feedZone));
   }
   out.push('END:VCALENDAR');

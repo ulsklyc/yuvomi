@@ -136,6 +136,8 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'schedule_overrides.user_id',
   'schedule_extra_shifts.user_id',
   'schedule_reminder_entries.user_id',
+  'schedule_plans.user_id',
+  'schedule_subjects.user_id',
   'waste_reminder_settings.user_id',
   'waste_reminder_entries.user_id',
   // The status somebody sets for themselves; one row, always with an end (#1591).
