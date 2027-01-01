@@ -300,6 +300,8 @@ const PLURAL_EXCEPTIONS = {
   'recipes.stockInStock': 'PARENTHETICAL',
   'recipes.stockOutOfStock': 'PARENTHETICAL',
   'recipes.stockUnknown': 'PARENTHETICAL',
+  // #1760: "Further contacts not shown: 3" - label, colon, number.
+  'settings.cardavWriteFailedMore': 'PARENTHETICAL',
   'settings.appleRemovalRefused': 'PARENTHETICAL', // Neutral count after the label.
   'documents.paperless.tags.selection': 'PARENTHETICAL', // Neutral count after the label.
 

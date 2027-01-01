@@ -2623,6 +2623,9 @@ Primary key: `(note_id, category_id)`.
 | carddav_uid | TEXT | CardDAV UID from server, nullable |
 | carddav_addressbook_url | TEXT | Source addressbook URL, nullable |
 | carddav_origin | TEXT | `remote` \| `merged`, nullable (migration v89) — how the CardDAV link came about; drives what a server-side deletion does: only a `remote` contact without `family_user_id` is deleted, every other one stays as a local contact |
+| carddav_dirty | TEXT | nullable (migration v336): JSON of the written fields as they were before the first edit not yet written. Never in an API answer |
+| carddav_write_attempts | INTEGER | NOT NULL DEFAULT 0 (migration v336) |
+| carddav_write_error | TEXT | nullable (migration v336): `conflict`, `gone`, `ambiguous`, `unsupported`, `refused` or `unreachable` |
 
 Index: UNIQUE on `(carddav_account_id, carddav_addressbook_url, carddav_uid)` WHERE `carddav_uid IS NOT NULL`
 
@@ -2675,6 +2678,32 @@ opposite would destroy user data on the first sync after the update. The same gu
 prune apply: an addressbook that returns nothing at all, or whose fetch fails, or that contains a
 single unparsable vCard, suspends deletion entirely and logs a warning — an incomplete list of UIDs
 must never be read as "everything else was deleted".
+
+**Writing edits back (migration v336, first step of #1760):** off by default, switched on per
+address book by an admin (`PUT /api/v1/contacts/cardav/addressbooks/:id/write-back`). While it is on,
+`PUT /api/v1/contacts/:id` on a `remote` contact without `family_user_id` marks the contact with what
+it held before the edit (`carddav_dirty`), answers, and then writes; every CardDAV sync repeats what
+still waits, before it reads. Who may edit a contact may thereby change the card, API tokens with
+`contacts:write` included.
+
+- Written: name (`N`, `FN`), phone numbers, e-mail addresses, birthday, notes. Not written: postal
+  addresses, category, the label of an existing number or address, photo, organisation, and anything
+  Yuvomi does not model. Deletions, contacts created in Yuvomi and `merged` contacts are not written.
+- The card is found by its UID, fetched in the same run and patched as text
+  (`server/utils/vcard-patch.ts`): a line that was not edited comes back byte for byte. The PUT sends
+  `If-Match` with that fetch's ETag; without an ETag nothing is written. `REV` is set if the card has one.
+- sabre/dav (Nextcloud) converts a card on GET to the version `Accept` names. The stored version is
+  read first (PROPFIND `address-data`) and asked for, so that a 4.0 card is not written back as 3.0.
+- Per field, the server must still hold what Yuvomi held before the edit (or already the new value).
+  Otherwise it is a conflict: that field is not written, the others are, and the contact is named on
+  the account. Edits made before the switch went on are never sent.
+- vCard 2.1, quoted-printable values, bytes that are not UTF-8 and several cards in one object are not
+  written.
+- Retries follow the CalDAV outbound (`davFailureAction`): a refusal of the account or server (401,
+  403, 429, 5xx, no answer) waits, anything else counts towards five attempts. While an edit waits,
+  the sync leaves that contact alone. A card the server no longer has is not created again.
+- Switching off, disabling the address book, removing the account or changing its server or user
+  forgets what waits.
 
 **Email addresses of a linked contact:** a contact with `family_user_id` is a person's account, and
 its addresses (`contacts.email` and every `contact_emails.value`) lead to that account: the password
@@ -2812,6 +2841,7 @@ Per-account addressbook enable/disable state for CardDAV accounts.
 | addressbook_url | TEXT | CardDAV addressbook URL from provider, NOT NULL |
 | addressbook_name | TEXT | Display name from provider, NOT NULL |
 | enabled | INTEGER | 0/1 (default 1), controls sync for this addressbook |
+| write_back | INTEGER | 0/1 (default 0, migration v336), write contact edits back to this addressbook |
 | created_at | TEXT | ISO 8601 |
 | last_error | TEXT | nullable (migration v93) — why this addressbook failed in the last run, so the UI can mark the row that caused it. `NULL` means it synced cleanly |
 | UNIQUE | | (account_id, addressbook_url) |

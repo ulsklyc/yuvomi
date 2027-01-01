@@ -402,7 +402,33 @@ test('contacts: the card says how the account stands, and the address books unfo
 test('contacts: an address book shows its address only where the name does not tell it apart', async () => {
   await openContacts([DAV], [{ ...CLUB }, { ...CLUB, id: 23, url: 'https://card.test/c/', name: 'verein ' }, { ...CLUB, id: 24, url: 'https://card.test/d/', name: null }, { ...BOOK, enabled: 0 }]);
   assert.deepEqual(await texts(`${CARD} .caldav-calendar-name`), ['Vereinhttps://card.test/b/', 'verein https://card.test/c/', 'https://card.test/d/https://card.test/d/', 'Privat <i>']);
-  assert.equal((await sheet.see(`${CARD} .caldav-calendars-list label:last-of-type .caldav-calendar-name`)).attrs.title, 'Privat <i>\nhttps://card.test/a/');
+  // The write-back switch is a label of its own after each book.
+  assert.equal((await sheet.see(`${CARD} .caldav-calendars-list label:nth-last-of-type(2) .caldav-calendar-name`)).attrs.title, 'Privat <i>\nhttps://card.test/a/');
+});
+
+test('contacts: write-back is off, asks before it goes on and needs a synced book', async () => {
+  await openContacts([DAV], [BOOK, CLUB]);
+  const boxes = () => sheet.page.$$eval(`${CARD} .cardav-write-back-checkbox`, (all) => all.map((box) => {
+    const { checked, disabled } = /** @type {HTMLInputElement} */ (box);
+    return [checked, disabled];
+  }));
+  const first = `${CARD} .cardav-write-back-checkbox[data-addressbook="21"]`;
+  assert.deepEqual(await boxes(), [[false, false], [false, true]]);
+  await sheet.click(`${CARD} .settings-disclosure button`);
+  await sheet.click(first);
+  await sheet.until('it asks', () => document.querySelector('dialog[open] #confirm-modal-ok'));
+  await sheet.click('dialog[open] #confirm-modal-cancel');
+  await sheet.until('the question is gone', () => !document.querySelector('dialog[open]'));
+  assert.deepEqual(sheet.takeWrites(), [], 'no yes, nothing is switched on');
+  assert.deepEqual(await boxes(), [[false, false], [false, true]]);
+
+  sheet.answer('PUT /contacts/cardav/addressbooks/21/write-back', { data: { updated: true, writeBack: true } });
+  await sheet.click(first);
+  await sheet.until('it asks', () => document.querySelector('dialog[open] #confirm-modal-ok'));
+  await sheet.click('dialog[open] #confirm-modal-ok');
+  await savedToast('settings.cardavWriteBackOn');
+  assert.deepEqual(sheet.takeWrites().map(({ path, body }) => [path, body]), [['/contacts/cardav/addressbooks/21/write-back', { enabled: true }]]);
+  assert.deepEqual(await boxes(), [[true, false], [false, true]]);
 });
 
 test('contacts: a tick saves at once, card and count follow; the bulk buttons change only what differs', async () => {

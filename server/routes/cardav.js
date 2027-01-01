@@ -260,7 +260,7 @@ router.get('/accounts/:id/addressbooks', validateRequest(), async (req, res) => 
 
     const addressbooks = db.get().prepare(`
       SELECT id, addressbook_url as url, addressbook_name as name, enabled,
-             last_error as lastError
+             write_back as writeBack, last_error as lastError
       FROM carddav_addressbook_selection
       WHERE account_id = ?
       ORDER BY addressbook_name
@@ -292,7 +292,7 @@ router.post('/accounts/:id/addressbooks/refresh', validateRequest(), async (req,
 
     const addressbooks = db.get().prepare(`
       SELECT id, addressbook_url as url, addressbook_name as name, enabled,
-             last_error as lastError
+             write_back as writeBack, last_error as lastError
       FROM carddav_addressbook_selection
       WHERE account_id = ?
       ORDER BY addressbook_name
@@ -335,6 +335,27 @@ router.put('/addressbooks/:id', validateRequest(), async (req, res) => {
     res.json({ data: { updated: true, enabled } });
   } catch (err) {
     log.error('Error toggling addressbook:', err);
+    fail(res, 500, 'internal', 'Internal error');
+  }
+});
+
+/**
+ * PUT /api/v1/contacts/cardav/addressbooks/:id/write-back
+ * Write edits of this address book's contacts back to it, or stop (#1760).
+ * Body: { enabled: boolean }
+ * Response: { data: { updated: true, writeBack: boolean } }
+ */
+router.put('/addressbooks/:id/write-back', validateRequest(), async (/** @type {any} */ req, /** @type {any} */ res) => {
+  try {
+    const id = pathId(req);
+    if (!id || id < 1) return fail(res, 400, 'invalid_id', 'Invalid ID');
+
+    const enabled = req.body.enabled;
+    if (!CardDAVSync.setWriteBack(db.get(), id, enabled)) return fail(res, 404, 'addressbook_not_found', 'Addressbook not found');
+
+    res.json({ data: { updated: true, writeBack: enabled } });
+  } catch (err) {
+    log.error('Error switching write-back:', err);
     fail(res, 500, 'internal', 'Internal error');
   }
 });

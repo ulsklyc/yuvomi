@@ -172,6 +172,10 @@ Betreiber daraus resultieren.
   im Haushalt sehen. Private Termine und solche nur für Zugewiesene bleiben in
   Yuvomi. Ein Termin, der schon in iCloud liegt, bleibt dort, auch wenn du ihn
   später einschränkst; das Terminformular bietet an, ihn dort zu entfernen.
+- **Kontakte zurückschreiben:** standardmäßig aus. Schaltet ein Admin es für
+  ein Adressbuch ein, werden geänderte Namen, Telefonnummern, E-Mail-Adressen,
+  Geburtstage und Notizen der Kontakte aus diesem Adressbuch dorthin
+  geschrieben, und nur dorthin.
 - **Drittland-Bewertung — abhängig vom Anbieter:**
   | Anbieter | Standort | Bewertung |
   |---|---|---|
