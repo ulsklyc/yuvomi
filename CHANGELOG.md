@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Health: attach documents to a lab entry** (#2885). A lab report can now carry its own source
+  paper - a lab report, discharge summary, imaging report or prescription, as photo or PDF -
+  attached through the existing Documents module, so every charted value has its document one tap
+  away. Categorize, search and folder it like any other document; `POST` and `PATCH
+  /api/v1/health/labs{,/{id}}` accept `attachment_document_ids`. Reading an entry's OCR value, unit
+  and reference range from the attached report is deferred (docs/SCOPE.md section 3).
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

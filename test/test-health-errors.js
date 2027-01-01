@@ -613,7 +613,10 @@ const ERFOLGSWEGE = [
   }), '#vital-form'],
   ['Dosis-Eintrag', () => dialog(() => page.openMedLogModal(4), { '#medlog-status': { value: 'skipped' } }), '#medlog-form'],
   ['Medikament', () => dialog(() => page.openMedModal(null), { '#med-name': { value: 'Ibuprofen' } }), '#med-form'],
-  ['Befund', () => dialog(() => page.openLabModal(null), { '#lab-date': { value: '2026-01-05' } }), '#lab-form'],
+  // '[data-doc-attach]': null - dieser Stub bildet kein verschachteltes DOM
+  // nach (#2885); das Beleg-Feld bleibt hier aussen vor, es ist nicht Ziel
+  // dieses Tests.
+  ['Befund', () => dialog(() => page.openLabModal(null), { '#lab-date': { value: '2026-01-05' }, '[data-doc-attach]': null }), '#lab-form'],
   ['Aktivitaet', () => dialog(() => page.openActivityModal(null), {
     '#activity-type': { value: 'walk' }, '#activity-performed-at': { value: '2026-01-05T08:00' },
   }), '#activity-form'],

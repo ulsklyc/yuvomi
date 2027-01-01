@@ -132,6 +132,8 @@ export interface LabReportRow {
   note: string | null;
   visibility: Visibility;
   results: LabResultRow[];
+  /** A document attached to the report; null without the right to read documents (#1358). */
+  attachments?: { document_id?: number | null; name?: string | null; original_name?: string | null }[] | null;
 }
 
 /** A training (health_activities). */

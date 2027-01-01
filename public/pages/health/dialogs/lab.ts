@@ -27,6 +27,7 @@ import { scheduleUndoableDelete } from '/utils/undo-delete.ts';
 import { commitRowOfContainer, deleteContainer, markPendingDelete, pendingDeletes } from '../undo-delete.ts';
 import { redrawKeepingInput } from './keep-input.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.ts';
 
 // --------------------------------------------------------
 // Befund-Modal (Kopf-Felder + Analyt-Editor)
@@ -77,6 +78,8 @@ export function openLabModal(report: LabReportRow | null) {
             <div id="lab-results-editor"></div>
           </div>
 
+          ${renderDocumentAttachField({ attachments: report?.attachments || [] })}
+
           ${disclaimerMarkup(true)}
           <div class="modal-panel__footer modal-panel__footer--plain">
             ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="lab-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
@@ -85,16 +88,20 @@ export function openLabModal(report: LabReportRow | null) {
           </div>
         </form>`);
     },
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       renderResultEditor(panel, report);
+      const attachments = bindDocumentAttachField(panel, {
+        category: 'medical',
+        visibility: () => panel.querySelector<HTMLSelectElement>('#lab-visibility')?.value || 'private',
+      });
       if (window.lucide) window.lucide.createIcons({ el: panel });
 
       panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
       panel.querySelector('[data-action="lab-delete"]')?.addEventListener('click', () => deleteLabReport(report));
 
-      panel.querySelector('#lab-form').addEventListener('submit', async (e: Event) => {
+      panel.querySelector<HTMLFormElement>('#lab-form')!.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
-        const submitBtn = panel.querySelector('[type="submit"]');
+        const submitBtn = panel.querySelector<HTMLButtonElement>('[type="submit"]')!;
         // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
         // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
         // melden sich am Feld - in der Stimme der App (constraintErrors).
@@ -106,6 +113,7 @@ export function openLabModal(report: LabReportRow | null) {
         }
         submitBtn.disabled = true;
         try {
+          if (attachments) (body as Record<string, unknown>).attachment_document_ids = await attachments.commit();
           if (isEdit) {
             await api.patch(`/health/labs/${report!.id}`, body);
           } else {

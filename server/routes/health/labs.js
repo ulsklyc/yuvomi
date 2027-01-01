@@ -16,8 +16,15 @@ import {
 } from './helpers.js';
 import { careAwareClause, readableClause, writableChild, writableClause } from '../../authorize/index.ts';
 import { validateRequest } from '../../api/validate-request.ts';
+import {
+  assertDocumentLinkTargetsAvailable, documentLinksFor, documentLinksOf, documentViewer,
+  loadDocumentLinks, replaceDocumentLinks, sendDocumentLinkRefusal,
+} from '../../services/document-links.js';
 
 const router = express.Router();
+
+// Belege folgen dem Dokumentenrecht, nicht dem Laborbefund (#1358, #2885).
+const DOCS = { table: 'health_lab_report_documents', ownerColumn: 'report_id', extraColumns: undefined };
 
 /** Lädt einen Laborbefund, wenn der Betrachter ihn lesen darf; sonst null. */
 function reportForRead(reportId, viewer) {
@@ -53,8 +60,24 @@ export function listLabReports(viewer, query) {
   return db.get().prepare(sql).all(...params).map(attachResults);
 }
 
+/**
+ * Adds `attachments` to a batch of `listLabReports()` rows; also read by
+ * GET /summary (summary.ts), which reads `listLabReports()` itself and must
+ * answer the same as GET /labs for the same viewer (#2360).
+ * @param {any[]} reports
+ * @param {any} req
+ */
+export function withLabAttachments(reports, req) {
+  const docViewer = documentViewer(req);
+  const byReport = loadDocumentLinks(db.get(), {
+    ...DOCS, ownerIds: reports.map((/** @type {any} */ r) => r.id), viewer: docViewer,
+  });
+  return reports.map((/** @type {any} */ r) => ({ ...r, attachments: documentLinksOf(byReport, r.id, docViewer) }));
+}
+
 router.get('/labs', validateRequest(), (req, res) => {
-  res.json({ data: listLabReports(viewerId(req), req.query) });
+  const reports = listLabReports(viewerId(req), req.query);
+  res.json({ data: withLabAttachments(reports, req) });
 });
 
 // GET /labs/:id
@@ -65,7 +88,9 @@ router.get('/labs/:id', validateRequest(), (req, res) => {
 
   const report = reportForRead(id, viewer);
   if (!report) return res.status(404).json({ error: 'Lab report not found.', code: 404, reason: 'health_lab_report_not_found' });
-  res.json({ data: attachResults(report) });
+  res.json({
+    data: { ...attachResults(report), attachments: documentLinksFor(db.get(), { ...DOCS, ownerId: report.id, viewer: documentViewer(req) }) },
+  });
 });
 
 /**
@@ -99,7 +124,7 @@ function validateResult(raw) {
   };
 }
 
-// POST /labs  (body: report_date, lab_name?, note?, visibility?, results?[])
+// POST /labs  (body: report_date, lab_name?, note?, visibility?, results?[], attachment_document_ids?[])
 router.post('/labs', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
   const b = req.body || {};
@@ -124,27 +149,42 @@ router.post('/labs', validateRequest(), (req, res) => {
   const owner = resolveOwner(req, viewer);
   if (owner.error) return res.status(owner.status).json({ error: owner.error, code: owner.status });
 
-  const insertReport = db.get().prepare(`
-    INSERT INTO health_lab_reports (user_id, report_date, lab_name, note, visibility)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  const insertResult = db.get().prepare(`
-    INSERT INTO health_lab_results (report_id, analyte, value_num, unit, ref_low, ref_high, flag)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
+  try {
+    assertDocumentLinkTargetsAvailable(db.get(), b.attachment_document_ids, documentViewer(req));
 
-  const reportId = withTx(db.get(), () => {
-    const rep = insertReport.run(owner.ownerId, reportDate.value, labName.value, note.value,
-      b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, 'labs'));
-    const reportId = rep.lastInsertRowid;
-    for (const r of preparedResults) {
-      insertResult.run(reportId, r.analyte, r.value_num, r.unit, r.ref_low, r.ref_high, r.flag);
-    }
-    return reportId;
-  });
+    const insertReport = db.get().prepare(`
+      INSERT INTO health_lab_reports (user_id, report_date, lab_name, note, visibility)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    const insertResult = db.get().prepare(`
+      INSERT INTO health_lab_results (report_id, analyte, value_num, unit, ref_low, ref_high, flag)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `);
 
-  const report = attachResults(db.get().prepare('SELECT * FROM health_lab_reports WHERE id = ?').get(reportId));
-  res.status(201).json({ data: report });
+    const reportId = withTx(db.get(), () => {
+      const rep = insertReport.run(owner.ownerId, reportDate.value, labName.value, note.value,
+        b.visibility || defaultVisibilityFor(db.get(), owner.ownerId, 'labs'));
+      const reportId = rep.lastInsertRowid;
+      for (const r of preparedResults) {
+        insertResult.run(reportId, r.analyte, r.value_num, r.unit, r.ref_low, r.ref_high, r.flag);
+      }
+      return reportId;
+    });
+
+    // Belege sind optional, deshalb erst nach dem Insert - ein unbekanntes
+    // Dokument darf den Laborbefund nicht scheitern lassen.
+    replaceDocumentLinks(db.get(), {
+      ...DOCS, ownerId: reportId, documentIds: b.attachment_document_ids, viewer: documentViewer(req),
+    });
+
+    const report = attachResults(db.get().prepare('SELECT * FROM health_lab_reports WHERE id = ?').get(reportId));
+    res.status(201).json({
+      data: { ...report, attachments: documentLinksFor(db.get(), { ...DOCS, ownerId: reportId, viewer: documentViewer(req) }) },
+    });
+  } catch (err) {
+    if (sendDocumentLinkRefusal(res, err)) return;
+    throw err;
+  }
 });
 
 // PATCH /labs/:id  (Kopf-Felder; Analyten via nested endpoints)
@@ -169,8 +209,29 @@ router.patch('/labs/:id', validateRequest(), (req, res) => {
   const errors = v.collectErrors(checks);
   if (errors.length) return badRequest(res, errors);
 
-  applyUpdate('health_lab_reports', id, fields);
-  res.json({ data: attachResults(db.get().prepare('SELECT * FROM health_lab_reports WHERE id = ?').get(id)) });
+  try {
+    if (b.attachment_document_ids !== undefined) {
+      assertDocumentLinkTargetsAvailable(db.get(), b.attachment_document_ids, documentViewer(req));
+    }
+
+    applyUpdate('health_lab_reports', id, fields);
+
+    if (b.attachment_document_ids !== undefined) {
+      replaceDocumentLinks(db.get(), {
+        ...DOCS, ownerId: id, documentIds: b.attachment_document_ids, viewer: documentViewer(req),
+      });
+    }
+
+    res.json({
+      data: {
+        ...attachResults(db.get().prepare('SELECT * FROM health_lab_reports WHERE id = ?').get(id)),
+        attachments: documentLinksFor(db.get(), { ...DOCS, ownerId: id, viewer: documentViewer(req) }),
+      },
+    });
+  } catch (err) {
+    if (sendDocumentLinkRefusal(res, err)) return;
+    throw err;
+  }
 });
 
 // DELETE /labs/:id

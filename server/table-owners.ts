@@ -128,6 +128,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   health_fasting_settings: 'health',
   health_fasts: 'health',
   health_feed_state: 'health',
+  health_lab_report_documents: 'health',
   health_lab_reports: 'health',
   health_lab_results: 'health',
   health_nutrition_entries: 'health',

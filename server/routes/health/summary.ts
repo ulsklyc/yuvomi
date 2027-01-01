@@ -18,7 +18,7 @@ import { listMedications } from './medications.js';
 import { listCyclePeriods, listCycleLogs, readCycleSettings } from './cycle.js';
 import { readableFastingState } from './fasting.js';
 import { listPreventionDue } from './prevention.js';
-import { listLabReports } from './labs.js';
+import { listLabReports, withLabAttachments } from './labs.js';
 import { listActivities } from './activities.js';
 import { readNutritionToday } from './nutrition.js';
 
@@ -50,7 +50,7 @@ const DEFAULT_READERS: SummaryReaders = {
   cycle_settings: ({ viewer }) => readCycleSettings(viewer),
   fasting: ({ req }) => readableFastingState(req),
   prevention_due: ({ viewer, person }) => listPreventionDue(viewer, person),
-  labs: ({ viewer, person }) => listLabReports(viewer, person),
+  labs: ({ viewer, person, req }) => withLabAttachments(listLabReports(viewer, person), req),
   activities: ({ viewer, person }) => listActivities(viewer, person),
   nutrition: ({ viewer, person }) => readNutritionToday(viewer, person),
 };

@@ -8,7 +8,7 @@ import {
 } from '../../services/health-fields.js';
 import { BASAL_TEMP_UNITS, CERVIX_MUCUS_VALUES, CONTRACEPTION_VALUES, FLOW_VALUES, INTENSITY_LEVELS, INTIMACY_VALUES, MOOD_VALUES, TEST_RESULT_VALUES } from '../../../public/shared/health-cycle/vocabulary.ts';
 import { VITAL_UNITS } from '../../../public/shared/vital-units.ts';
-import { MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
+import { MAX_ATTACHMENTS, MAX_KEYS, MAX_LAB_RESULTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
 // Bausteine der Anfrage-Schemata (#2810, Gruppe 6). Die Wertelisten und
@@ -179,6 +179,19 @@ const MED_ID = pathId('Medication');
 const SCHEDULE_ID = pathId('Intake schedule');
 const LOG_ID = pathId('Dose-log entry');
 const LAB_ID = pathId('Lab report');
+/**
+ * `attachment_document_ids` on a lab report: documents of the Documents module linked as the
+ * report's source paper (#2885).
+ * @param {boolean} create
+ */
+const LAB_ATTACHMENT_IDS = (create) => ({
+  type: 'array',
+  maxItems: MAX_ATTACHMENTS,
+  items: { type: 'integer' },
+  description: create
+    ? 'Documents of the Documents module to link (lab reports, discharge summaries, imaging reports, prescriptions). Left out: none. Not `null`.'
+    : 'Replaces the document links; `[]` removes them all. Left out: untouched. Not `null`.',
+});
 const RESULT_ID = pathId('Analyte result');
 const ACTIVITY_ID = pathId('Activity');
 const FAST_ID = pathId('Fasting record');
@@ -619,11 +632,11 @@ function healthRecordPaths() {
     },
     '/api/v1/health/labs': {
       get: checked({ summary: 'List lab reports (with results)', tag: 'Health', params: [PERSON_QUERY, ...boundQueries('report_date')], description: 'Scoped to the viewer.' }),
-      post: checked({ summary: 'Create a lab report with analyte results', tag: 'Health', stateChanging: true, requestBody: body({ required: ['report_date'], properties: { report_date: DAY, lab_name: text(MAX_TITLE, 'The laboratory; `null` or `""` means none.'), note: NOTE, visibility: VISIBILITY, results: { type: ['array', 'null'], maxItems: MAX_LAB_RESULTS, items: { type: 'object', required: ['analyte'], properties: resultFields() }, description: 'Analyte results written with the report, all or nothing. Until #2810 a value that was not a list was dropped silently.' }, user_id: OWNER } }) }),
+      post: checked({ summary: 'Create a lab report with analyte results', tag: 'Health', stateChanging: true, requestBody: body({ required: ['report_date'], properties: { report_date: DAY, lab_name: text(MAX_TITLE, 'The laboratory; `null` or `""` means none.'), note: NOTE, visibility: VISIBILITY, results: { type: ['array', 'null'], maxItems: MAX_LAB_RESULTS, items: { type: 'object', required: ['analyte'], properties: resultFields() }, description: 'Analyte results written with the report, all or nothing. Until #2810 a value that was not a list was dropped silently.' }, attachment_document_ids: LAB_ATTACHMENT_IDS(true), user_id: OWNER } }) }),
     },
     '/api/v1/health/labs/{id}': {
       get: checked({ summary: 'Get a lab report (with results)', tag: 'Health', params: [LAB_ID] }),
-      patch: checked({ summary: 'Update lab report header fields', tag: 'Health', params: [LAB_ID], stateChanging: true, requestBody: body({ properties: { report_date: DAY, lab_name: text(MAX_TITLE, 'The laboratory; `null` or `""` clears it.'), note: NOTE, visibility: VISIBILITY } }), description: PARTIAL }),
+      patch: checked({ summary: 'Update lab report header fields', tag: 'Health', params: [LAB_ID], stateChanging: true, requestBody: body({ properties: { report_date: DAY, lab_name: text(MAX_TITLE, 'The laboratory; `null` or `""` clears it.'), note: NOTE, visibility: VISIBILITY, attachment_document_ids: LAB_ATTACHMENT_IDS(false) } }), description: PARTIAL }),
       delete: checked({ summary: 'Delete a lab report', tag: 'Health', params: [LAB_ID], stateChanging: true }),
     },
     '/api/v1/health/labs/{id}/results': {

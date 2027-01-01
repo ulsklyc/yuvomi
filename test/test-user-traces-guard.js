@@ -194,6 +194,7 @@ const SHARED_USER_COLUMNS = new Set([
   'health_fasting_settings.safety_acknowledged_by',
   'health_fasts.created_by',
   'health_fasts.updated_by',
+  'health_lab_report_documents.created_by',
   'health_nutrition_entries.created_by',
   'health_prevention_records.created_by',
   'housekeeping_decay_tasks.created_by',
