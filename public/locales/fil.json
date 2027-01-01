@@ -1135,6 +1135,7 @@
         "viewAgenda": "Agenda",
         "allDay": "Buong araw",
         "allDayShort": "buong araw",
+        "travelTime": "{{minutes}} min biyahe",
         "moreEvents": "Mga {{count}} pa",
         "monthDayEntries": "{{count}} na mga entry",
         "monthDayEntries_one": "{{count}} na entry",

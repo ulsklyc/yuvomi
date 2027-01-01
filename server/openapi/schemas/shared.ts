@@ -165,6 +165,12 @@ export const sharedSchemas = {
         type: ['string', 'null'],
         description: 'The event status an ICS subscription, CalDAV or iCloud reports: `TENTATIVE`, `CONFIRMED` or `CANCELLED`, null when the provider sends none and for every other event. A `CANCELLED` event stays in the calendar answers but reminds no one and is left out of `GET /calendar/upcoming`, the dashboard and the countdowns.',
       },
+      travel_minutes: {
+        type: ['integer', 'null'],
+        minimum: 0,
+        maximum: 1440,
+        description: 'Read-only travel time in minutes before the event, parsed from `X-APPLE-TRAVEL-DURATION` on inbound sync. Null when absent or not applicable.',
+      },
       subscription_id: { type: ['integer', 'null'], description: 'The ICS subscription the event came from.' },
       subscription_shared: {
         type: ['integer', 'null'],

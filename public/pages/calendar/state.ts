@@ -64,6 +64,7 @@ export interface CalendarEvent {
   assigned_users?: CalendarPerson[];
   created_by?: number;
   provider_status?: string | null;
+  travel_minutes?: number | null;
   external_source?: 'local' | 'google' | 'apple' | 'ics' | 'caldav';
   /** UID at the provider; a changed occurrence of a mirrored series carries `<uid>::<key>`. */
   external_calendar_id?: string | null;

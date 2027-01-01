@@ -1116,6 +1116,7 @@
         "viewAgenda": "Ajanda",
         "allDay": "Tüm gün",
         "allDayShort": "tüm gün",
+        "travelTime": "{{minutes}} dk yolculuk",
         "moreEvents": "+{{count}} daha",
         "monthDayEntries": "{{count}} giriş",
         "monthDayEntries_one": "{{count}} giriş",

@@ -1362,6 +1362,7 @@
         "viewAgenda": "جدول أعمال",
         "allDay": "طوال اليوم",
         "allDayShort": "اليوم كله",
+        "travelTime": "وقت السفر {{minutes}} د",
         "moreEvents": "+{{count}} أخرى",
         "monthDayEntries": "{{count}} إدخالات",
         "monthDayEntries_one": "{{count}} إدخال",

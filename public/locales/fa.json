@@ -1135,6 +1135,7 @@
         "viewAgenda": "دستور کار",
         "allDay": "تمام‌روز",
         "allDayShort": "تمام‌روز",
+        "travelTime": "{{minutes}} دقیقه زمان سفر",
         "moreEvents": "+{{count}} بیشتر",
         "monthDayEntries": "{{count}} مورد",
         "monthDayEntries_one": "{{count}} مورد",

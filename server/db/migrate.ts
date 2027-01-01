@@ -483,6 +483,10 @@ const CRITICAL_COLUMNS: { table: string; column: string; type: string; backfill?
   // naechste Abruf fuellt sie.
   { table: 'calendar_events', column: 'provider_status',
     type: "TEXT CHECK(provider_status IS NULL OR provider_status IN ('TENTATIVE', 'CONFIRMED', 'CANCELLED'))" },
+  // #2536: v336 adds read-only travel_minutes parsed from X-APPLE-TRAVEL-DURATION
+  // on inbound sync (Apple/CalDAV/ICS). Without the column every sync run fails.
+  { table: 'calendar_events', column: 'travel_minutes',
+    type: 'INTEGER CHECK(travel_minutes IS NULL OR (travel_minutes >= 0 AND travel_minutes <= 1440))' },
 ];
 
 /**

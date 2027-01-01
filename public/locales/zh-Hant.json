@@ -1116,6 +1116,7 @@
         "viewAgenda": "議程",
         "allDay": "全天",
         "allDayShort": "全天",
+        "travelTime": "交通時間 {{minutes}} 分鐘",
         "moreEvents": "+{{count}} 更多",
         "monthDayEntries": "{{count}} 個條目",
         "monthDayEntries_one": "{{count}} 個條目",

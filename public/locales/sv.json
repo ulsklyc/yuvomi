@@ -1116,6 +1116,7 @@
         "viewAgenda": "Agenda",
         "allDay": "Hela dagen",
         "allDayShort": "hela dagen",
+        "travelTime": "{{minutes}} min restid",
         "moreEvents": "+{{count}} fler",
         "monthDayEntries": "{{count}} poster",
         "monthDayEntries_one": "{{count}} post",

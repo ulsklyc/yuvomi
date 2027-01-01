@@ -1116,6 +1116,7 @@
         "viewAgenda": "一覧",
         "allDay": "終日",
         "allDayShort": "終日",
+        "travelTime": "移動時間 {{minutes}} 分",
         "moreEvents": "+{{count}} 件",
         "monthDayEntries": "{{count}}件",
         "monthDayEntries_one": "{{count}}件",

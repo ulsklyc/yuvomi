@@ -1116,6 +1116,7 @@
         "viewAgenda": "Lịch trình",
         "allDay": "Cả ngày",
         "allDayShort": "cả ngày",
+        "travelTime": "{{minutes}} phút di chuyển",
         "moreEvents": "+{{count}} sự kiện khác",
         "monthDayEntries": "{{count}} mục",
         "monthDayEntries_one": "{{count}} mục",

@@ -1116,6 +1116,7 @@
         "viewAgenda": "एजेंडा",
         "allDay": "पूरे दिन",
         "allDayShort": "पूरा दिन",
+        "travelTime": "{{minutes}} मिनट यात्रा समय",
         "moreEvents": "+{{count}} और",
         "monthDayEntries": "{{count}} प्रविष्टियाँ",
         "monthDayEntries_one": "{{count}} प्रविष्टि",

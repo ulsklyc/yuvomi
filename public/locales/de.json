@@ -1135,6 +1135,7 @@
         "viewAgenda": "Agenda",
         "allDay": "Ganztägig",
         "allDayShort": "ganz­tägig",
+        "travelTime": "{{minutes}} Min. Anfahrt",
         "moreEvents": "+{{count}} weitere",
         "monthDayEntries": "{{count}} Einträge",
         "monthDayEntries_one": "{{count}} Eintrag",

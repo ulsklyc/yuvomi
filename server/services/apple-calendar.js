@@ -636,7 +636,8 @@ function importObject(conn, obj, {
               calendar_ref_id = ?,
               external_object_url = COALESCE(?, external_object_url),
               series_authored = ?,
-              provider_status = ?
+              provider_status = ?,
+              travel_minutes = ?
           WHERE id = ?
         `).run(
           ev.summary, ev.description, when.dtstart, when.dtend,
@@ -650,6 +651,7 @@ function importObject(conn, obj, {
           // Die Absage des Anbieters (#2499), bei jedem Abruf, auch zurueck
           // auf CONFIRMED oder NULL, damit eine Wiederzusage wirkt.
           providerStatusOf(ev),
+          ev.travelMinutes ?? null,
           existing.id
         );
         eventId = existing.id;
@@ -673,12 +675,12 @@ function importObject(conn, obj, {
             INSERT INTO calendar_events
               (title, description, start_datetime, end_datetime, all_day,
                location, color, external_calendar_id, external_source, recurrence_rule, tzid, calendar_ref_id, created_by,
-               external_object_url, provider_status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'apple', ?, ?, ?, ?, ?, ?)
+               external_object_url, provider_status, travel_minutes)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'apple', ?, ?, ?, ?, ?, ?, ?)
           `).run(
             ev.summary, ev.description, ev.dtstart, ev.dtend,
             ev.allDay ? 1 : 0, ev.location, evColor, ev.uid, ev.rrule, ev.tzid ?? null, calRefId, createdBy,
-            obj.url ?? null, providerStatusOf(ev)
+            obj.url ?? null, providerStatusOf(ev), ev.travelMinutes ?? null
           );
           const id = Number(inserted.lastInsertRowid);
           // Standard-Zuweisung dieses Kalenders (#459) auf den neuen Termin;

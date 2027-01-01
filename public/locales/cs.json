@@ -1201,6 +1201,7 @@
         "viewAgenda": "Agenda",
         "allDay": "Celý den",
         "allDayShort": "celý den",
+        "travelTime": "{{minutes}} min na cestu",
         "moreEvents": "+{{count}} dalších",
         "monthDayEntries": "{{count}} položek",
         "monthDayEntries_one": "{{count}} položka",

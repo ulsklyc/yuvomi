@@ -1135,6 +1135,7 @@
         "viewAgenda": "일정 목록",
         "allDay": "종일",
         "allDayShort": "종일",
+        "travelTime": "이동 시간 {{minutes}} 분",
         "moreEvents": "+{{count}}개 더",
         "monthDayEntries": "{{count}}개 항목",
         "monthDayEntries_one": "{{count}}개 항목",

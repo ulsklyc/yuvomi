@@ -86,7 +86,8 @@ function buildDb() {
       outbound_move_to TEXT,
       external_object_url TEXT,
       -- Absage des Anbieters (Migration 281, #2499)
-      provider_status TEXT
+      provider_status TEXT,
+      travel_minutes INTEGER
     );
     CREATE TABLE calendar_pending_deletions (
       -- Konto der Zeile (Migration 238, #1860)
