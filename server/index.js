@@ -130,6 +130,11 @@ import { sendModuleGateRefusal } from './middleware/gate-now.js';
 import { BODY_LIMIT, MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from './utils/upload-limit.js';
 import { createServiceWorkerResponseLoader } from './utils/service-worker.js';
 import { createStaticAssets } from './utils/static-assets.js';
+import { manifestColorsFor } from './utils/manifest-theme-colors.js';
+
+// Der Hint-Name, wie ihn `Accept-CH` ankuendigt (#3571, #3573) - server/utils/manifest-theme-colors.js
+// liest denselben Hint unter seinem Header-Namen in Kleinschreibung (`req.headers` von Express).
+const PREFERS_COLOR_SCHEME_CLIENT_HINT = 'Sec-CH-Prefers-Color-Scheme';
 
 const log     = createLogger('Server');
 const logSync = createLogger('Sync');
@@ -398,6 +403,12 @@ function setStaticHeaders(res, filePath, stat) {
   if (filePath.endsWith('manifest.json')) {
     res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
   }
+  // Accept-CH auf jeder HTML-Antwort (#3571, #3573): erst DANACH schickt der Browser den
+  // Sec-CH-Prefers-Color-Scheme-Hint auch auf /manifest.webmanifest mit - ohne diesen Header
+  // auf irgendeiner HTML-Antwort kommt der Hint dort nie an (utils/manifest-theme-colors.js).
+  if (ext === '.html') {
+    res.setHeader('Accept-CH', PREFERS_COLOR_SCHEME_CLIENT_HINT);
+  }
   // .mjs (z. B. gevendorte pdf.js-Module + Worker) müssen als JS-Modul ausgeliefert
   // werden; nicht jede `send`-Version mappt die Endung, sonst schlägt der Modul-Import fehl.
   if (ext === '.mjs') {
@@ -536,8 +547,14 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // fall back to default
   }
 
+  const colors = manifestColorsFor(req);
+
   res.type('application/manifest+json');
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+  // Das Farbpaar haengt am Cookie UND am Client-Hint (#3571, #3573,
+  // utils/manifest-theme-colors.js) - ein zwischengespeichertes Manifest aus dem jeweils
+  // anderen Zustand liesse den weissen Streifen bzw. den weissen Blitz zurueckkommen.
+  res.setHeader('Vary', 'Sec-CH-Prefers-Color-Scheme, Cookie');
   res.json({
     name: `${appName} Familienplaner`,
     short_name: appName,
@@ -555,9 +572,10 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     // wieder eine Ansage und nicht dasselbe.
     // theme_color/background_color muessen mit public/manifest.json und den
     // theme-color-Metas in index.html zusammenbleiben: der App-Grund
-    // (#F5F3ED = --neutral-100, warmes Papier).
-    theme_color: '#F5F3ED',
-    background_color: '#F5F3ED',
+    // (#F5F3ED = --neutral-100, warmes Papier) - das helle Paar ist auch
+    // `colors`' eigener Rueckfall ohne Cookie und ohne Client-Hint.
+    theme_color: colors.theme_color,
+    background_color: colors.background_color,
     // Fuer Browser, die das lesen (Refs #3291): der W3C-Entwurf definiert
     // color_scheme_dark auf oberster Ebene des Manifests, nicht unter
     // user_preferences (das ist ein frueherer Entwurf, kein geltender). Android
@@ -887,6 +905,9 @@ app.get('/{*path}', spaLimiter, (req, res) => {
   if (req.path.startsWith('/assets/') || /\.[a-z0-9]+$/i.test(lastSegment)) {
     return res.status(404).type('text/plain').send('Not found.');
   }
+  // sendFile geht nicht ueber express.static und damit nicht ueber setStaticHeaders
+  // (#3571, #3573) - ohne diese Zeile saehe nur die Shell unter "/" selbst den Hint an.
+  res.setHeader('Accept-CH', PREFERS_COLOR_SCHEME_CLIENT_HINT);
   res.sendFile('index.html', { root: STATIC_DIR });
 });
 

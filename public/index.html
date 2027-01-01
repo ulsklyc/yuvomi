@@ -33,7 +33,6 @@
   <title>Yuvomi</title>
 
   <!-- PWA -->
-  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
   <link rel="icon" type="image/x-icon" href="/favicon.ico" />
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
@@ -52,6 +51,14 @@
        das erste Bild, die Module dieselbe Datei (utils/night-hours.js). -->
   <script src="/night-hours.js"></script>
   <script src="/theme-init.js"></script>
+
+  <!-- ERST NACH theme-init.js (#3571, #3573): das Skript oben setzt den
+       yuvomi-theme-Cookie, den /manifest.webmanifest fuer das Farbpaar liest
+       (server/utils/manifest-theme-colors.js). Ein klassisches Skript blockiert
+       den Parser - der Manifest-Abruf, den dieser Link ausloest, kommt also nie
+       vor der Cookie-Zeile oben an. Vor theme-init.js stand hier derselbe Link
+       und sah noch den Cookie des vorigen Ladens (oder gar keinen). -->
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
 
   <!-- Lang: echte Nutzer-Locale vor dem Render setzen, damit Chromium-Browser nicht
        fälschlich „aus dem Deutschen übersetzen" anbieten (statisches lang="de"). -->

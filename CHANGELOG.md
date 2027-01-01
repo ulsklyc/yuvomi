@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Installed Android app: no more white bar at the bottom, no white flash behind the keyboard**
+  (#3571, #3573). Android paints window areas no page covers - the gesture-navigation bar, and on
+  some Android/Chrome versions the area behind the on-screen keyboard - with the app manifest's
+  colours, and ignores its dark-mode colours there. `/manifest.webmanifest` now serves the colour
+  pair for your actual theme: your explicit Light/Dark choice under Settings → Appearance if you
+  made one, otherwise the device's own light/dark setting when Yuvomi follows "Automatic". An
+  already-installed app picks this up the next time Android refreshes it in the background.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

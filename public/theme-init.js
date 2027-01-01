@@ -41,6 +41,26 @@
     document.documentElement.removeAttribute('data-theme');
   }
 
+  // DER COOKIE VOR DEM MANIFEST-ABRUF (#3571, #3573).
+  //
+  // /manifest.webmanifest (server/index.js, server/utils/manifest-theme-colors.js) liest
+  // diesen Cookie, um das Farbpaar zu waehlen, mit dem eine installierte Android-App
+  // Fensterflaechen ohne Seite malt - localStorage erreicht den Server nicht. index.html
+  // stellt `<link rel="manifest">` deshalb ERST NACH diesem Skript: ein klassisches Skript
+  // blockiert den Parser, der Abruf des Links kommt also nie vor dieser Zeile. Bei
+  // "Automatik" (kein `stored`) wird der Cookie geloescht, damit der Server stattdessen dem
+  // Sec-CH-Prefers-Color-Scheme-Hint folgt. DUPLIZIERT, NICHT IMPORTIERT: dieses klassische
+  // Skript importiert nichts, public/utils/theme-cookie.ts (Router, Einstellungen) traegt
+  // dieselben zwei Zeilen fuer den Laufzeit-Wechsel; test/test-theme-cookie.js haelt den
+  // Cookie-Namen in beiden Dateien zusammen.
+  try {
+    if (stored === 'dark' || stored === 'light') {
+      document.cookie = 'yuvomi-theme=' + stored + '; path=/; max-age=31536000; SameSite=Lax';
+    } else {
+      document.cookie = 'yuvomi-theme=; path=/; max-age=0; SameSite=Lax';
+    }
+  } catch (e) { void e; /* document.cookie nicht verfuegbar -> Server faellt auf den Client-Hint zurueck */ }
+
   // DIE STATUSBAR GEHOERT ZUR THEME-ENTSCHEIDUNG, ALSO HIERHER.
   //
   // Beide `<meta name="theme-color">` tragen ein `media="(prefers-color-scheme:

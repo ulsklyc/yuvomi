@@ -14,6 +14,7 @@ import { isLargeTextOn, onLargeTextChange, pendingLargeText, saveLargeText } fro
 import type { Markup } from '/utils/lit-draw.ts';
 import { attachSegmentIndicator } from '/utils/segment-indicator.ts';
 import { wireTablist } from '/utils/tablist.ts';
+import { syncThemeCookie } from '/utils/theme-cookie.ts';
 import { safeStorageGet, safeStorageSet } from './common.ts';
 
 // Der Name jedes Segments ist sein sichtbares Wort - vorher trug es ein
@@ -73,6 +74,11 @@ export function themeSection(largeText: boolean): Markup {
 
 function chooseTheme(value: string): void {
   safeStorageSet('yuvomi-theme', value);
+  // Nicht nur ueber applyTheme -> applyChosenTheme: wirft applyTheme unten (Router-Slot
+  // noch nicht registriert), faellt dieser Aufruf auf data-theme direkt zurueck und riefe
+  // applyChosenTheme (und damit seinen syncThemeCookie) nie. Derselbe Cookie hier direkt
+  // haelt den Server-Signal (#3571, #3573) auch auf diesem Pfad in Deckung mit localStorage.
+  syncThemeCookie(value);
   try {
     applyTheme(value);
     return;
