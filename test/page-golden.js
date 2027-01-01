@@ -435,6 +435,22 @@ export function serializeComputedStyle(props, inherited) {
   // own colour they only repeat it.
   const followsColor = new Set(['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
     'outline-color', 'text-decoration-color', 'caret-color']);
+  // Chrome serialises most colours as rgb()/rgba(), but one produced via color-mix(),
+  // relative colour syntax or a wide-gamut token comes back as color(srgb ...) with float
+  // components instead; a Chrome update to that serialisation (or its float rounding) would
+  // turn every line red without an actual style change (#3069). Both forms become one
+  // rgb()/rgba(), integer channels.
+  const toRgb = (/** @type {number} */ r, /** @type {number} */ g, /** @type {number} */ b, /** @type {number} */ a) => (a >= 1
+    ? `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`
+    : `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${Math.round(a * 1000) / 1000})`);
+  /** @param {string} value */
+  const normalizeColor = (value) => {
+    const srgb = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\)$/.exec(value);
+    if (srgb) return toRgb(Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255, srgb[4] === undefined ? 1 : Number(srgb[4]));
+    const rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+))?\s*\)$/.exec(value);
+    if (rgb) return toRgb(Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4]));
+    return value;
+  };
   // Defaults the platform decides: the unstyled `select` is white on macOS and grey on the
   // Linux runner, so "differs from the default" kept the line on one machine and dropped it on
   // the other (first CI run of the availability dialog state). These are always written.
@@ -494,7 +510,7 @@ export function serializeComputedStyle(props, inherited) {
       const v = valueOf(el, cs, p);
       const ref = inheritedSet.has(p) && parent ? parent.getPropertyValue(p) : base[p];
       if (followsColor.has(p) && v === cs.getPropertyValue('color')) continue;
-      if (v !== ref || platformDefaults[el.localName]?.has(p)) lines.push(`${pad}  ${p}: ${v}`);
+      if (v !== ref || platformDefaults[el.localName]?.has(p)) lines.push(`${pad}  ${p}: ${normalizeColor(v)}`);
     }
     for (const pseudo of ['::before', '::after']) {
       const ps = getComputedStyle(el, pseudo);
@@ -505,7 +521,7 @@ export function serializeComputedStyle(props, inherited) {
         const v = ps.getPropertyValue(p);
         const ref = inheritedSet.has(p) ? cs.getPropertyValue(p) : base[p];
         if (followsColor.has(p) && v === ps.getPropertyValue('color')) continue;
-        if (v !== ref) lines.push(`${pad}    ${p}: ${v}`);
+        if (v !== ref) lines.push(`${pad}    ${p}: ${normalizeColor(v)}`);
       }
     }
     // The probe frame is this function's own, not the page's.

@@ -22,7 +22,7 @@ body
     padding-left: 16px
     border-bottom-width: 1px
     border-bottom-style: solid
-    border-bottom-color: color(srgb 0.658824 0.364706 0 / 0.5)
+    border-bottom-color: rgba(168, 93, 0, 0.5)
     background-color: rgb(255, 240, 217)
     align-items: center
     row-gap: 8px
@@ -304,15 +304,15 @@ body
           border-right-style: solid
           border-bottom-style: solid
           border-left-style: solid
-          border-top-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-right-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-bottom-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-left-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
+          border-top-color: rgba(108, 58, 237, 0.18)
+          border-right-color: rgba(108, 58, 237, 0.18)
+          border-bottom-color: rgba(108, 58, 237, 0.18)
+          border-left-color: rgba(108, 58, 237, 0.18)
           border-top-left-radius: 10px
           border-top-right-radius: 10px
           border-bottom-right-radius: 10px
           border-bottom-left-radius: 10px
-          background-color: color(srgb 0.794993 0.7262 0.955388 / 0.710902)
+          background-color: rgba(203, 185, 244, 0.711)
           box-shadow: rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.06) 0px 2px 10px 0px
           backdrop-filter: blur(6px) saturate(1.5)
           pointer-events: none
@@ -371,7 +371,7 @@ body
               border-top-right-radius: 10px
               border-bottom-right-radius: 10px
               border-bottom-left-radius: 10px
-              background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+              background-color: rgba(29, 27, 23, 0.08)
               box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
               flex-shrink: 0
               justify-content: center
@@ -485,7 +485,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -580,7 +580,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -682,7 +682,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -777,7 +777,7 @@ body
                   min-height: auto
                   flex-shrink: 0
                   user-select: none
-                  fill: color(srgb 0.423529 0.227451 0.929412 / 0.3)
+                  fill: rgba(108, 58, 237, 0.3)
                   stroke: rgb(108, 58, 237)
                   stroke-width: 1.5px
                   path
@@ -799,7 +799,7 @@ body
               overflow-y: hidden
               text-overflow: ellipsis
               user-select: none
-              color: color(srgb 0.330588 0.19098 0.677647)
+              color: rgb(84, 49, 173)
               line-height: 16.8px
               white-space: nowrap
           a.nav-item
@@ -844,7 +844,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -958,7 +958,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1040,7 +1040,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1125,7 +1125,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1213,7 +1213,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1292,7 +1292,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1403,7 +1403,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1486,7 +1486,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1599,7 +1599,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 justify-content: center
@@ -1679,7 +1679,7 @@ body
               border-top-right-radius: 10px
               border-bottom-right-radius: 10px
               border-bottom-left-radius: 10px
-              background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+              background-color: rgba(29, 27, 23, 0.08)
               box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
               flex-shrink: 0
               justify-content: center
@@ -1760,15 +1760,15 @@ body
           border-right-style: solid
           border-bottom-style: solid
           border-left-style: solid
-          border-top-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-right-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-bottom-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-left-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
+          border-top-color: rgba(108, 58, 237, 0.18)
+          border-right-color: rgba(108, 58, 237, 0.18)
+          border-bottom-color: rgba(108, 58, 237, 0.18)
+          border-left-color: rgba(108, 58, 237, 0.18)
           border-top-left-radius: 10px
           border-top-right-radius: 10px
           border-bottom-right-radius: 10px
           border-bottom-left-radius: 10px
-          background-color: color(srgb 0.794993 0.7262 0.955388 / 0.710902)
+          background-color: rgba(203, 185, 244, 0.711)
           box-shadow: rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.06) 0px 2px 10px 0px
           opacity: 0
           backdrop-filter: blur(6px) saturate(1.5)
@@ -1791,7 +1791,7 @@ body
             border-top-right-radius: 10px
             border-bottom-right-radius: 10px
             border-bottom-left-radius: 10px
-            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+            background-color: rgba(29, 27, 23, 0.08)
             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
             flex-shrink: 0
             justify-content: center
@@ -2703,7 +2703,7 @@ body
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
                 border-bottom-left-radius: 9999px
-                background-color: color(srgb 0.379294 0.206275 0.823059)
+                background-color: rgb(97, 53, 210)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                 justify-content: center
                 align-items: center
@@ -2788,19 +2788,19 @@ body
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-                  border-right-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-                  border-bottom-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-                  border-left-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
+                  border-top-color: rgba(66, 88, 126, 0.5)
+                  border-right-color: rgba(66, 88, 126, 0.5)
+                  border-bottom-color: rgba(66, 88, 126, 0.5)
+                  border-left-color: rgba(66, 88, 126, 0.5)
                   border-top-left-radius: 9999px
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.258824 0.345098 0.494118 / 0.12)
+                  background-color: rgba(66, 88, 126, 0.12)
                   align-items: center
                   row-gap: 4px
                   column-gap: 4px
-                  color: color(srgb 0.215294 0.273333 0.372941)
+                  color: rgb(55, 70, 95)
                   font-size: 14px
                   font-weight: 500
                   line-height: 20.58px
@@ -3021,19 +3021,19 @@ body
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-                  border-right-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-                  border-bottom-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-                  border-left-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
+                  border-top-color: rgba(66, 88, 126, 0.5)
+                  border-right-color: rgba(66, 88, 126, 0.5)
+                  border-bottom-color: rgba(66, 88, 126, 0.5)
+                  border-left-color: rgba(66, 88, 126, 0.5)
                   border-top-left-radius: 9999px
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.258824 0.345098 0.494118 / 0.12)
+                  background-color: rgba(66, 88, 126, 0.12)
                   align-items: center
                   row-gap: 4px
                   column-gap: 4px
-                  color: color(srgb 0.215294 0.273333 0.372941)
+                  color: rgb(55, 70, 95)
                   font-size: 14px
                   font-weight: 500
                   line-height: 20.58px
@@ -6080,7 +6080,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -6371,7 +6371,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -6662,7 +6662,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -6953,7 +6953,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -7244,7 +7244,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -7535,7 +7535,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -7826,7 +7826,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -8179,7 +8179,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -8470,7 +8470,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -8761,7 +8761,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -9075,7 +9075,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -9366,7 +9366,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -9675,7 +9675,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -9967,7 +9967,7 @@ body
                 border-top-right-radius: 16px
                 border-bottom-right-radius: 16px
                 border-bottom-left-radius: 16px
-                background-color: color(srgb 1 0.987451 0.87702)
+                background-color: rgb(255, 252, 224)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
                 cursor: pointer
                 button.note-card__open
@@ -13398,7 +13398,7 @@ body
                 flex-shrink: 0
                 pointer-events: none
                 user-select: none
-                fill: color(srgb 0.423529 0.227451 0.929412 / 0.3)
+                fill: rgba(108, 58, 237, 0.3)
                 stroke: rgb(108, 58, 237)
                 stroke-width: 1.5px
                 circle
@@ -13418,7 +13418,7 @@ body
             overflow-y: hidden
             text-overflow: ellipsis
             user-select: none
-            color: color(srgb 0.330588 0.19098 0.677647)
+            color: rgb(84, 49, 173)
             font-size: 12px
             font-weight: 600
             line-height: 13.2px
@@ -13432,7 +13432,7 @@ body
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+        background-color: rgba(108, 58, 237, 0.16)
         opacity: 0
         user-select: none
         ::before content: ""
@@ -13636,7 +13636,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -13715,7 +13715,7 @@ body
                 outline-width: 2px
                 outline-color: rgb(108, 58, 237)
                 outline-offset: 2px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -13728,7 +13728,7 @@ body
                   max-width: 100%
                   min-height: auto
                   flex-shrink: 0
-                  fill: color(srgb 0.258824 0.345098 0.494118 / 0.3)
+                  fill: rgba(66, 88, 126, 0.3)
                   stroke: rgb(66, 88, 126)
                   stroke-width: 1.5px
                   path
@@ -13790,7 +13790,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -13888,7 +13888,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -13964,7 +13964,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14042,7 +14042,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14114,7 +14114,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14210,7 +14210,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14286,7 +14286,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14366,7 +14366,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14447,7 +14447,7 @@ body
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                background-color: rgba(29, 27, 23, 0.08)
                 box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                 flex-shrink: 0
                 align-items: center
@@ -14742,7 +14742,7 @@ body
       padding-right: 24px
       padding-bottom: 24px
       padding-left: 24px
-      background-color: color(srgb 0.100793 0.0541297 0.221185 / 0.336157)
+      background-color: rgba(26, 14, 56, 0.336)
       backdrop-filter: blur(6px) saturate(1.2)
       flex-direction: column
       justify-content: flex-start

@@ -2026,15 +2026,15 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: color(srgb 0.869882 0.796 0.694353)
-                border-right-color: color(srgb 0.869882 0.796 0.694353)
-                border-bottom-color: color(srgb 0.869882 0.796 0.694353)
-                border-left-color: color(srgb 0.869882 0.796 0.694353)
+                border-top-color: rgb(222, 203, 177)
+                border-right-color: rgb(222, 203, 177)
+                border-bottom-color: rgb(222, 203, 177)
+                border-left-color: rgb(222, 203, 177)
                 border-top-left-radius: 12px
                 border-top-right-radius: 12px
                 border-bottom-right-radius: 12px
                 border-bottom-left-radius: 12px
-                background-color: color(srgb 0.972706 0.949176 0.92)
+                background-color: rgb(248, 242, 235)
                 row-gap: 8px
                 column-gap: 8px
                 h2.settings-status-summary__title

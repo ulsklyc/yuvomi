@@ -579,7 +579,7 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.7 0.686471 0.657255)
+                    background-color: rgb(179, 175, 168)
                     font-style: italic
                   i.today-timeline__bar.today-timeline__bar--point
                     display: block
@@ -4143,12 +4143,12 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.258824 0.345098 0.494118 / 0.16)
+                    background-color: rgba(66, 88, 126, 0.16)
                     box-shadow: rgb(66, 88, 126) 0px 0px 0px 2px inset
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: color(srgb 0.16451 0.189608 0.231569)
+                    color: rgb(42, 48, 59)
                     i
                       display: block
                       box-sizing: border-box
@@ -4220,12 +4220,12 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.258824 0.345098 0.494118 / 0.16)
+                    background-color: rgba(66, 88, 126, 0.16)
                     box-shadow: rgb(66, 88, 126) 0px 0px 0px 2px inset
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: color(srgb 0.16451 0.189608 0.231569)
+                    color: rgb(42, 48, 59)
                     i
                       display: block
                       box-sizing: border-box
@@ -5381,7 +5381,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5419,7 +5419,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5457,7 +5457,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -5783,7 +5783,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center

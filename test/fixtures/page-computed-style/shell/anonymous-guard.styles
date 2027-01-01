@@ -22,7 +22,7 @@ body
     padding-left: 16px
     border-bottom-width: 1px
     border-bottom-style: solid
-    border-bottom-color: color(srgb 0.658824 0.364706 0 / 0.5)
+    border-bottom-color: rgba(168, 93, 0, 0.5)
     background-color: rgb(255, 240, 217)
     align-items: center
     row-gap: 8px
@@ -367,7 +367,7 @@ body
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.379294 0.206275 0.823059)
+              background-color: rgb(97, 53, 210)
               box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
               justify-content: center
               align-items: center

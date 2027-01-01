@@ -3181,10 +3181,10 @@ main#component-root
                         border-right-style: solid
                         border-bottom-style: solid
                         border-left-style: solid
-                        border-top-color: color(srgb 0.792784 0.788 0.775373)
-                        border-right-color: color(srgb 0.792784 0.788 0.775373)
-                        border-bottom-color: color(srgb 0.792784 0.788 0.775373)
-                        border-left-color: color(srgb 0.792784 0.788 0.775373)
+                        border-top-color: rgb(202, 201, 198)
+                        border-right-color: rgb(202, 201, 198)
+                        border-bottom-color: rgb(202, 201, 198)
+                        border-left-color: rgb(202, 201, 198)
                         border-top-left-radius: 12px
                         border-top-right-radius: 12px
                         border-bottom-right-radius: 12px
@@ -3432,7 +3432,7 @@ main#component-root
                         border-top-right-radius: 9999px
                         border-bottom-right-radius: 9999px
                         border-bottom-left-radius: 9999px
-                        background-color: color(srgb 0.379294 0.206275 0.823059)
+                        background-color: rgb(97, 53, 210)
                         box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                         justify-content: center
                         align-items: center

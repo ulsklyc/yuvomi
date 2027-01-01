@@ -296,7 +296,7 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.379294 0.206275 0.823059)
+                  background-color: rgb(97, 53, 210)
                   box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                   justify-content: center
                   align-items: center
@@ -486,7 +486,7 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.84 0.904 0.929725)
+                    background-color: rgb(214, 231, 237)
                     overflow-x: clip
                     overflow-y: clip
                     flex-direction: column
@@ -494,7 +494,7 @@ main#component-root
                     row-gap: 2px
                     column-gap: 2px
                     appearance: none
-                    color: color(srgb 0.0341177 0.311765 0.419608)
+                    color: rgb(9, 80, 107)
                     line-height: 19.36px
                     white-space: nowrap
                     cursor: pointer
@@ -634,9 +634,9 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.942588 0.821176 0.771294)
+                  background-color: rgb(240, 209, 197)
                   box-shadow: color(srgb 0.760784 0.254902 0.0470588 / 0.5) 0px 0px 0px 1px inset
-                  color: color(srgb 0.566667 0.210196 0.06)
+                  color: rgb(145, 54, 15)
                   font-weight: 600
                   white-space: nowrap
               div.today-timeline__grid
@@ -906,7 +906,7 @@ main#component-root
                       border-top-right-radius: 9999px
                       border-bottom-right-radius: 9999px
                       border-bottom-left-radius: 9999px
-                      background-color: color(srgb 0.942588 0.821176 0.771294)
+                      background-color: rgb(240, 209, 197)
                       overflow-x: clip
                       overflow-y: clip
                       justify-content: flex-start
@@ -914,7 +914,7 @@ main#component-root
                       row-gap: 6px
                       column-gap: 6px
                       appearance: none
-                      color: color(srgb 0.566667 0.210196 0.06)
+                      color: rgb(145, 54, 15)
                       line-height: 19.36px
                       white-space: nowrap
                       cursor: pointer
@@ -1074,7 +1074,7 @@ main#component-root
                       border-top-right-radius: 10px
                       border-bottom-right-radius: 10px
                       border-bottom-left-radius: 10px
-                      background-color: color(srgb 0.84 0.904 0.929725)
+                      background-color: rgb(214, 231, 237)
                       overflow-x: clip
                       overflow-y: clip
                       flex-direction: column
@@ -1082,7 +1082,7 @@ main#component-root
                       row-gap: 2px
                       column-gap: 2px
                       appearance: none
-                      color: color(srgb 0.0341177 0.311765 0.419608)
+                      color: rgb(9, 80, 107)
                       line-height: 19.36px
                       white-space: nowrap
                       cursor: pointer
@@ -1113,7 +1113,7 @@ main#component-root
                         overflow-x: hidden
                         overflow-y: hidden
                         text-overflow: ellipsis
-                        color: color(srgb 0.194118 0.390196 0.458824)
+                        color: rgb(50, 99, 117)
                         font-size: 11px
                         font-variant-numeric: tabular-nums
                         line-height: 13.31px
@@ -1150,7 +1150,7 @@ main#component-root
               div.today-timeline__past
                 position: absolute
                 box-sizing: border-box
-                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.0266666)
+                background-color: rgba(29, 27, 23, 0.027)
                 pointer-events: none
               div.today-timeline__now
                 position: absolute
@@ -5938,7 +5938,7 @@ main#component-root
         border-bottom-left-radius: 10px
         outline-style: dashed
         outline-width: 1px
-        outline-color: color(srgb 0.658824 0.552941 0.886275)
+        outline-color: rgb(168, 141, 226)
         outline-offset: 8px
         row-gap: 0px
         column-gap: 20px
@@ -5956,7 +5956,7 @@ main#component-root
           border-bottom-left-radius: 10px
           outline-style: solid
           outline-width: 1px
-          outline-color: color(srgb 0.658824 0.552941 0.886275)
+          outline-color: rgb(168, 141, 226)
           outline-offset: -1px
           contain: size
           flex-direction: column
@@ -5977,7 +5977,7 @@ main#component-root
             outline-width: 1px
             outline-color: rgb(108, 58, 237)
             outline-offset: -1px
-            background-color: color(srgb 0.930824 0.907294 0.991529)
+            background-color: rgb(237, 231, 253)
             pointer-events: none
           div.widget-edit-controls
             display: grid
@@ -6181,7 +6181,7 @@ main#component-root
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
-                color: color(srgb 0.330588 0.19098 0.677647)
+                color: rgb(84, 49, 173)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -7623,7 +7623,7 @@ main#component-root
           border-bottom-left-radius: 10px
           outline-style: solid
           outline-width: 1px
-          outline-color: color(srgb 0.658824 0.552941 0.886275)
+          outline-color: rgb(168, 141, 226)
           outline-offset: -1px
           contain: size
           flex-direction: column
@@ -7834,7 +7834,7 @@ main#component-root
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
-                color: color(srgb 0.330588 0.19098 0.677647)
+                color: rgb(84, 49, 173)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -8584,12 +8584,12 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.258824 0.345098 0.494118 / 0.16)
+                    background-color: rgba(66, 88, 126, 0.16)
                     box-shadow: rgb(66, 88, 126) 0px 0px 0px 2px inset
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: color(srgb 0.16451 0.189608 0.231569)
+                    color: rgb(42, 48, 59)
                     i
                       display: block
                       box-sizing: border-box
@@ -8662,12 +8662,12 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.258824 0.345098 0.494118 / 0.16)
+                    background-color: rgba(66, 88, 126, 0.16)
                     box-shadow: rgb(66, 88, 126) 0px 0px 0px 2px inset
                     flex-shrink: 0
                     align-items: center
                     justify-items: center
-                    color: color(srgb 0.16451 0.189608 0.231569)
+                    color: rgb(42, 48, 59)
                     i
                       display: block
                       box-sizing: border-box
@@ -8727,7 +8727,7 @@ main#component-root
           border-bottom-left-radius: 10px
           outline-style: solid
           outline-width: 1px
-          outline-color: color(srgb 0.658824 0.552941 0.886275)
+          outline-color: rgb(168, 141, 226)
           outline-offset: -1px
           contain: size
           flex-direction: column
@@ -8748,7 +8748,7 @@ main#component-root
             outline-width: 1px
             outline-color: rgb(108, 58, 237)
             outline-offset: -1px
-            background-color: color(srgb 0.930824 0.907294 0.991529)
+            background-color: rgb(237, 231, 253)
             pointer-events: none
           div.widget-edit-controls
             display: grid
@@ -8952,7 +8952,7 @@ main#component-root
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
-                color: color(srgb 0.330588 0.19098 0.677647)
+                color: rgb(84, 49, 173)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -10294,7 +10294,7 @@ main#component-root
           border-bottom-left-radius: 10px
           outline-style: solid
           outline-width: 1px
-          outline-color: color(srgb 0.658824 0.552941 0.886275)
+          outline-color: rgb(168, 141, 226)
           outline-offset: -1px
           contain: size
           flex-direction: column
@@ -10505,7 +10505,7 @@ main#component-root
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
-                color: color(srgb 0.330588 0.19098 0.677647)
+                color: rgb(84, 49, 173)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -11298,7 +11298,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -11336,7 +11336,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -11374,7 +11374,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -11412,7 +11412,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -11450,7 +11450,7 @@ main#component-root
                 border-top-right-radius: 10px
                 border-bottom-right-radius: 10px
                 border-bottom-left-radius: 10px
-                background-color: color(srgb 0.935059 0.917961 0.83749)
+                background-color: rgb(238, 234, 214)
                 cursor: pointer
                 div.note-item__body
                   box-sizing: border-box
@@ -11501,7 +11501,7 @@ main#component-root
           border-bottom-left-radius: 10px
           outline-style: solid
           outline-width: 1px
-          outline-color: color(srgb 0.658824 0.552941 0.886275)
+          outline-color: rgb(168, 141, 226)
           outline-offset: -1px
           contain: size
           flex-direction: column
@@ -11671,7 +11671,7 @@ main#component-root
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
-                color: color(srgb 0.330588 0.19098 0.677647)
+                color: rgb(84, 49, 173)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px
@@ -12944,7 +12944,7 @@ main#component-root
           border-bottom-left-radius: 10px
           outline-style: solid
           outline-width: 1px
-          outline-color: color(srgb 0.658824 0.552941 0.886275)
+          outline-color: rgb(168, 141, 226)
           outline-offset: -1px
           contain: size
           flex-direction: column
@@ -13114,7 +13114,7 @@ main#component-root
                 align-items: center
                 row-gap: 4px
                 column-gap: 4px
-                color: color(srgb 0.330588 0.19098 0.677647)
+                color: rgb(84, 49, 173)
                 font-size: 14px
                 font-weight: 500
                 line-height: 20.58px

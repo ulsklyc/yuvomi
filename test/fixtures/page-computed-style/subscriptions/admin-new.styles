@@ -303,7 +303,7 @@ main#component-root
             border-top-right-radius: 9999px
             border-bottom-right-radius: 9999px
             border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+            background-color: rgba(108, 58, 237, 0.12)
             font-size: 12px
             font-variant-numeric: tabular-nums
             line-height: 17.64px
@@ -679,8 +679,8 @@ main#component-root
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
-              color: color(srgb 0.435294 0.62549 0.584314)
+              background-color: rgba(15, 118, 110, 0.16)
+              color: rgb(111, 159, 149)
               font-style: italic
             h2.empty-state__title
               box-sizing: border-box
@@ -721,7 +721,7 @@ main#component-root
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.379294 0.206275 0.823059)
+              background-color: rgb(97, 53, 210)
               box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
               justify-content: center
               align-items: center
@@ -792,7 +792,7 @@ main#component-root
               margin-top: 4px
               polygon
                 box-sizing: border-box
-                fill: color(srgb 0.309804 0.301961 0.788235 / 0.16)
+                fill: rgba(79, 77, 201, 0.16)
               polyline
                 box-sizing: border-box
                 fill: none
@@ -3606,9 +3606,9 @@ dialog#shared-modal-overlay.modal-overlay
                       border-top-right-radius: 10px
                       border-bottom-right-radius: 10px
                       border-bottom-left-radius: 10px
-                      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+                      background-color: rgba(108, 58, 237, 0.16)
                       user-select: text
-                      color: color(srgb 0.330588 0.19098 0.677647)
+                      color: rgb(84, 49, 173)
                       cursor: pointer
                     button
                       display: block
@@ -3865,9 +3865,9 @@ dialog#shared-modal-overlay.modal-overlay
                       border-top-right-radius: 10px
                       border-bottom-right-radius: 10px
                       border-bottom-left-radius: 10px
-                      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+                      background-color: rgba(108, 58, 237, 0.16)
                       user-select: text
-                      color: color(srgb 0.330588 0.19098 0.677647)
+                      color: rgb(84, 49, 173)
                       cursor: pointer
                     button
                       display: block
@@ -4836,7 +4836,7 @@ dialog#shared-modal-overlay.modal-overlay
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.379294 0.206275 0.823059)
+        background-color: rgb(97, 53, 210)
         box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
         justify-content: center
         align-items: center

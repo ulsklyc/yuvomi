@@ -381,7 +381,7 @@ main#component-root
               align-items: center
               row-gap: 4px
               column-gap: 4px
-              color: color(srgb 0.0752941 0.355686 0.32902)
+              color: rgb(19, 91, 84)
               font-size: 14px
               font-weight: 500
               line-height: 20.58px

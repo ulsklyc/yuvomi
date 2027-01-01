@@ -739,7 +739,7 @@ main#component-root
             row-gap: 4px
             column-gap: 4px
             user-select: none
-            color: color(srgb 0.0341177 0.311765 0.419608)
+            color: rgb(9, 80, 107)
             font-size: 14px
             font-weight: 500
             line-height: 20.58px
@@ -2526,14 +2526,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.981176 0.858196 0.885176)
+                    background-color: rgb(250, 219, 226)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.382745 0.108627 0.157451)
+                    color: rgb(98, 28, 40)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3264,14 +3264,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.981176 0.858196 0.885176)
+                    background-color: rgb(250, 219, 226)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.382745 0.108627 0.157451)
+                    color: rgb(98, 28, 40)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3323,14 +3323,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.981176 0.858196 0.885176)
+                    background-color: rgb(250, 219, 226)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.382745 0.108627 0.157451)
+                    color: rgb(98, 28, 40)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3486,14 +3486,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.843137 0.934118 0.905882)
+                    background-color: rgb(215, 238, 231)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.0807843 0.274706 0.202745)
+                    color: rgb(21, 70, 52)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3543,14 +3543,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.929098 0.929098 0.932235)
+                    background-color: rgb(237, 237, 238)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.268824 0.263726 0.260392)
+                    color: rgb(69, 67, 66)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3578,14 +3578,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.843137 0.934118 0.905882)
+                    background-color: rgb(215, 238, 231)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.0807843 0.274706 0.202745)
+                    color: rgb(21, 70, 52)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3635,14 +3635,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.976157 0.914667 0.843765)
+                    background-color: rgb(249, 233, 215)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.371765 0.232157 0.0668627)
+                    color: rgb(95, 59, 17)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3692,14 +3692,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.917804 0.876392 0.988706)
+                    background-color: rgb(234, 223, 252)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.244118 0.148431 0.383922)
+                    color: rgb(62, 38, 98)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -3749,14 +3749,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.902118 0.904 0.991216)
+                    background-color: rgb(230, 231, 253)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.209804 0.208824 0.389412)
+                    color: rgb(54, 53, 99)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -4211,14 +4211,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.981176 0.858196 0.885176)
+                    background-color: rgb(250, 219, 226)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.382745 0.108627 0.157451)
+                    color: rgb(98, 28, 40)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -4806,14 +4806,14 @@ main#component-root
                     border-top-right-radius: 4px
                     border-bottom-right-radius: 4px
                     border-bottom-left-radius: 4px
-                    background-color: color(srgb 0.981176 0.858196 0.885176)
+                    background-color: rgb(250, 219, 226)
                     overflow-x: hidden
                     overflow-y: hidden
                     text-overflow: ellipsis
                     align-items: center
                     row-gap: 4px
                     column-gap: 4px
-                    color: color(srgb 0.382745 0.108627 0.157451)
+                    color: rgb(98, 28, 40)
                     font-size: 12px
                     font-weight: 500
                     line-height: 16.8px
@@ -5306,7 +5306,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center
@@ -10267,7 +10267,7 @@ dialog#shared-modal-overlay.modal-overlay
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.379294 0.206275 0.823059)
+          background-color: rgb(97, 53, 210)
           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
           justify-content: center
           align-items: center

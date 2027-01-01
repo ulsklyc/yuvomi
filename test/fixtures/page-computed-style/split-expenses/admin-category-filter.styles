@@ -87,15 +87,15 @@ main#component-root
             border-right-style: solid
             border-bottom-style: solid
             border-left-style: solid
-            border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-            border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-            border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-            border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-top-color: rgba(107, 103, 95, 0.5)
+            border-right-color: rgba(107, 103, 95, 0.5)
+            border-bottom-color: rgba(107, 103, 95, 0.5)
+            border-left-color: rgba(107, 103, 95, 0.5)
             border-top-left-radius: 12px
             border-top-right-radius: 12px
             border-bottom-right-radius: 12px
             border-bottom-left-radius: 12px
-            background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+            background-color: rgba(107, 103, 95, 0.16)
             overflow-x: hidden
             overflow-y: hidden
             flex-shrink: 0
@@ -461,7 +461,7 @@ main#component-root
               align-items: center
               row-gap: 4px
               column-gap: 4px
-              color: color(srgb 0.0752941 0.355686 0.32902)
+              color: rgb(19, 91, 84)
               font-size: 14px
               font-weight: 500
               line-height: 20.58px
@@ -575,15 +575,15 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-                border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-                border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-                border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-top-color: rgba(107, 103, 95, 0.5)
+                border-right-color: rgba(107, 103, 95, 0.5)
+                border-bottom-color: rgba(107, 103, 95, 0.5)
+                border-left-color: rgba(107, 103, 95, 0.5)
                 border-top-left-radius: 12px
                 border-top-right-radius: 12px
                 border-bottom-right-radius: 12px
                 border-bottom-left-radius: 12px
-                background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+                background-color: rgba(107, 103, 95, 0.16)
                 overflow-x: hidden
                 overflow-y: hidden
                 flex-shrink: 0
@@ -638,7 +638,7 @@ main#component-root
               border-bottom-style: none
               border-left-style: none
               border-top-color: rgb(237, 234, 227)
-              background-color: color(srgb 0.887059 0.935529 0.931765)
+              background-color: rgb(226, 239, 238)
               align-items: center
               row-gap: 12px
               column-gap: 12px
@@ -657,15 +657,15 @@ main#component-root
                 border-right-style: solid
                 border-bottom-style: solid
                 border-left-style: solid
-                border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-                border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-                border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
-                border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-top-color: rgba(107, 103, 95, 0.5)
+                border-right-color: rgba(107, 103, 95, 0.5)
+                border-bottom-color: rgba(107, 103, 95, 0.5)
+                border-left-color: rgba(107, 103, 95, 0.5)
                 border-top-left-radius: 12px
                 border-top-right-radius: 12px
                 border-bottom-right-radius: 12px
                 border-bottom-left-radius: 12px
-                background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+                background-color: rgba(107, 103, 95, 0.16)
                 overflow-x: hidden
                 overflow-y: hidden
                 flex-shrink: 0

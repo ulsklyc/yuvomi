@@ -90,7 +90,7 @@ main#component-root
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          background-color: rgba(108, 58, 237, 0.12)
           pointer-events: none
           user-select: none
         button#schedule-tab-overview.sub-tab.sub-tab--active
@@ -119,7 +119,7 @@ main#component-root
           row-gap: 4px
           column-gap: 4px
           user-select: none
-          color: color(srgb 0.330588 0.19098 0.677647)
+          color: rgb(84, 49, 173)
           font-size: 14px
           font-weight: 600
           line-height: 20.58px
@@ -259,8 +259,8 @@ main#component-root
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0 0.4 0.560784 / 0.16)
-          color: color(srgb 0.405882 0.594118 0.64902)
+          background-color: rgba(0, 102, 143, 0.16)
+          color: rgb(103, 152, 166)
           font-style: italic
         h2.empty-state__title
           box-sizing: border-box
