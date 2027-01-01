@@ -1390,6 +1390,26 @@ test('a custom module I may not open gets no row here (#3860)', async () => {
   }
 });
 
+// #2919: Einkauf bekommt in der Settings-Navigation einen eigenen Kandidaten fuer die drei mobilen
+// Plaetze, OHNE in der Seitenleisten-Sortierung (Desktop) als zweite Zeile neben der Kueche aufzutauchen.
+test('#2919: buildRows() bietet Einkauf als mobilen Kandidaten, aber ausserhalb jeder Sektion der Seitenleiste', async () => {
+  const { buildRows, mobileCandidates, shownOrder, setHidden } = await import('../public/settings/pages/modules-navigation/rows.ts');
+  const { NAV_SECTIONS } = await import('../public/shell/module-order.ts');
+
+  const rows = buildRows({}, []);
+  const shoppingDirect = rows.find((row) => row.orderId === 'shopping-direct');
+  assert.ok(shoppingDirect, 'es gibt eine Zeile fuer Einkauf');
+  assert.equal(shoppingDirect.label, rows.find((row) => row.id === 'shopping')?.label ?? 'nav.shopping', 'dieselbe Beschriftung wie das Kueche-Kind');
+  assert.ok(!NAV_SECTIONS.includes(shoppingDirect.section), 'keine Sektion der Seitenleiste zeigt sie');
+  assert.ok(mobileCandidates(rows).some((row) => row.orderId === 'shopping-direct'), 'aber die drei Plaetze bieten sie an');
+  assert.ok(!shownOrder(rows).includes('shopping-direct'), 'module_order bleibt unberuehrt - sie ist kein Sortierziel');
+
+  // Blendet jemand Einkauf ueber das Kueche-Kind aus, verschwindet auch der mobile Kandidat (dieselbe
+  // Kopplung ueber die geteilte id 'shopping', kein eigener Schalter noetig).
+  setHidden(rows, 'shopping', true);
+  assert.equal(mobileCandidates(rows).some((row) => row.orderId === 'shopping-direct'), false, 'ausgeblendet steht sie nicht mehr zur Wahl');
+});
+
 // navItems() pulls in kitchen-tabs.ts and other shell modules this suite's browser loader only
 // stubs partway, so a case cannot import and run it directly here the way buildRows() above can be
 // run; the same filter is checked at the source instead (the pattern test-module-registry-parity.js
@@ -1417,6 +1437,58 @@ test('navItems() filtert eigene Module nach canAccessNavModule, wie die eingebau
       setExtensionNavMap([]);
       routerState.currentUser = before.user;
       shellState._thirdPartyModules = before.modules;
+    }
+  });
+});
+
+// #2919: Einkauf bekommt einen eigenen Kandidaten fuer die drei mobilen
+// Plaetze, NEBEN der Kueche - bisher gab es dort nur 'kitchen' (#1208/#3860).
+// Derselbe Einschraenkungsgrund wie beim Test oben (navItems() braucht
+// kitchen-tabs.ts und mehr, als der Loader hier partweise stubt) gilt auch
+// fuer mobileNavigationCandidates() & co., deshalb laeuft dieser Fall in
+// withStage() wie der vorherige.
+test('#2919: Einkauf steht als eigener Kandidat neben der Kueche, ohne einen alten Platz zu aendern', async () => {
+  await withStage({}, async () => {
+    const { mobileFavoriteItems, secondaryMobileItems } = await import('../public/shell/router/nav-items.ts');
+    const { shellState, routerState } = await import('../public/shell/router/state.ts');
+    const before = { user: routerState.currentUser, order: shellState._mobileNavOrder };
+    // mobileNavigationCandidates() selbst ist nicht exportiert (nur ueber
+    // mobileFavoriteItems()/secondaryMobileItems() erreichbar); ihre Vereinigung
+    // (minus Einstellungen) ist die volle Kandidatenliste.
+    const allCandidateIds = () => [
+      ...mobileFavoriteItems().map((item) => item.navId),
+      ...secondaryMobileItems().filter((item) => item.module !== 'settings').map((item) => item.navId),
+    ];
+    try {
+      routerState.currentUser = /** @type {any} */ ({ id: 2, role: 'member' });
+
+      // Der Kandidat existiert, zeigt auf /shopping, und die Kueche bleibt daneben stehen.
+      shellState._mobileNavOrder = ['calendar', 'tasks', 'notes'];
+      const candidateIds = allCandidateIds();
+      assert.ok(candidateIds.includes('kitchen'), 'Kueche bleibt ein Kandidat');
+      assert.ok(candidateIds.includes('shopping-direct'), 'Einkauf ist ein zusaetzlicher Kandidat');
+      const shoppingCandidate = secondaryMobileItems().find((item) => item.navId === 'shopping-direct');
+      assert.equal(shoppingCandidate?.path, '/shopping');
+
+      // Ein ALTER gespeicherter Platz (vor #2919, ohne 'shopping-direct') verhaelt sich wie zuvor:
+      // die Kueche bleibt bei ihrer Vorgabe (getLastKitchenRoute ist hier auf '/meals' gestubt).
+      shellState._mobileNavOrder = ['calendar', 'tasks', 'kitchen'];
+      const legacyFavorites = mobileFavoriteItems().map((item) => item.navId);
+      assert.deepEqual(legacyFavorites, ['calendar', 'tasks', 'kitchen']);
+      const kitchenFavorite = mobileFavoriteItems().find((item) => item.navId === 'kitchen');
+      assert.equal(kitchenFavorite?.path, '/meals', 'die Kueche bleibt unveraendert bei ihrer Vorgabe');
+      assert.ok(secondaryMobileItems().some((item) => item.navId === 'shopping-direct'), 'unfixiert steht Einkauf im Mehr-Blatt');
+
+      // Wird Einkauf auf einen Platz gepinnt, steht es in der Leiste UND nicht mehr im Mehr-Blatt -
+      // dieselbe Entdopplung, die jeder andere Favorit schon hat (#3860).
+      shellState._mobileNavOrder = ['shopping-direct', 'tasks', 'kitchen'];
+      const pinnedFavorites = mobileFavoriteItems();
+      assert.deepEqual(pinnedFavorites.map((item) => item.navId), ['shopping-direct', 'tasks', 'kitchen']);
+      assert.equal(pinnedFavorites.find((item) => item.navId === 'shopping-direct')?.path, '/shopping');
+      assert.equal(secondaryMobileItems().filter((item) => item.navId === 'shopping-direct').length, 0, 'kein doppelter Eintrag im Mehr-Blatt');
+    } finally {
+      routerState.currentUser = before.user;
+      shellState._mobileNavOrder = before.order;
     }
   });
 });
