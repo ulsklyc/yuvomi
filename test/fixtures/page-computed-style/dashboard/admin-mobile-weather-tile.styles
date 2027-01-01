@@ -398,11 +398,10 @@ main#component-root
                     display: block
                     position: absolute
                     box-sizing: border-box
-                  span.today-timeline__hour--covered
+                  span
                     display: block
                     position: absolute
                     box-sizing: border-box
-                    visibility: hidden
                   span
                     display: block
                     position: absolute

@@ -651,6 +651,17 @@ function renderTimelineFlag(timeline: TodayTimeline, now: Date) {
 /* Abstand zwischen Fahne und dem, dem sie ausweicht (Jetzt-Pille, Stunde). */
 const TIMELINE_FLAG_GAP = 4;
 
+/* Die Stunde der Kurzfassung schweigt, wo die Jetzt-Pille sie beruehrt. In
+ * Pixeln gemessen: die Pille ist fest breit, eine Minute je nach Schirm nicht. */
+function coverMiniHours(timeline: HTMLElement) {
+  const pill = timeline.querySelector('.today-timeline__now-time')?.getBoundingClientRect();
+  for (const hour of timeline.querySelectorAll('.today-timeline__axis > span')) {
+    const rect = hour.getBoundingClientRect();
+    const under = Boolean(pill?.width) && rect.right > pill!.left - TIMELINE_FLAG_GAP && rect.left < pill!.right + TIMELINE_FLAG_GAP;
+    hour.classList.toggle('today-timeline__hour--covered', under);
+  }
+}
+
 /**
  * Misst, was das Stylesheet fuer die Lage der Fahne braucht: die halbe Breite
  * der Jetzt-Pille (`--tl-now-half`, die Fahne beginnt erst dahinter) und die
@@ -660,6 +671,7 @@ const TIMELINE_FLAG_GAP = 4;
  * aendert (ResizeObserver in wireTodayTimeline).
  */
 export function placeTodayTimelineFlag(timeline: HTMLElement) {
+  if (timeline?.classList?.contains('today-timeline--mini')) { coverMiniHours(timeline); return; }
   const flag = timeline?.querySelector?.<HTMLElement>('[data-timeline-flag]');
   if (!flag) return;
   const pill = timeline.querySelector('.today-timeline__now-time');
@@ -710,10 +722,9 @@ export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new
   const step = Math.ceil(span / 60 / 5) * 60;
   const marks: number[] = [];
   for (let minute = timeline.start; minute <= timeline.end; minute += step) marks.push(minute);
-  // Die Marke unter der Jetzt-Pille schweigt; schmal deckt die Pille mehr Zeit.
+  // Welche Marke unter der Jetzt-Pille liegt, misst placeTodayTimelineFlag.
   const nowMinute = householdMinuteOf(now) as number;
-  const covered = (minute: number) => timeline.now != null && nowMinute != null && Math.abs(minute - nowMinute) < span / 12;
-  const axis = marks.map((minute) => html`<span class=${covered(minute) ? 'today-timeline__hour--covered' : nothing} style="--tl-at:${linear.x(minute)}">${axisHourLabel(minute)}</span>`);
+  const axis = marks.map((minute) => html`<span style="--tl-at:${linear.x(minute)}">${axisHourLabel(minute)}</span>`);
   const solo = timeline.lanes.length === 1 && timeline.lanes[0].key === 'all' && isSoloHousehold();
   const lanes = ahead.map((lane) => {
     // Den Avatarstapel baut components/user-multi-select.ts als String.
@@ -755,12 +766,14 @@ export function renderTodayMiniTimeline(timeline: TodayTimeline, now: Date = new
 export function renderTodayPeek(picture: TemplateResult | typeof nothing, peek: { route?: string | null; open?: boolean; target?: string } | null = null) {
   if (picture === nothing) return nothing;
   const label = t('dashboard.todayShowDay');
+  const lessLabel = t('dashboard.todayLess');
   let hit: TemplateResult | null = null;
   if (peek?.route) {
     hit = html`<a href=${safeUrl(peek.route)} class="today-timeline-peek__hit" data-route=${peek.route} aria-label=${label}></a>`;
   } else if (peek) {
     hit = html`<button type="button" class="today-timeline-peek__hit" id="today-cockpit-peek" data-today-more data-today-peek
-          aria-expanded=${peek.open ? 'true' : 'false'} aria-controls="today-cockpit-more" data-peek-target=${peek.target ? peek.target : nothing} aria-label=${label}></button>`;
+          aria-expanded=${peek.open ? 'true' : 'false'} aria-controls="today-cockpit-more" data-peek-target=${peek.target ? peek.target : nothing}
+          data-more-label=${label} data-less-label=${lessLabel} aria-label=${peek.open ? lessLabel : label}></button>`;
   }
   return html`<div class="today-timeline-peek${hit ? ' today-timeline-peek--action' : ''}">${picture}${hit ?? nothing}</div>`;
 }
@@ -785,7 +798,7 @@ export function todayPeekTarget(hidden: TodayRow[], now: Date) {
  * mit dem scroll-padding des Scrollports (layout.css, --nav-tail): die Zeile
  * landet ueber der Kapsel, nicht dahinter.
  */
-export function revealTodayPeekTarget(region: HTMLElement | null | undefined, target: string | null | undefined) {
+export function revealTodayPeekTarget(region: HTMLElement | null | undefined, target: string | null | undefined, settled: Promise<void> | null = null) {
   if (!region?.querySelector) return;
   const [kind, id] = String(target ?? '').split(':');
   const quote = (value: string) => ((globalThis as { CSS?: { escape?: (ident: string) => string } }).CSS?.escape ? CSS.escape(value) : String(value).replace(/["\\]/g, '\\$&'));
@@ -794,7 +807,11 @@ export function revealTodayPeekTarget(region: HTMLElement | null | undefined, ta
   if (!row) return;
   row.focus?.({ preventScroll: true });
   const still = globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  row.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  const scroll = () => { if (!region.hidden) row.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); };
+  // Erst wenn die Region steht: waehrend sie skaliert aufzieht, misst der
+  // Browser die Zeile bis zu 9px neben ihrem Platz (#2297).
+  if (settled && region.getAnimations?.().length) void settled.then(scroll);
+  else scroll();
 }
 
 /** Aufgeklappt bleibt aufgeklappt, auch wenn der Minutentakt das Blatt neu zeichnet. */
@@ -827,6 +844,10 @@ let todayFlagObserver: ResizeObserver | null = null;
  * (swapContent), nicht mit einer eigenen Kurve.
  */
 export function wireTodayTimeline(root: ParentNode) {
+  todayFlagObserver?.disconnect();
+  todayFlagObserver = null;
+  const mini = root?.querySelector?.<HTMLElement>('.today-timeline--mini');
+  if (mini) watchTimelineWidth(mini);
   const region = root?.querySelector?.<HTMLElement>('#today-timeline-detail');
   if (!region) return;
   const buttons = [...root.querySelectorAll<HTMLElement>('[data-timeline-event]')];
@@ -901,15 +922,15 @@ export function wireTodayTimeline(root: ParentNode) {
   region.addEventListener('keydown', close);
   for (const btn of buttons) btn.addEventListener('keydown', close);
   const timeline = root.querySelector<HTMLElement>('.today-timeline:not(.today-timeline--mini)');
-  todayFlagObserver?.disconnect();
-  todayFlagObserver = null;
-  if (timeline?.querySelector('[data-timeline-flag]')) {
-    placeTodayTimelineFlag(timeline);
-    if (typeof ResizeObserver === 'function') {
-      todayFlagObserver = new ResizeObserver(() => placeTodayTimelineFlag(timeline));
-      todayFlagObserver.observe(timeline);
-    }
-  }
+  if (timeline?.querySelector('[data-timeline-flag]')) watchTimelineWidth(timeline);
+}
+
+/** Legt ab, was von der Breite abhaengt, und wieder, wenn sie sich aendert. */
+function watchTimelineWidth(timeline: HTMLElement) {
+  placeTodayTimelineFlag(timeline);
+  if (typeof ResizeObserver !== 'function') return;
+  todayFlagObserver = new ResizeObserver(() => placeTodayTimelineFlag(timeline));
+  todayFlagObserver.observe(timeline);
 }
 
 /**

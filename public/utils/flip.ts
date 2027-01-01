@@ -63,6 +63,15 @@ export function flipPlay(root: ParentNode | null, selector: string, keyAttr: str
   return moved;
 }
 
+/** Die laufende Fahrt je Element. */
+const gliding = new WeakMap<Element, Animation>();
+
+/** Die Fahrt eines Elements abnehmen: danach misst es wieder an seinem Platz im Layout. */
+export function flipStop(el: Element): void {
+  gliding.get(el)?.cancel?.();
+  gliding.delete(el);
+}
+
 /** Eine Zeile von ihrer alten Lage gleiten lassen; false, wenn sie stillsteht. */
 function glide(el: Element, prev: FlipRect | undefined, { duration, easing }: { duration: number; easing: string }): boolean {
   if (!prev || typeof el.animate !== 'function') return false;
@@ -70,10 +79,10 @@ function glide(el: Element, prev: FlipRect | undefined, { duration, easing }: { 
   const dx = prev.left - now.left;
   const dy = prev.top - now.top;
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return false;
-  el.animate([
+  gliding.set(el, el.animate([
     { transform: `translate(${dx}px, ${dy}px)` },
     { transform: 'none' },
-  ], { duration, easing });
+  ], { duration, easing }));
   return true;
 }
 

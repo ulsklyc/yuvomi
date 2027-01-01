@@ -1404,21 +1404,21 @@ das Verhaeltnis haelt.
   Hoehenwechsel (Zeile oder Gruppe klappt ein/auf, `collapseOut`/`expandIn` in `utils/collapse.ts`,
   samt Gruppenwinkel) laufen auf der symmetrischen `--ease-in-out` cubic-bezier(0.42,0,0.58,1):
   `--ease-out` nahm dort 80 % der Hoehe in 60ms, die Nachbarn sprangen hinterher. **Ausklappen
-  ist seit R19 Compositor-Arbeit:** die Zeile blendet aus und wird 3 % kleiner (opacity,
-  transform), faellt dann in einem Frame auf null, und die Nachbarn gleiten per FLIP
-  (`flipPlayElements` in `utils/flip.ts`) nur mit `transform` nach - keine Hoehe, kein Abstand
-  je Frame (am 4x gedrosselten Telefon sprang die Hoehenanimation in Stufen). Unter reduzierter
-  Bewegung blendet die Zeile aus und die Nachbarn blenden an ihrer neuen Stelle ein, statt um
-  die Zeilenhoehe zu springen. **Seit R21 (D3) erst gleiten, dann schliessen:** fiel die Zeile
-  sofort auf null, schrumpfte ihre Karte (`.row-carrier`) im selben Frame, waehrend die Zeilen
-  darunter noch heranglitten - die letzte stand bis zu 64px abgeschnitten, und unter der Karte
-  lag ein leeres Band derselben Hoehe. Jetzt misst Schritt 2 die geschlossene Lage nur (nie
-  gemalt), die Nachbarn gleiten per `transform` dorthin, jede Karte, die eine Flaeche malt,
-  kuerzt ihre Unterkante im selben Takt per `clip-path: inset(... round ...)`, und erst dann
-  faellt die Zeile auf null - nach einem gemalten Inline-Halt, damit die Layout-Messung nichts
-  zaehlt (CLS 0,048 -> 0). Zeilen, die im selben Moment gehen, schliessen gemeinsam. Der Zaehler
-  der Gruppe wechselt im Frame, in dem die Zeile ausblendet (Aufgaben @913 -> @497ms, Einkauf
-  @1680 -> @1257ms); die Verweildauer davor bleibt. Guard `test:motion` "collapseOut R21 (D3)".
+  ist seit R19 Compositor-Arbeit:** keine Hoehe, kein Abstand je Frame (am 4x gedrosselten
+  Telefon sprang die Hoehenanimation in Stufen). **Blende und Nachruecken laufen gleichzeitig in
+  `--duration-md` (#2297),** kuerzer als das Oeffnen (`--duration-lg`): die Zeile blendet aus
+  und wird 3 % kleiner, die Nachbarn gleiten per `transform` in die geschlossene Lage (in einem
+  nie gemalten Frame gemessen), und dieselbe Strecke schneidet `clip-path: inset(... round ...)`
+  von der gehenden Zeile und von jeder Karte um sie ab (R21 D3) - nichts liegt uebereinander,
+  kein leeres Band. Erst am Ende faellt die Zeile auf null, nach einem gemalten Inline-Halt,
+  damit die Layout-Messung nichts zaehlt. Zeilen, die in derselben Aufgabe gehen, schliessen
+  gemeinsam; eine spaetere schliesst die laufende Bewegung zuerst ab. Wird die Blende
+  abgebrochen (Rueckgaengig, wieder aufgeklappt), gleiten die Nachbarn von dort zurueck, wo sie
+  stehen. Zuklappen mitten im Aufklappen beginnt ebenso dort, wo die
+  Nachbarn gerade stehen. Unter reduzierter Bewegung blendet die Zeile aus und die Nachbarn blenden an ihrer
+  neuen Stelle ein (je die halbe Dauer), statt um die Zeilenhoehe zu springen. Der Zaehler der
+  Gruppe wechselt im Frame, in dem die Zeile ausblendet. Guards `test:motion` "collapseOut R21
+  (D3)" und `test:today-sheet-browser`.
   **`expandIn` spiegelt das seit R19:** das Element steht sofort in
   voller Hoehe und blendet mit 3 % Skalierung ein, die Nachbarn gleiten per FLIP aus der Lage,
   die ein Frame mit `display: none` am Element misst (damit faellt auch der `gap` des Traegers
@@ -5485,7 +5485,9 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   `aria-hidden`.
 - **Der Fokusring liegt aussen, wo Platz ist, innen, wo geschnitten wird.** Auf den getoenten
   Bloecken aussen (`--focus-ring-offset`, `z-index` ueber die Nachbar-Lanes): innen laege der
-  Akzent auf einer Toenung und schnitte die Vollton-Kante. In `.allday-cell` (schneidet ab)
+  Akzent auf einer Toenung und schnitte die Vollton-Kante. Die Bloecke der Zeitleiste in
+  „Heute wichtig" liegen dagegen 2px nebeneinander: dort sitzen Fokus- und Auswahlring innen,
+  sonst laufen zwei Nachbarringe ineinander (#2297). In `.allday-cell` (schneidet ab)
   und an der Monatszelle innen (`--focus-ring-offset-inset`, auf `::after` ueber den Baendern).
 - **Die Auswahl im Telefon-Monat wird angesagt, das Zeichnen nicht.** Eine polite Live-Region
   (`#cal-live`) ausserhalb von `#cal-body` - eine Region, die mit ihrem Inhalt entsteht, sagt

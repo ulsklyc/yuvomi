@@ -1765,7 +1765,7 @@ test('Lauf 2, P2: die aufgeklappte Zeile nennt Beginn - Ende; der Punkt nur sein
   assert.match(tracks(overviewCss.value(listCard, 'grid-template-columns'))[1], /\b1fr\b/, 'Gegenprobe: in der Liste nimmt der Titel den Rest');
 }));
 
-test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - Kante innen, Ring aussen, beide neben dem Fokusring', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
+test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - beide Ringe im Block, Auswahl neben dem Fokusring', inBrowser(THU_10_BERLIN, 'Europe/Berlin', () => {
   const sheet = markupOf(dash.renderTodayCockpit(timelineDay(), []));
   /** Ein Block der Leiste: `upnext` das Naechste, sonst ein anderer; `chosen` aufgeklappt, `focus` mit Tastaturfokus. */
   const block = ({ upnext = false, chosen = false, focus = false } = {}) => {
@@ -1791,15 +1791,15 @@ test('Lauf 2, P2: das Naechste und der gewaehlte Block sehen verschieden aus - K
   assert.equal(next.value('background'), `color-mix(in srgb, ${next.tone} ${overviewCss.resolve('var(--tint-raised)')}, ${surface})`, 'eine Sprosse mehr Toenung');
   assert.notEqual(next.value('background'), plain.value('background'), 'getoenter als ein gewoehnlicher Block');
   assert.deepEqual(splitTop(next.value('border-inline-start') ?? '', ' '), ['2px', 'solid', next.tone], 'die Kante am Blockanfang, im Modulton');
-  // Der gewaehlte Block: ein Ring AUSSEN, mit Fuge, im Modulton.
+  // Der gewaehlte Block: ein Ring IM Block, mit Fuge, im Modulton (#2297).
   const chosen = block({ chosen: true });
   const ring = shadows(chosen.value('box-shadow'));
-  assert.ok(ring.length && ring.every((layer) => !layer.inset), 'der Ring der Auswahl liegt aussen');
-  assert.deepEqual(ring.map((layer) => [layer.spread, layer.color]), [[2, surface], [4, chosen.tone]], 'erst die Fuge in der Flaeche, dann der Ring im Modulton');
+  assert.ok(ring.length && ring.every((layer) => layer.inset), 'der Ring der Auswahl liegt im Block, nicht beim Nachbarn');
+  assert.deepEqual(ring.map((layer) => [layer.spread, layer.color]), [[2, chosen.tone], [3, surface]], 'der Ring im Modulton, dahinter die Fuge in der Flaeche');
   assert.notDeepEqual([next.value('box-shadow'), next.value('border-inline-start')], [chosen.value('box-shadow'), chosen.value('border-inline-start')], 'nicht mehr dieselbe Optik');
-  // Fokussiert rueckt die Auswahl an die Kante, der Fokusring umschliesst sie.
+  // Fokussiert liegt der Fokusring an der Kante, die Auswahl rueckt nach innen.
   const both = block({ chosen: true, focus: true });
-  assert.deepEqual(shadows(both.value('box-shadow')).map((layer) => [layer.inset, layer.spread, layer.color]), [[false, 2, both.tone]]);
+  assert.deepEqual(shadows(both.value('box-shadow')).map((layer) => [layer.inset, layer.spread, layer.color]), [[true, 3, surface], [true, 5, both.tone]]);
   // Zweizeilig (Slot schmaler als 5rem) keine Ellipse je Zeile.
   const [title] = select(parseHtml(sheet), '.today-timeline__event .today-timeline__title');
   assert.equal(overviewCss.value(title, 'text-overflow', { env: { containers: { 'tl-slot': 70 } } }), 'clip', 'zweizeilig keine Ellipse je Zeile');
@@ -1958,7 +1958,7 @@ test('D3: mit Verdecktem ist das ganze Bild EIN Tippziel auf dieselbe Region wie
     assert.match(hit[1], /data-today-more data-today-peek/, 'verdrahtet wie „+N weitere"');
     assert.match(hit[1], /aria-controls="today-cockpit-more"/);
     assert.match(hit[1], new RegExp(`aria-expanded="${moreOpen}"`), 'sagt denselben Zustand');
-    assert.match(hit[1], /aria-label="dashboard\.todayShowDay"/, 'eigener Name, der Inhalt steht in den Zeilen');
+    assert.match(hit[1], new RegExp(`aria-label="dashboard\\.${moreOpen ? 'todayLess' : 'todayShowDay'}"`), 'eigener Name, der den naechsten Tipp nennt (#2297)');
     assert.match(hit[1], /data-peek-target="(?:event|meal):[^"]+"/, 'kennt die Zeile, zu der er danach fuehrt');
     assert.match(sheet, /today-timeline-peek today-timeline-peek--action">\s*<div aria-hidden="true" class="today-timeline today-timeline--mini"/, 'das Bild bleibt Bild');
     assert.ok(sheet.indexOf('today-timeline-peek__hit') < sheet.indexOf('class="today-cockpit__rows'), 'das Bild steht ueber den Zeilen');
