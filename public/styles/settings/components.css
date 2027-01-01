@@ -200,7 +200,8 @@
 .caldav-calendar-checkbox,
 .caldav-reminder-checkbox,
 .google-calendar-checkbox,
-.cardav-addressbook-checkbox {
+.cardav-addressbook-checkbox,
+.cardav-write-back-checkbox {
   width: 18px;
   height: 18px;
   accent-color: var(--color-accent);
@@ -296,8 +297,23 @@
 }
 
 .caldav-calendar-item .cardav-addressbook-checkbox,
-.caldav-calendar-item .caldav-calendar-checkbox {
+.caldav-calendar-item .caldav-calendar-checkbox,
+.caldav-calendar-item .cardav-write-back-checkbox {
   margin-top: 2px;
+}
+
+/* The write-back switch belongs to the address book above it (#1760). */
+.caldav-calendar-item.cardav-write-back {
+  padding-block: var(--space-2);
+  padding-inline-start: var(--space-8);
+}
+
+.cardav-write-back__label {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Sammelschalter über der Adressbuchliste: rechtsbündig und leichter als die

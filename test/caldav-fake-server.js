@@ -52,6 +52,33 @@ function propResponse(href, props) {
 }
 
 /**
+ * GET auf ein Objekt und PROPFIND nach seinen Bytes. Mit `converts` wie
+ * sabre/dav (Nextcloud): GET liefert die Karte in der Fassung, die `Accept`
+ * verlangt (3.0 ohne Angabe), nur das PROPFIND `address-data` gibt sie, wie sie
+ * gespeichert ist.
+ */
+function sendObject(
+  /** @type {any} */ { collection, filename }, /** @type {any} */ req, /** @type {any} */ res,
+  /** @type {boolean} */ announceEtags, /** @type {boolean} */ converts,
+) {
+  const existing = collection?.objects.get(filename);
+  if (!existing) { res.writeHead(404); return res.end(); }
+  if (req.method === 'PROPFIND') {
+    res.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8' });
+    const data = xmlEscape(existing.data).replace(/\r/g, '&#13;');
+    return res.end(multistatus([propResponse(new URL(req.url, 'http://fake.invalid').pathname, `<card:address-data>${data}</card:address-data>`)]));
+  }
+  let { data } = existing;
+  if (converts) {
+    const wanted = /version=4\.0/.test(req.headers.accept ?? '') ? '4.0' : '3.0';
+    // Eine Umwandlung verliert, was die Zielfassung nicht kennt.
+    if (!String(data).includes(`VERSION:${wanted}`)) data = String(data).replace(/VERSION:\d\.\d/, `VERSION:${wanted}`).replace(/X-[^\r\n]*\r?\n/g, '');
+  }
+  res.writeHead(200, { 'Content-Type': 'text/vcard; charset=utf-8', ...(announceEtags ? { ETag: existing.etag } : {}) });
+  return res.end(data);
+}
+
+/**
  * @returns {Promise<object>} laufender Server; `close()` beendet ihn
  */
 export async function startFakeDavServer() {
@@ -64,6 +91,8 @@ export async function startFakeDavServer() {
   let announceEtags = true;
   // Wie nennt ein Multiget einen fehlenden Namen? `false`: gar nicht.
   let missingAs404 = false;
+  // Wandelt ein GET die Karte um, wie sabre/dav? (`sendObject`)
+  let converts = false;
   // Was antwortet ein DELETE mit If-Match, dessen Objekt fehlt? 404, oder 412:
   // eine Vorbedingung an etwas, das es nicht gibt, ist nicht erfüllt (RFC 9110 13.1.1).
   let missingMatchAs412 = false;
@@ -225,6 +254,10 @@ export async function startFakeDavServer() {
         res.end(rule.body ?? 'refused');
         return;
       }
+      const object = locate(pathname);
+      if (req.method === 'GET' || (converts && req.method === 'PROPFIND' && object.collection?.objects.has(object.filename))) {
+        return sendObject(object, req, res, announceEtags, converts);
+      }
       handle(req, body, res);
     });
   });
@@ -282,6 +315,8 @@ export async function startFakeDavServer() {
     },
     /** Nennt der Server ETags? `false`: weder im Abruf noch in der Auflistung. */
     announceEtags(on) { announceEtags = !!on; },
+    /** Wandelt ein GET die vCard in die verlangte Fassung um (sabre/dav, Nextcloud)? */
+    convertsCards(/** @type {boolean} */ on) { converts = !!on; },
     /** Nennt ein Multiget fehlende Namen als 404-Eintrag? `false` (Vorgabe): er lässt sie aus. */
     missingAs404(on) { missingAs404 = !!on; },
     /** Antwortet ein DELETE mit If-Match auf ein fehlendes Objekt mit 412? `false` (Vorgabe): 404. */
@@ -298,7 +333,7 @@ export async function startFakeDavServer() {
       + `<s:exception>Sabre\\DAV\\Exception</s:exception><s:message>${xmlEscape(message)}</s:message></d:error>`,
     allowAll() { rules = []; },
     /** Alles zurück auf leer: Collections, Regeln, Protokoll. */
-    reset() { collections.clear(); rules = []; requests.length = 0; announceEtags = true; missingAs404 = false; missingMatchAs412 = false; },
+    reset() { collections.clear(); rules = []; requests.length = 0; announceEtags = true; missingAs404 = false; missingMatchAs412 = false; converts = false; },
     /** Anfragen einer Methode seit dem letzten `reset()`. */
     seen(method) { return requests.filter((r) => r.method === method); },
     close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }),

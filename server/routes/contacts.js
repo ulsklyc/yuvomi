@@ -31,6 +31,8 @@ import { endResetLinksOnNewAddress } from '../services/password-reset.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { categoryIconName } from '../services/icon-name.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { writeBackSnapshot, markContactForWriteBack } from '../services/cardav-outbound.ts';
+import { flushContactWriteBack } from '../services/cardav-sync.js';
 
 // Ein unerwarteter Fehler geht an den zentralen Fehlerhandler
 // (server/middleware/error-handler.js, 500 `Internal server error.`); die
@@ -530,7 +532,8 @@ const CONTACT_BIRTHDAY_ORDER = 'ORDER BY (b.contact_id = contacts.id) DESC, b.id
  */
 function withoutPhoto(contact) {
   if (!contact) return contact;
-  const { photo: _photo, ...rest } = contact;
+  // Nor the write-back columns (#1760): the pending mark repeats contact data.
+  const { photo: _photo, carddav_dirty: _dirty, carddav_write_attempts: _attempts, carddav_write_error: _error, ...rest } = contact;
   return rest;
 }
 
@@ -954,6 +957,7 @@ router.put('/:id', validateRequest(), (req, res) => {
   }
 
   // Update contact and multi-value fields in a transaction
+  let writeBackAccount = null;
   const refusedNow = withTx(db.get(), () => {
     // Die Adressen eines Administrators fuehren zu einem Administratorkonto:
     // nur mit Browser-Anmeldung (`appoint`).
@@ -967,6 +971,9 @@ router.put('/:id', validateRequest(), (req, res) => {
       });
       if (refused) return refused;
     }
+
+    // What the address book is written from: the contact before this edit (#1760).
+    const before = writeBackSnapshot(db.get(), id);
 
     // DAS FOTO IN DERSELBEN TRANSAKTION (Review zu #2128): es stand hinter dem
     // COMMIT, also konnte der Kontakt gespeichert sein und sein Bild nicht -
@@ -1067,11 +1074,14 @@ router.put('/:id', validateRequest(), (req, res) => {
         );
       }
     }
+    writeBackAccount = markContactForWriteBack(db.get(), id, before);
     return null;
   });
   if (refusedNow) return refusedNow(res);
 
   res.json({ data: readContact(req, id) });
+  // After the answer: the server call must neither delay nor fail it.
+  if (writeBackAccount) flushContactWriteBack(writeBackAccount);
 });
 
 /**

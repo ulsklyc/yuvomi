@@ -236,7 +236,7 @@ export function contactsPaths() {
       delete: withValidationRefusal(op({ summary: 'Delete contact category', tag: 'Contacts', params: [stringPathParam('key', 'Category key')], stateChanging: true })),
     },
     '/api/v1/contacts/cardav/accounts': {
-      get: op({ summary: 'List CardDAV accounts', tag: 'Contacts', admin: true }),
+      get: op({ summary: 'List CardDAV accounts', tag: 'Contacts', admin: true, description: 'Each account carries `writeErrors`: the contacts whose edit did not reach their address book (#1760), each with `contactId`, `name` and `reason` (`conflict`, `gone`, `ambiguous`, `unsupported`, `refused`, `unreachable`).' }),
       post: withValidationRefusal(op({
         summary: 'Add CardDAV account',
         tag: 'Contacts',
@@ -275,7 +275,7 @@ export function contactsPaths() {
       post: withValidationRefusal(op({ summary: 'Test CardDAV connection', tag: 'Contacts', admin: true, description: CARDDAV_ORDER_NOTE, params: [accountId()] })),
     },
     '/api/v1/contacts/cardav/accounts/{id}/addressbooks': {
-      get: withValidationRefusal(op({ summary: 'List addressbooks for account', tag: 'Contacts', admin: true, description: `An id that belongs to no account answers 200 with an empty list. ${CARDDAV_ORDER_NOTE}`, params: [accountId()] })),
+      get: withValidationRefusal(op({ summary: 'List addressbooks for account', tag: 'Contacts', admin: true, description: `Each entry carries \`writeBack\` (1 when edits are written back to it). An id that belongs to no account answers 200 with an empty list. ${CARDDAV_ORDER_NOTE}`, params: [accountId()] })),
     },
     '/api/v1/contacts/cardav/accounts/{id}/addressbooks/refresh': {
       post: withValidationRefusal(op({ summary: 'Refresh addressbooks for account', tag: 'Contacts', admin: true, description: CARDDAV_ORDER_NOTE, params: [accountId()], stateChanging: true })),
@@ -286,6 +286,17 @@ export function contactsPaths() {
         tag: 'Contacts',
         admin: true,
         description: CARDDAV_ORDER_NOTE,
+        params: [idParam('id', 'Address book ID, plain decimal digits; `0` or below is the route\'s own 400 with `errorCode: invalid_id`.')],
+        stateChanging: true,
+        requestBody: body({ required: ['enabled'], properties: { enabled: { type: 'boolean', description: 'A JSON boolean; text, a number or `null` is refused.' } } }),
+      })),
+    },
+    '/api/v1/contacts/cardav/addressbooks/{id}/write-back': {
+      put: withValidationRefusal(op({
+        summary: 'Write contact edits back to an address book',
+        tag: 'Contacts',
+        admin: true,
+        description: `Off by default. While it is on, an edit of the name, phone numbers, e-mail addresses, birthday or notes of a contact that came from this address book is written to the card on the server (PUT /api/v1/contacts/{id}, #1760). Edits made before it was switched on are not written; switching it off forgets what still waits. Deletions, merged contacts and contacts of household members are not written. ${CARDDAV_ORDER_NOTE}`,
         params: [idParam('id', 'Address book ID, plain decimal digits; `0` or below is the route\'s own 400 with `errorCode: invalid_id`.')],
         stateChanging: true,
         requestBody: body({ required: ['enabled'], properties: { enabled: { type: 'boolean', description: 'A JSON boolean; text, a number or `null` is refused.' } } }),
@@ -309,7 +320,7 @@ export function contactsPaths() {
       put: withValidationRefusal(op({
         summary: 'Update contact with multi-value fields',
         tag: 'Contacts',
-        description: 'Every field is optional: a field left out stays as it is, with one group: the five name parts (`firstName`, `lastName`, `middleName`, `namePrefix`, `nameSuffix`) are sent all together or not at all; one without the others is a 400 with `reason: "validation"` and `fields` naming a missing part (#2810). `phones`, `emails` and `addresses`, when sent, replace the whole stored list (an empty list removes all). On a contact linked to an account (`family_user_id`), `email` and `emails` can only be changed by that member or an admin, in a session or with an unscoped token; anyone else, and any token scoped to modules, is refused with 403. Addresses are compared without regard to letter case; sending them unchanged or only in another case is not a change, and the stored spelling is kept. When the member edits their own linked contact, a newly added address that already belongs to another account (split-expense guests excluded) is refused with 409 and `reason: "email_in_use"`; an admin may assign it. All other fields stay editable for anyone with write access to contacts. `birthday_year_unknown` (boolean or 0/1) marks a birthday without a year (#2095): `birthday` then carries the placeholder year 2000 whatever year is sent, and responses carry the flag as 0 or 1. Omitted, the stored flag stays; turning it off needs a `birthday` with its real year in the same request. A request outside the schema is a 400 before the contact is looked up, so it comes before a 404. A changed `birthday` or `birthday_year_unknown` also reaches the birthday imported from this contact, with its calendar entry and reminder, unless its date was changed in Birthdays.',
+        description: 'Every field is optional: a field left out stays as it is, with one group: the five name parts (`firstName`, `lastName`, `middleName`, `namePrefix`, `nameSuffix`) are sent all together or not at all; one without the others is a 400 with `reason: "validation"` and `fields` naming a missing part (#2810). `phones`, `emails` and `addresses`, when sent, replace the whole stored list (an empty list removes all). On a contact linked to an account (`family_user_id`), `email` and `emails` can only be changed by that member or an admin, in a session or with an unscoped token; anyone else, and any token scoped to modules, is refused with 403. Addresses are compared without regard to letter case; sending them unchanged or only in another case is not a change, and the stored spelling is kept. When the member edits their own linked contact, a newly added address that already belongs to another account (split-expense guests excluded) is refused with 409 and `reason: "email_in_use"`; an admin may assign it. All other fields stay editable for anyone with write access to contacts. `birthday_year_unknown` (boolean or 0/1) marks a birthday without a year (#2095): `birthday` then carries the placeholder year 2000 whatever year is sent, and responses carry the flag as 0 or 1. Omitted, the stored flag stays; turning it off needs a `birthday` with its real year in the same request. A request outside the schema is a 400 before the contact is looked up, so it comes before a 404. A changed `birthday` or `birthday_year_unknown` also reaches the birthday imported from this contact, with its calendar entry and reminder, unless its date was changed in Birthdays. On a contact from a CardDAV address book with write-back switched on, a changed name, phone number, e-mail address, birthday or note is then written to the card on the server, after the answer (#1760).',
         params: [contactId()],
         stateChanging: true,
         requestBody: body({ properties: { ...CONTACT_PROPERTIES, ...UPDATE_NAME_PARTS }, dependentRequired: NAME_GROUP }),

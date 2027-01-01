@@ -39,6 +39,7 @@ type CardDAVAccount = {
   username?: string | null;
   lastSync?: string | null;
   lastError?: string | null;
+  writeErrors?: { contactId: number; name: string; reason: string }[];
 };
 
 type CardDAVAddressbook = {
@@ -46,6 +47,7 @@ type CardDAVAddressbook = {
   url: string;
   name: string | null;
   enabled?: number | boolean | null;
+  writeBack?: number | boolean | null;
   lastError?: string | null;
 };
 
@@ -134,6 +136,50 @@ let addressbookListSeq = 0;
 
 const nameKey = (ab: CardDAVAddressbook) => (ab.name || '').trim().toLowerCase();
 
+/** Why an edit did not reach the address book (#1760), as the server names it. */
+const WRITE_REASONS: Record<string, string> = {
+  conflict: 'settings.cardavWriteConflict',
+  gone: 'settings.cardavWriteGone',
+  ambiguous: 'settings.cardavWriteAmbiguous',
+  unsupported: 'settings.cardavWriteUnsupported',
+  refused: 'settings.cardavWriteRefused',
+  unreachable: 'settings.cardavWriteUnreachable',
+};
+const WRITE_ERRORS_SHOWN = 5;
+
+/** The switch under an address book: write edits back to it. Usable while the book is synced. */
+function writeBackRow(ab: CardDAVAddressbook): Markup {
+  const change = async (event: Event) => {
+    const checkbox = event.currentTarget as HTMLInputElement;
+    const enabled = checkbox.checked;
+    if (enabled) {
+      // Asked first: it is somebody's address book that gets written.
+      const confirmed = await confirmModal(
+        t('settings.cardavWriteBackTitle', { name: ab.name || ab.url }),
+        { detail: t('settings.cardavWriteBackDetail'), confirmLabel: t('settings.cardavWriteBackConfirm') },
+      );
+      if (!confirmed) {
+        checkbox.checked = false;
+        return;
+      }
+    }
+    await withBusy(checkbox, async () => {
+      try {
+        await api.put(`/contacts/cardav/addressbooks/${ab.id}/write-back`, { enabled });
+        ab.writeBack = enabled ? 1 : 0;
+        showToast(enabled ? t('settings.cardavWriteBackOn') : t('settings.cardavWriteBackOff'), 'success');
+      } catch (err) {
+        checkbox.checked = !enabled;
+        showToast(errorMessage(err), 'danger');
+      }
+    });
+  };
+  return html`<label class="caldav-calendar-item cardav-write-back"
+    ><input type="checkbox" class="cardav-write-back-checkbox" data-addressbook="${ab.id}" .checked=${Boolean(ab.writeBack)} ?disabled=${!ab.enabled} @change=${change}
+    ><span class="cardav-write-back__label">${t('settings.cardavWriteBack')}</span
+  ></label>`;
+}
+
 /** Ein Adressbuch der Liste. `ambiguous`: sein Name steht mehrfach da oder fehlt. */
 function addressbookRow(ab: CardDAVAddressbook, ambiguous: boolean, onChange: (event: Event) => void): Markup {
   return html`<label class="${ab.lastError ? 'caldav-calendar-item caldav-calendar-item--failed' : 'caldav-calendar-item'}"
@@ -210,6 +256,10 @@ function buildAddressbookList(addressbooks: CardDAVAddressbook[], onToggle: (cou
   });
   const [labelEl] = elementsOf(html`<span>${countText()}</span>`);
   const changed = () => {
+    for (const ab of addressbooks) {
+      const box = panel.querySelector<HTMLInputElement>(`.cardav-write-back-checkbox[data-addressbook="${ab.id}"]`);
+      if (box) box.disabled = !ab.enabled;
+    }
     labelEl.textContent = countText();
     onToggle(enabledAddressbookCount(addressbooks));
   };
@@ -223,7 +273,7 @@ function buildAddressbookList(addressbooks: CardDAVAddressbook[], onToggle: (cou
         ><button type="button" class="btn btn--ghost btn--sm" @click=${switchAll(true)}>${t('settings.enableAll')}</button><button type="button"
       class="btn btn--ghost btn--sm" @click=${switchAll(false)}>${t('settings.disableAll')}</button></div>`
       : nothing
-    }<div class="caldav-calendars-list">${addressbooks.map((ab) => addressbookRow(ab, ambiguous(ab), switchBook(ab)))}</div
+    }<div class="caldav-calendars-list">${addressbooks.map((ab) => [addressbookRow(ab, ambiguous(ab), switchBook(ab)), writeBackRow(ab)])}</div
   ></div>`);
 
   // Geteilte Aufklapp-Komponente statt rohem <details>: gleiche Geste, gleicher
@@ -321,6 +371,16 @@ function accountCard(account: CardDAVAccount, addressbooks: CardDAVAddressbook[]
   if (account.lastError && !rowCarriesError) {
     statusEl.after(createInlineError(t('settings.syncErrorDetail', { error: account.lastError })));
   }
+
+  // Edits that did not reach the address book, one line per contact (#1760).
+  const writeErrors = account.writeErrors ?? [];
+  const writeLines = writeErrors.slice(0, WRITE_ERRORS_SHOWN).map((failure) => createInlineError(
+    t('settings.cardavWriteFailed', { name: failure.name, reason: t(WRITE_REASONS[failure.reason] ?? 'settings.cardavWriteRefused') }),
+  ));
+  if (writeErrors.length > WRITE_ERRORS_SHOWN) {
+    writeLines.push(createInlineError(t('settings.cardavWriteFailedMore', { count: writeErrors.length - WRITE_ERRORS_SHOWN })));
+  }
+  statusEl.after(...writeLines);
 
   // Ohne aktiviertes Adressbuch gibt es nichts zu synchronisieren. Der Button
   // würde sonst Erfolg für einen Nicht-Vorgang melden - die teuerste Form von

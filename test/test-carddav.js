@@ -76,6 +76,9 @@ describe('CardDAV Contacts Schema (Migration 30)', () => {
     // nötig, da beim Setup noch keine Telefon-Zeilen existieren).
     const migration95 = MIGRATIONS.find(m => m.version === 95);
     if (migration95) db.exec(migration95.up);
+
+    // The write-back columns (#1760), which the account and address book reads name.
+    db.exec(MIGRATIONS.find(m => m.version === 336).up);
   });
 
   // ========================================
@@ -1901,7 +1904,8 @@ describe('CardDAV API Routes', () => {
     // mitlaufen - sonst testet die Routen-Schicht gegen ein Schema, das es nicht
     // mehr gibt. 92: last_error/last_error_at am Konto, 93: last_error je
     // Adressbuch (sichtbare Sync-Fehler, #534).
-    for (const version of [92, 93]) {
+    // 336: the write-back columns (#1760).
+    for (const version of [92, 93, 336]) {
       const migration = MIGRATIONS.find(m => m.version === version);
       if (!migration) {
         throw new Error(`Migration ${version} not found`);

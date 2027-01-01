@@ -6,7 +6,7 @@
 
 import { endFollowOnContradictingDate, followContactBirthday } from './birthdays.js';
 import { runExternalJob, SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
-import { runSerialized } from '../utils/sync-lock.js';
+import { runSerialized, runSerializedDb } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
 const log = createLogger('CardDAV');
 
@@ -17,6 +17,7 @@ import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { mayChangeContactEmails } from './contact-identity.js';
 import { sameCredentialOrigin } from '../utils/credential-origin.js';
 import { createCardDAVClient } from '../utils/caldav-client.js';
+import { dropPendingWrites, hasPendingWrites, noteUnreachable, writePendingContacts } from './cardav-outbound.ts';
 import { calendarDisplayName } from '../utils/calendar-meta.js';
 
 // --------------------------------------------------------
@@ -583,7 +584,8 @@ async function addAccount(name, cardavUrl, username, password, { assertStillAllo
  */
 function getAllAccounts() {
   try {
-    const accounts = db.get().prepare(`
+    const conn = db.get();
+    const accounts = conn.prepare(`
       SELECT id, name, carddav_url, username, created_at, last_sync, last_error, last_error_at
       FROM carddav_accounts
       ORDER BY created_at DESC
@@ -599,11 +601,24 @@ function getAllAccounts() {
       lastSync: acc.last_sync,
       lastError: acc.last_error ?? null,
       lastErrorAt: acc.last_error_at ?? null,
+      writeErrors: writeErrorsOf(conn, acc.id),
     }));
   } catch (err) {
     log.error('Failed to get accounts:', err.message);
     throw err;
   }
+}
+
+/**
+ * Contacts of this account whose edit did not reach the address book (#1760).
+ * @param {ReturnType<typeof db.get>} conn
+ * @param {number} accountId
+ */
+function writeErrorsOf(conn, accountId) {
+  return conn.prepare(`
+    SELECT id AS contactId, name, carddav_write_error AS reason FROM contacts
+    WHERE carddav_account_id = ? AND carddav_write_error IS NOT NULL ORDER BY name COLLATE NOCASE, id
+  `).all(accountId);
 }
 
 /**
@@ -650,6 +665,12 @@ function updateAccount(accountId, { name, cardavUrl, username, password }) {
     WHERE id = ?
   `).run(name, cardavUrl, username, password, accountId);
 
+  // Another server or user is another address book: writing is switched on anew.
+  if (!sameCredentialOrigin(cardavUrl, account.carddav_url) || username !== account.username) {
+    database.prepare('UPDATE carddav_addressbook_selection SET write_back = 0 WHERE account_id = ?').run(accountId);
+    dropPendingWrites(database, accountId);
+  }
+
   // Geänderte Zugangsdaten machen einen alten Fehler gegenstandslos - er wird
   // beim nächsten Lauf neu gesetzt, wenn er weiterbesteht.
   if (password !== null || cardavUrl !== account.carddav_url || username !== account.username) {
@@ -671,6 +692,7 @@ function updateAccount(accountId, { name, cardavUrl, username, password }) {
     lastSync: row.last_sync,
     lastError: row.last_error ?? null,
     lastErrorAt: row.last_error_at ?? null,
+    writeErrors: writeErrorsOf(database, row.id),
   };
 }
 
@@ -681,14 +703,17 @@ function updateAccount(accountId, { name, cardavUrl, username, password }) {
  */
 function deleteAccount(accountId) {
   try {
-    const account = db.get().prepare('SELECT * FROM carddav_accounts WHERE id = ?').get(accountId);
+    const conn = db.get();
+    const account = conn.prepare('SELECT * FROM carddav_accounts WHERE id = ?').get(accountId);
     if (!account) {
       throw new Error(`Account ${accountId} not found.`);
     }
 
     // CASCADE will delete carddav_addressbook_selection entries
     // Contacts will have carddav_account_id SET NULL (see migration)
-    db.get().prepare('DELETE FROM carddav_accounts WHERE id = ?').run(accountId);
+    // The contacts keep their UID; a later account must not send an old edit.
+    dropPendingWrites(conn, accountId);
+    conn.prepare('DELETE FROM carddav_accounts WHERE id = ?').run(accountId);
 
     log.info(`Deleted CardDAV account ${accountId} ("${account.name}").`);
 
@@ -716,9 +741,9 @@ class CardDAVAccountGoneError extends Error {
  */
 function storedAddressbooks(database, accountId) {
   return database.prepare(`
-    SELECT id, addressbook_url AS url, addressbook_name AS name, enabled
+    SELECT id, addressbook_url AS url, addressbook_name AS name, enabled, write_back
     FROM carddav_addressbook_selection WHERE account_id = ?
-  `).all(accountId).map((/** @type {any} */ row) => ({ id: row.id, url: row.url, name: row.name, enabled: row.enabled === 1 }));
+  `).all(accountId).map((/** @type {any} */ row) => ({ id: row.id, url: row.url, name: row.name, enabled: row.enabled === 1, writeBack: row.write_back === 1 }));
 }
 
 /**
@@ -759,7 +784,7 @@ async function discoverAddressbooks(accountId, { assertStillAllowed = () => {} }
 
         // Check if exists
         const existing = database.prepare(`
-          SELECT id, enabled FROM carddav_addressbook_selection
+          SELECT id, enabled, write_back FROM carddav_addressbook_selection
           WHERE account_id = ? AND addressbook_url = ?
         `).get(accountId, abook.url);
 
@@ -775,7 +800,8 @@ async function discoverAddressbooks(accountId, { assertStillAllowed = () => {} }
             id: existing.id,
             url: abook.url,
             name: abookName,
-            enabled: existing.enabled === 1
+            enabled: existing.enabled === 1,
+            writeBack: existing.write_back === 1
           });
         } else {
           // Insert new (enabled by default)
@@ -788,7 +814,8 @@ async function discoverAddressbooks(accountId, { assertStillAllowed = () => {} }
             id: insertResult.lastInsertRowid,
             url: abook.url,
             name: abookName,
-            enabled: true
+            enabled: true,
+            writeBack: false
           });
         }
       }
@@ -815,7 +842,8 @@ function toggleAddressbook(addressbookId, enabled) {
   try {
     const enabledValue = enabled ? 1 : 0;
 
-    const result = db.get().prepare(`
+    const conn = db.get();
+    const result = conn.prepare(`
       UPDATE carddav_addressbook_selection
       SET enabled = ?
       WHERE id = ?
@@ -825,6 +853,8 @@ function toggleAddressbook(addressbookId, enabled) {
       throw new Error(`Addressbook ${addressbookId} not found.`);
     }
 
+    if (!enabled) dropPendingWritesOfBook(conn, addressbookId);
+
     log.info(`Addressbook ${addressbookId} ${enabled ? 'enabled' : 'disabled'}.`);
 
     return { success: true };
@@ -832,6 +862,62 @@ function toggleAddressbook(addressbookId, enabled) {
     log.error('Failed to toggle addressbook:', err.message);
     throw err;
   }
+}
+
+/**
+ * @param {ReturnType<typeof db.get>} conn
+ * @param {number} selectionId
+ */
+function dropPendingWritesOfBook(conn, selectionId) {
+  const book = /** @type {any} */ (conn.prepare('SELECT account_id, addressbook_url FROM carddav_addressbook_selection WHERE id = ?').get(selectionId));
+  if (book) dropPendingWrites(conn, book.account_id, book.addressbook_url);
+}
+
+/**
+ * Switches writing edits back on or off for one address book (#1760). Only edits
+ * made from then on are written; switching off forgets what waited.
+ * @param {ReturnType<typeof db.get>} conn
+ * @param {number} selectionId
+ * @param {boolean} enabled
+ * @returns {boolean} false: no such address book
+ */
+function setWriteBack(conn, selectionId, enabled) {
+  const { changes } = conn.prepare('UPDATE carddav_addressbook_selection SET write_back = ? WHERE id = ?')
+    .run(enabled ? 1 : 0, selectionId);
+  if (changes === 0) return false;
+  if (!enabled) dropPendingWritesOfBook(conn, selectionId);
+  log.info(`Writing back ${enabled ? 'enabled' : 'disabled'} for addressbook ${selectionId}.`);
+  return true;
+}
+
+/**
+ * Writes what waits for one account; the caller holds the account's lock.
+ * @param {ReturnType<typeof db.get>} conn
+ * @param {any} account
+ * @param {any} client
+ */
+async function writeBack(conn, account, client) {
+  await writePendingContacts({ conn, account, client, fetchObjects: fetchVCardsResilient, parse: parseVCard });
+}
+
+/**
+ * The immediate attempt behind an edit. What fails waits for the next sync, so
+ * nothing here may reach the request that started it.
+ * @param {number} accountId
+ * @param {{ createClient?: Function }} [options]
+ * @returns {Promise<unknown>}
+ */
+function flushContactWriteBack(accountId, { createClient = createCardDAVClient } = {}) {
+  return runSerializedDb(`carddav:${accountId}`, 'write-back', async (/** @type {ReturnType<typeof db.get>} */ conn) => {
+    try {
+      const account = conn.prepare('SELECT * FROM carddav_accounts WHERE id = ?').get(accountId);
+      if (!account || !hasPendingWrites(conn, accountId)) return;
+      await writeBack(conn, account, await createClient(account));
+    } catch (err) {
+      noteUnreachable(conn, accountId);
+      log.warn(`Writing back for account ${accountId} waits for the next sync (${/** @type {any} */ (err)?.status ?? /** @type {any} */ (err)?.name}).`);
+    }
+  });
 }
 
 // --------------------------------------------------------
@@ -979,7 +1065,8 @@ function syncAccount(accountId, { createClient = createCardDAVClient } = {}) {
  */
 async function runSyncAccount(accountId, createClient) {
   try {
-    const account = db.get().prepare('SELECT * FROM carddav_accounts WHERE id = ?').get(accountId);
+    const conn = db.get();
+    const account = conn.prepare('SELECT * FROM carddav_accounts WHERE id = ?').get(accountId);
     if (!account) {
       throw new Error(`Account ${accountId} not found.`);
     }
@@ -989,6 +1076,9 @@ async function runSyncAccount(accountId, createClient) {
     // Create tsdav client (`createClient` setzen nur Tests: ohne ihn spricht
     // tsdav HTTP mit dem Server)
     const client = await createClient(account);
+
+    // First out, then in: the fetch below then reads what was just written.
+    await writeBack(conn, account, client);
 
     // Get enabled addressbooks for this account
     const enabledAddressbooks = db.get().prepare(`
@@ -1289,6 +1379,9 @@ async function parseAndMergeContact(vCardText, accountId, addressbookUrl) {
       WHERE carddav_account_id = ? AND carddav_addressbook_url = ? AND carddav_uid = ?
     `).get(accountId, addressbookUrl, vcard.uid);
 
+    // An edit that has not been written yet is newer than this card.
+    if (contact?.carddav_dirty) return contact.id;
+
     if (contact) {
       // Update existing contact (only fill NULL fields to preserve manual changes)
       updateContact(contact.id, vcard, false);
@@ -1309,7 +1402,7 @@ async function parseAndMergeContact(vCardText, accountId, addressbookUrl) {
       db.get().prepare(`
         UPDATE contacts
         SET carddav_account_id = ?, carddav_uid = ?, carddav_addressbook_url = ?,
-            carddav_origin = 'merged'
+            carddav_origin = 'merged', carddav_dirty = NULL, carddav_write_attempts = 0, carddav_write_error = NULL
         WHERE id = ?
       `).run(accountId, vcard.uid, addressbookUrl, contact.id);
 
@@ -1705,8 +1798,10 @@ export {
   discoverAddressbooks,
   CardDAVAccountGoneError,
   toggleAddressbook,
+  setWriteBack,
 
   // Contact Sync
+  flushContactWriteBack,
   sync,
   syncAccount,
   syncAddressbook,
