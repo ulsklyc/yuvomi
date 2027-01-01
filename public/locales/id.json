@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Periksa sekarang",
         "sourceUnchangedToast": "Tidak ada perubahan sejak pemeriksaan terakhir.",
         "sourceNeedsMappingToast": "Konten baru ditemukan; tinjau pemetaan untuk menerapkannya.",
+        "sourceNeedsMappingPushTitle": "Sumber sampah memerlukan pemetaan",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" menemukan label yang belum diketahui cara pengurutannya, sehingga dijeda. Tinjau di {{path}}.",
         "reminderSettingsAction": "Pengingat",
         "reminderSettingsModalTitle": "Pengingat pengambilan",
         "reminderOffsetDaysLabel": "Ingatkan (hari sebelumnya)",

@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Nu controleren",
         "sourceUnchangedToast": "Geen wijzigingen sinds de laatste controle.",
         "sourceNeedsMappingToast": "Nieuwe inhoud gevonden; controleer de koppeling om deze toe te passen.",
+        "sourceNeedsMappingPushTitle": "Afvalbron heeft koppeling nodig",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" heeft een label gevonden dat nog niet gesorteerd kan worden, dus is gepauzeerd. Controleer dit onder {{path}}.",
         "reminderSettingsAction": "Herinneringen",
         "reminderSettingsModalTitle": "Ophaalherinneringen",
         "reminderOffsetDaysLabel": "Herinner (dagen van tevoren)",

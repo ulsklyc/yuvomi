@@ -7623,6 +7623,8 @@
         "refreshNowAction": "Verificar agora",
         "sourceUnchangedToast": "Nenhuma alteração desde a última verificação.",
         "sourceNeedsMappingToast": "Novas datas encontradas; revise o mapeamento para aplicá-las.",
+        "sourceNeedsMappingPushTitle": "Fonte de resíduos precisa de mapeamento",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" encontrou um rótulo que ainda não sabe como classificar, por isso está pausada. Revise em {{path}}.",
         "reminderSettingsAction": "Lembretes",
         "reminderSettingsModalTitle": "Lembretes de coleta",
         "reminderOffsetDaysLabel": "Lembrar com antecedência (dias)",

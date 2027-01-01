@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Ellenőrzés most",
         "sourceUnchangedToast": "Az utolsó ellenőrzés óta nincs változás.",
         "sourceNeedsMappingToast": "Új tartalom található; ellenőrizze a hozzárendelést az alkalmazásához.",
+        "sourceNeedsMappingPushTitle": "A hulladékforrásnak hozzárendelésre van szüksége",
+        "sourceNeedsMappingPushBody": "A(z) \"{{name}}\" talált egy címkét, amelyet még nem tud besorolni, ezért szünetel. Ellenőrizze itt: {{path}}.",
         "reminderSettingsAction": "Emlékeztetők",
         "reminderSettingsModalTitle": "Elszállítási emlékeztetők",
         "reminderOffsetDaysLabel": "Emlékeztetés (nappal előtte)",

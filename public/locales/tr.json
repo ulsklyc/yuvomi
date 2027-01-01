@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Şimdi kontrol et",
         "sourceUnchangedToast": "Son kontrolden bu yana değişiklik yok.",
         "sourceNeedsMappingToast": "Yeni içerik bulundu; uygulamak için eşlemeyi inceleyin.",
+        "sourceNeedsMappingPushTitle": "Atık kaynağı eşleme gerektiriyor",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" henüz nasıl sıralanacağını bilmediği bir etiket buldu, bu yüzden duraklatıldı. {{path}} altında inceleyin.",
         "reminderSettingsAction": "Hatırlatıcılar",
         "reminderSettingsModalTitle": "Toplama hatırlatıcıları",
         "reminderOffsetDaysLabel": "Hatırlat (gün önce)",

@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Sjekk nå",
         "sourceUnchangedToast": "Ingen endringer siden forrige sjekk.",
         "sourceNeedsMappingToast": "Nytt innhold ble funnet; se over kartleggingen for å bruke det.",
+        "sourceNeedsMappingPushTitle": "Avfallskilden trenger kartlegging",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" fant en etikett den ikke vet hvordan den skal sortere ennå, så den er satt på pause. Se over den under {{path}}.",
         "reminderSettingsAction": "Påminnelser",
         "reminderSettingsModalTitle": "Påminnelser om henting",
         "reminderOffsetDaysLabel": "Påminn (dager før)",

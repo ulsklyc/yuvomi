@@ -22,6 +22,7 @@ import { id as validateId } from '../../api/formats.ts';
 import { wasteErrorResponse, currentUserId, redactSourceForReader } from './helpers.js';
 import { MAX_ICS_BYTES, MAX_ICS_MB } from '../../services/waste-import.js';
 import { createUrlSource, refreshUrlSource, fetchIcsText, minutesFromNow, classifyFetchFailure, emptyFeedAsFetchFailure } from '../../services/waste-url-source.js';
+import { handleMappingTransition } from '../../services/waste-mapping-notice.js';
 
 const log = createLogger('Waste');
 const router = express.Router();
@@ -279,13 +280,20 @@ router.post('/:id/reimport/commit', validateRequest(), async (req, res) => {
       // no second network round-trip) so the next automatic attempt doesn't
       // immediately re-fetch content that was just reviewed.
       if (source.kind === 'url') {
-        store.recordUrlSourceAttempt(db.get(), vId.value, {
+        const updated = store.recordUrlSourceAttempt(db.get(), vId.value, {
           etag: fetched.etag,
           lastModified: fetched.lastModified,
           needsMapping: false,
           errorMessage: null,
           consecutiveFailures: 0,
           nextAttemptAt: minutesFromNow(source.refresh_interval_minutes),
+        });
+        // Re-arms the admin notice (#4039): a reviewed commit is the one path
+        // that resolves needs_mapping for a URL source, so the mark that
+        // guards against repeat pushes belongs here, not only in the
+        // scheduler's own refresh path.
+        handleMappingTransition(db.get(), {
+          scheduled: false, wasNeedsMapping: source.needs_mapping === 1, isNeedsMapping: false, source: updated,
         });
       }
       return committed;

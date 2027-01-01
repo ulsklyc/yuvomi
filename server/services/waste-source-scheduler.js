@@ -60,7 +60,7 @@ async function runDueWasteSourceRefreshesUntracked(database) {
     // Riegel - der Scan als Ganzes lief noch - laengst durchlaufen war.
     await Promise.allSettled(due.map(async (source) => {
       try {
-        await refreshUrlSource(database, source.id);
+        await refreshUrlSource(database, source.id, { scheduled: true });
       } catch (err) {
         // Diese Quelle aktualisiert gerade jemand von Hand - kein Fehler,
         // sondern genau das, was der Claim leisten soll. Sie ist danach

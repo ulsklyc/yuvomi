@@ -6850,6 +6850,8 @@
         "refreshNowAction": "अभी जाँचें",
         "sourceUnchangedToast": "पिछली जाँच के बाद से कोई बदलाव नहीं।",
         "sourceNeedsMappingToast": "नई सामग्री मिली; इसे लागू करने के लिए मैपिंग की समीक्षा करें।",
+        "sourceNeedsMappingPushTitle": "कचरा स्रोत को मैपिंग की आवश्यकता है",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" को एक ऐसा लेबल मिला जिसे वह अभी तक वर्गीकृत करना नहीं जानता, इसलिए इसे रोक दिया गया है। इसे {{path}} में देखें।",
         "reminderSettingsAction": "रिमाइंडर",
         "reminderSettingsModalTitle": "पिकअप रिमाइंडर",
         "reminderOffsetDaysLabel": "याद दिलाएं (दिन पहले)",

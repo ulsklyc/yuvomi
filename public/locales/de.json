@@ -6850,6 +6850,8 @@
         "refreshNowAction": "Jetzt prüfen",
         "sourceUnchangedToast": "Keine Änderungen seit der letzten Prüfung.",
         "sourceNeedsMappingToast": "Neue Inhalte gefunden; Zuordnung prüfen, um sie zu übernehmen.",
+        "sourceNeedsMappingPushTitle": "Entsorgungsquelle braucht eine Zuordnung",
+        "sourceNeedsMappingPushBody": "\"{{name}}\" hat eine Bezeichnung gefunden, die noch nicht zugeordnet ist, und ist deshalb pausiert. Prüfen unter {{path}}.",
         "reminderSettingsAction": "Erinnerungen",
         "reminderSettingsModalTitle": "Abholerinnerungen",
         "reminderOffsetDaysLabel": "Erinnern (Tage vorher)",

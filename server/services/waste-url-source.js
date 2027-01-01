@@ -20,6 +20,7 @@ import { checkSSRF as checkSSRFWithOptIn } from './ics-subscription.js';
 import { url as validateUrl, num } from '../api/formats.ts';
 import { MAX_ICS_BYTES, MAX_ICS_MB } from './waste-import.js';
 import * as store from './waste-store.js';
+import { handleMappingTransition } from './waste-mapping-notice.js';
 import { MIN_REFRESH_INTERVAL_MINUTES, MAX_REFRESH_INTERVAL_MINUTES } from './waste-fields.js';
 import { WasteValidationError, WasteNotFoundError, WasteConflictError } from './waste-store.js';
 
@@ -340,25 +341,32 @@ export function minutesFromNow(minutes) {
  *     blocking diagnostic   -> needs_mapping=1, scheduler skips this source
  *                              until a reviewed manual refresh resolves it
  *
+ * @param {object} [opts]
+ * @param {boolean} [opts.scheduled] - true only for the scheduler's own unattended tick (#4039):
+ *   gates the admin notice sent when the source newly enters needs_mapping. A manual refresh
+ *   (the person's own "Check now", or the synchronous first fetch on creation) leaves this false -
+ *   the person already sees the outcome right there, so no push is needed.
  * @returns {{source: object, outcome: 'unchanged'|'error'|'committed'|'needs_mapping', diff?: object, preview?: object, reason?: string, params?: object}}
  *   `reason`/`params` only with outcome 'error': the class of the failed fetch (classifyFetchFailure)
  */
-export async function refreshUrlSource(d, sourceId) {
+export async function refreshUrlSource(d, sourceId, { scheduled = false } = {}) {
   if (inFlight.has(sourceId)) {
     throw new WasteConflictError('This source is already being refreshed; try again in a moment.', 'refresh_in_progress');
   }
   inFlight.add(sourceId);
   try {
-    return await refreshUrlSourceUnclaimed(d, sourceId);
+    return await refreshUrlSourceUnclaimed(d, sourceId, scheduled);
   } finally {
     inFlight.delete(sourceId);
   }
 }
 
-async function refreshUrlSourceUnclaimed(d, sourceId) {
+/** @param {boolean} scheduled */
+async function refreshUrlSourceUnclaimed(d, sourceId, scheduled) {
   const source = store.getSource(d, sourceId);
   if (!source) throw new WasteNotFoundError('Waste import source not found.', 'waste_source_not_found');
   if (source.kind !== 'url') throw new WasteValidationError(['This source is not a URL subscription.'], 'waste_source_not_url');
+  const wasNeedsMapping = source.needs_mapping === 1;
 
   let fetched;
   try {
@@ -400,6 +408,7 @@ async function refreshUrlSourceUnclaimed(d, sourceId) {
       consecutiveFailures: 0,
       nextAttemptAt: null,
     });
+    handleMappingTransition(d, { scheduled, wasNeedsMapping, isNeedsMapping: true, source: updated });
     return { source: updated, outcome: 'needs_mapping', preview };
   }
 
@@ -426,6 +435,7 @@ async function refreshUrlSourceUnclaimed(d, sourceId) {
     consecutiveFailures: 0,
     nextAttemptAt: minutesFromNow(source.refresh_interval_minutes),
   });
+  handleMappingTransition(d, { scheduled, wasNeedsMapping, isNeedsMapping: false, source: updated });
   return { source: updated, outcome: 'committed', diff: result.diff };
 }
 
