@@ -473,6 +473,49 @@
                         Erinnerungs-Synchronisation
                       </a>
                     </p>
+                    <div class="row-carrier settings-group">
+                      <div class="form-row settings-setting-row">
+                        <div class="form-row__copy settings-setting-row__copy">
+                          <label class="form-row__label settings-setting-row__label" for="tasks-reminder-offset">
+                            Meine Standarderinnerung
+                          </label>
+                          <p class="form-row__description settings-setting-row__description" id="tasks-reminder-offset-hint">
+                            Für deine Aufgaben mit Fälligkeitsdatum, auch für solche, die dir andere zuweisen. Ohne Uhrzeit zählt 09:00.
+                          </p>
+                        </div>
+                        <div class="form-row__control settings-setting-row__control">
+                          <select aria-describedby="tasks-reminder-offset-hint" class="form-input" id="tasks-reminder-offset">
+                            <option :selected value>
+                              Vorgabe des Haushalts
+                            </option>
+                            <option value="off">
+                              Keine
+                            </option>
+                            <option value="0">
+                              Zum Startzeitpunkt
+                            </option>
+                            <option value="15">
+                              15 Minuten vorher
+                            </option>
+                            <option value="60">
+                              1 Stunde vorher
+                            </option>
+                            <option value="1440">
+                              1 Tag vorher
+                            </option>
+                            <option value="2880">
+                              2 Tage vorher
+                            </option>
+                            <option value="10080">
+                              1 Woche vorher
+                            </option>
+                            <option value="20160">
+                              2 Wochen vorher
+                            </option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </section>
               </div>
@@ -508,7 +551,45 @@
                         </span>
                       </label>
                     </div>
+                    <div class="form-row settings-setting-row">
+                      <div class="form-row__copy settings-setting-row__copy">
+                        <label class="form-row__label settings-setting-row__label" for="tasks-reminder-offset-default">
+                          Standarderinnerung des Haushalts
+                        </label>
+                      </div>
+                      <div class="form-row__control settings-setting-row__control">
+                        <select aria-describedby="tasks-reminder-offset-default-hint" class="form-input" id="tasks-reminder-offset-default">
+                          <option :selected value>
+                            Keine
+                          </option>
+                          <option value="0">
+                            Zum Startzeitpunkt
+                          </option>
+                          <option value="15">
+                            15 Minuten vorher
+                          </option>
+                          <option value="60">
+                            1 Stunde vorher
+                          </option>
+                          <option value="1440">
+                            1 Tag vorher
+                          </option>
+                          <option value="2880">
+                            2 Tage vorher
+                          </option>
+                          <option value="10080">
+                            1 Woche vorher
+                          </option>
+                          <option value="20160">
+                            2 Wochen vorher
+                          </option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
+                  <p class="form-hint settings-group__footer" id="tasks-reminder-offset-default-hint">
+                    Gilt für alle, die in den Aufgaben-Einstellungen keine eigene Erinnerung gewählt haben.
+                  </p>
                   <p class="form-hint settings-group__footer" id="tasks-subtasks-expanded-hint">
                     Lege fest, ob Unteraufgaben standardmäßig aufgeklappt angezeigt werden.
                   </p>
