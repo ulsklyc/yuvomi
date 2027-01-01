@@ -180,6 +180,7 @@ export interface TaskPageState {
   showFuture: boolean;
   subtasksExpandedByDefault: boolean;
   defaultSyncTarget: string;
+  defaultReminder: boolean;
   defaultVisibility?: string;
   showCreator: boolean;
   defaultLocked?: boolean;

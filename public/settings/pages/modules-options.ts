@@ -7,6 +7,7 @@ import { getPreferences, savePreferences, type Preferences } from '/settings/pre
 import { errorSentence } from '/utils/friendly-error.ts';
 import { MAX_BUDGET_MONTH_START, normalizeBudgetMonthStart } from '/shared/budget-period.ts';
 import { showToast } from '/utils/toast-show.ts';
+import { REMINDER_LEADS } from '/utils/reminder-offset.ts';
 import type { SettingsRenderParams } from '/settings/registry.ts';
 
 /**
@@ -129,6 +130,33 @@ function monthStartSelect(current: number): Markup {
       .map((day) => html`<option value="${day}" ?selected=${day === current}>${day}</option>`)}</select>`;
 }
 
+/** The household's default reminder for tasks (#1036); empty is off. */
+function reminderLeadSelect(current: number | null): Markup {
+  const option = (value: string, labelKey: string) =>
+    html`<option value="${value}" ?selected=${value === String(current ?? '')}>${t(labelKey)}</option>`;
+  return html`<select class="form-input" id="tasks-reminder-offset-default" aria-describedby="tasks-reminder-offset-default-hint">${
+    option('', 'reminders.offsetNone')}${REMINDER_LEADS.map((lead) => option(String(lead.value), lead.labelKey))}</select>`;
+}
+
+function bindReminderDefault(select: HTMLSelectElement | null) {
+  if (!select) return;
+  let saved = select.value;
+  select.addEventListener('change', async () => {
+    select.disabled = true;
+    try {
+      const lead = select.value === '' ? null : Number(select.value);
+      await savePreferences({ tasks_reminder_offset_default: lead });
+      saved = select.value;
+      showToast(t('settings.tasksReminderSaved'), 'success');
+    } catch (error) {
+      select.value = saved;
+      showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+    } finally {
+      if (select.isConnected) select.disabled = false;
+    }
+  });
+}
+
 function partTemplate(part: string | undefined, preferences: Preferences, checked: Map<string, boolean>): Markup {
   switch (part) {
     case 'budget':
@@ -186,8 +214,14 @@ function partTemplate(part: string | undefined, preferences: Preferences, checke
             checked: checked.get('tasks-show-creator'),
             attrs: { id: 'tasks-show-creator', 'aria-describedby': 'tasks-show-creator-hint' },
           }),
+          settingRowTemplate({
+            label: t('settings.tasksReminderHouseholdLabel'),
+            labelFor: 'tasks-reminder-offset-default',
+            control: reminderLeadSelect(preferences.tasks_reminder_offset_default ?? null),
+          }),
         ],
         footer: html`
+      <p class="form-hint settings-group__footer" id="tasks-reminder-offset-default-hint">${t('settings.tasksReminderHouseholdHint')}</p>
       <p class="form-hint settings-group__footer" id="tasks-subtasks-expanded-hint">${t('settings.tasksSubtasksExpandedHint')}</p>
       <p class="form-hint settings-group__footer" id="tasks-show-creator-hint">${t('settings.tasksShowCreatorHint')}</p>`,
       });
@@ -243,6 +277,7 @@ function bindMonthStart(select: HTMLSelectElement | null) {
 
 function bindEvents(container: HTMLElement) {
   bindMonthStart(container.querySelector<HTMLSelectElement>('#budget-month-start'));
+  bindReminderDefault(container.querySelector<HTMLSelectElement>('#tasks-reminder-offset-default'));
   for (const toggle of TOGGLES) {
     bindInstantSwitch(container.querySelector<HTMLInputElement>(`#${toggle.id}`), {
       save: (checked) => savePreferences(toggle.payload(checked)),

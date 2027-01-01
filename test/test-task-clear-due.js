@@ -441,9 +441,9 @@ test('ein gesperrter Schalter wird nicht angefasst, und ohne Abschnitt geht es a
  * Server ging.
  *
  * @param {{dueDate?: string, dueTime?: string, reminderChecked?: boolean, modules?: Record<string, string>,
- *          dueDateWhenOpened?: string, offset?: string, rotationMode?: string, othersRemoved?: number}} options
+ *          dueDateWhenOpened?: string, offset?: string, rotationMode?: string, othersRemoved?: number, reminderWasOn?: boolean}} options
  */
-async function submitWith({ dueDate = '', dueTime = '', reminderChecked = true, modules = {}, dueDateWhenOpened = '', offset = 'offset_1d', rotationMode = '', othersRemoved = 0 }) {
+async function submitWith({ dueDate = '', dueTime = '', reminderChecked = true, modules = {}, dueDateWhenOpened = '', offset = 'offset_1d', rotationMode = '', othersRemoved = 0, reminderWasOn = undefined }) {
   /** @type {any[]} */
   const calls = [];
   const record = (/** @type {string} */ method) => async (/** @type {string} */ path, /** @type {unknown} */ body) => {
@@ -480,7 +480,7 @@ async function submitWith({ dueDate = '', dueTime = '', reminderChecked = true, 
   const byId = {
     '#task-due-date': dateField,
     '#task-due-time': timeField,
-    '#reminder-toggle': { checked: reminderChecked },
+    '#reminder-toggle': { checked: reminderChecked, defaultChecked: reminderWasOn },
     '#reminder-offset': { value: offset },
     '#task-visibility': { value: 'all' },
     '.reminder-section[data-locked-due]': dueDateWhenOpened ? { dataset: { lockedDue: dueDateWhenOpened } } : null,
@@ -543,6 +543,23 @@ test('gingen fremde Erinnerungen mit dem Datum, sagt es die Quittung', async () 
   assert.deepEqual(quiet.toasts, ['tasks.savedToast']);
   const others = await submitWith({ dueDate: '', reminderChecked: false, othersRemoved: 1 });
   assert.deepEqual(others.toasts, ['tasks.savedOthersRemindersRemoved']);
+});
+
+test('the reminder of the default setting, left as it is, is neither written nor removed (#1036)', async () => {
+  const toReminders = (/** @type {any} */ r) => r.calls.filter((/** @type {any} */ c) => c.path.startsWith('/reminders'));
+  const kept = await submitWith({ dueDate: '2026-11-13', offset: 'offset_default', reminderWasOn: true });
+  assert.ok(kept.calls.some((c) => c.method === 'put'), 'the task is saved');
+  assert.deepEqual(toReminders(kept), []);
+  // Without a date there is nothing it could complain about either.
+  const noDate = await submitWith({ dueDate: '', offset: 'offset_default', reminderWasOn: true });
+  assert.deepEqual(noDate.fieldErrors, []);
+  assert.deepEqual(toReminders(noDate), []);
+});
+
+test('only a reminder the dialog showed is removed (#1036)', async () => {
+  const deletes = (/** @type {any} */ r) => r.calls.filter((/** @type {any} */ c) => c.method === 'delete').length;
+  assert.equal(deletes(await submitWith({ dueDate: '2026-11-13', reminderChecked: false, reminderWasOn: false })), 0);
+  assert.equal(deletes(await submitWith({ dueDate: '2026-11-13', reminderChecked: false, reminderWasOn: true })), 1);
 });
 
 // --------------------------------------------------------

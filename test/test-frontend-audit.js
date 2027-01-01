@@ -1630,7 +1630,7 @@ test('module-specific settings leaves only reference their owned preferences and
     },
     '../public/settings/pages/modules-options.ts': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates', 'contact_name_order'],
+      preferences: ['budget_mode', 'budget_month_start', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'tasks_reminder_offset_default', 'schedule_hidden_templates', 'contact_name_order'],
     },
   };
 

@@ -48,8 +48,12 @@ export function reminderWhenText(reminder: any) {
  * Der gespeicherte Zeitpunkt reist im versteckten Feld mit, weil das Speichern
  * ihn braucht - es rechnet fuer diesen Eintrag NICHT, sondern reicht ihn durch.
  */
-export function renderReminderSection(task: Task | null = null, reminder: any = null) {
+export function renderReminderSection(task: Task | null = null, reminder: any = null, defaultApplies = false) {
   const access = reminderAccess();
+  // A reminder of the default setting is named as what it is, not rebuilt from
+  // its time: left selected, saving writes nothing and it keeps following the
+  // due date (#1036).
+  const fromDefault = Boolean(reminder?.from_default);
   // GESPERRT WIRD NUR, WO ES ZUSTAND GIBT. `none` hat keinen (das Lesen
   // antwortet mit 403), aber `read` ohne Erinnerung genauso wenig: ein
   // gesperrter leerer Schalter ist keine Auskunft, sondern eine Tuer, die nie
@@ -91,9 +95,13 @@ export function renderReminderSection(task: Task | null = null, reminder: any = 
   // Abschnitt mit, weil es ihn genau dann gibt, wenn eine gesperrte Erinnerung
   // haengt - kein zusaetzlicher Modulzustand, der neben dem Dialog altern
   // koennte.
-  const lockedDue = locked ? (task?.due_date ?? '') : undefined;
+  // A reminder of the default setting comes back with the next date: it is
+  // no reason to hold the date.
+  const lockedDue = locked && !fromDefault ? (task?.due_date ?? '') : undefined;
   const hasReminder = !!reminder;
-  const resolved = resolveReminderPreset(task, reminder);
+  const resolved = fromDefault
+    ? { preset: 'offset_default', amount: '1', unit: 'days' }
+    : resolveReminderPreset(task, reminder);
   const showCustom = hasReminder && resolved.preset === 'offset_custom';
   const afterDue = hasReminder && resolved.preset === 'offset_after_due';
   const whenText = afterDue ? reminderWhenText(reminder) : '';
@@ -109,11 +117,13 @@ export function renderReminderSection(task: Task | null = null, reminder: any = 
         ${foreign(formSwitchRowHtml({ label: t('reminders.enableLabel'), checked: hasReminder, disabled: locked, attrs: { id: 'reminder-toggle' } }))}
       </div>
       ${locked ? html`<p class="task-field-hint">${t('reminders.readOnlyNotice')}</p>` : nothing}
+      ${defaultApplies && !task && !locked ? html`<p class="task-field-hint">${t('tasks.defaultReminderApplies')}</p>` : nothing}
       <div id="reminder-fields" class="reminder-fields" style=${hasReminder ? nothing : 'display:none'}>
         <div class="form-group">
           <label class="label" for="reminder-offset">${t('reminders.offsetLabel')}</label>
           <select class="input" id="reminder-offset" ?disabled=${locked}>
             <option value="offset_none">${t('reminders.offsetNone')}</option>
+            ${fromDefault ? html`<option value="offset_default" selected>${t('reminders.offsetDefault', { when: reminderWhenText(reminder) })}</option>` : nothing}
             ${afterDue ? html`<option value="offset_after_due" selected>${t('reminders.offsetAfterDue')}</option>` : nothing}
             ${opt('offset_at_time', 'reminders.offsetAtTime')}
             ${opt('offset_15m', 'reminders.offset15min')}
@@ -220,7 +230,7 @@ export function afterDueResolution(currentValue: string, { dueDate = '', dueTime
  */
 export function reminderRemindAtFromForm(form: HTMLFormElement, { dueDate, dueTime = null }: { dueDate?: string; dueTime?: string | null } = {}) {
   const preset = form.querySelector<HTMLSelectElement>('#reminder-offset')?.value || 'offset_none';
-  if (preset === 'offset_none') return null;
+  if (preset === 'offset_none' || preset === 'offset_default') return null;
   return remindAtFromPreset(preset, {
     dueDate,
     dueTime,

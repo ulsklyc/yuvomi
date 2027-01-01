@@ -23,6 +23,7 @@ import { isHouseholdMember } from './household-members.js';
 import { withoutGoneEvents } from './reminder-deleted-occurrence.js';
 import { syncAllPreventionReminders } from './prevention-reminders.js';
 import { syncAllFastingReminders } from './fasting-reminders.js';
+import { syncTaskDefaultReminders } from './task-default-reminders.ts';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { todayKey } from '../utils/timezone.js';
 import { moveRoutinesOn } from './routines.ts';
@@ -36,7 +37,7 @@ const RETRY_DELAY_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
 
 // Herkuenfte, deren eine Erinnerung als je eine Zeile pro Person gespeichert ist.
-const PER_PERSON_ROW_TYPES = new Set(['document_expiry', 'event', 'waste_pickup']);
+const PER_PERSON_ROW_TYPES = new Set(['document_expiry', 'event', 'task', 'waste_pickup']);
 
 function iso(value) {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
@@ -816,6 +817,14 @@ export async function processDueNotifications(activeDb, {
     moveRoutinesOn(activeDb, todayKey(activeDb, now), now);
   } catch (err) {
     log.error('Moving routines on failed:', err instanceof Error ? err.message : err);
+  }
+
+  // The default reminder for tasks (#1036), after the routines have moved on:
+  // it follows the date a task has now.
+  try {
+    syncTaskDefaultReminders(activeDb, now);
+  } catch (err) {
+    log.error('Default task reminder sync failed:', err instanceof Error ? err.message : err);
   }
 
   // EINE ERLEDIGTE ODER ABGELEGTE AUFGABE ERINNERT NICHT. Eine Erinnerung, die

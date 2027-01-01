@@ -69,6 +69,17 @@ export function remindAtForSavedDue(remindAt: string, dueTime: string | null, as
   return new Date(parseRemindAtAsUtc(remindAt).getTime() + to - from).toISOString().slice(0, 19);
 }
 
+/** The fixed leads a default reminder offers, in minutes, with the label of the task form. */
+export const REMINDER_LEADS: ReadonlyArray<{ value: number; labelKey: string }> = [
+  { value: 0,     labelKey: 'reminders.offsetAtTime' },
+  { value: 15,    labelKey: 'reminders.offset15min' },
+  { value: 60,    labelKey: 'reminders.offset1hour' },
+  { value: 1440,  labelKey: 'reminders.offset1day' },
+  { value: 2880,  labelKey: 'reminders.offset2days' },
+  { value: 10080, labelKey: 'reminders.offset1week' },
+  { value: 20160, labelKey: 'reminders.offset2weeks' },
+];
+
 const PRESET_MAP = new Map<number, string>([
   [0, 'offset_at_time'],
   [15 * 60 * 1000, 'offset_15m'],

@@ -19,6 +19,7 @@ import {
 } from '../../services/caldav-todo-outbound.js';
 import { taskReader, taskRowVisible } from '../../authorize/index.ts';
 import { daysBetweenDateKeys, householdTimeZone, todayKey } from '../../utils/timezone.js';
+import { carryDefaultReminderOptOuts } from '../../services/task-default-reminders.ts';
 import { countsFromCompletion, currentTurn, shiftRemindAt } from '../../services/routines.ts';
 import { loadTags, setTags } from '../../utils/task-tags.js';
 import {
@@ -357,17 +358,20 @@ function shiftedStartDate(startDate: string | null, dueDate: string | null, next
  * Haushaltszone um genau so viele Tage, wie die Faelligkeit springt: der
  * Abstand zur Faelligkeit bleibt derselbe, auch ueber eine Zeitumstellung.
  * Geerbte Zeilen (`assigned_from`) bleiben ihrem eigenen Pfad ueberlassen.
+ * A row of the default setting is not copied, the new round gets its own
+ * (services/task-default-reminders.ts); who removed it stays without one.
  * @param {number|bigint} fromId  die erledigte Instanz
  * @param {number|bigint} toId    die Folgeinstanz
  * @param {string} fromDue        YYYY-MM-DD
  * @param {string} toDue          YYYY-MM-DD
  */
 function carryTaskReminders(fromId: number | bigint, toId: number | bigint, fromDue: string, toDue: string) {
+  carryDefaultReminderOptOuts(db.get(), fromId, toId);
   const days = daysBetweenDateKeys(fromDue, toDue);
   if (days === null) return;
   const rows = db.get().prepare(`
     SELECT remind_at, created_by FROM reminders
-     WHERE entity_type = 'task' AND entity_id = ? AND assigned_from IS NULL
+     WHERE entity_type = 'task' AND entity_id = ? AND assigned_from IS NULL AND from_default = 0
      ORDER BY id
   `).all(fromId);
   if (!rows.length) return;

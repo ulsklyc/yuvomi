@@ -71,6 +71,9 @@ export type Preferences = {
   rewards_require_approval?: boolean;
   tasks_subtasks_expanded?: boolean;
   tasks_show_creator?: boolean;
+  /** The default reminder for tasks (#1036), minutes before; `off` or null = follow. */
+  tasks_reminder_offset?: number | 'off' | null;
+  tasks_reminder_offset_default?: number | null;
   tasks_default_points?: number;
   countdown_grace_days?: number;
   tasks_late_decay_enabled?: boolean;

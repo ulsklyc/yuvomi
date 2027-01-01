@@ -9,7 +9,7 @@ import { reminderRemindAtFromForm, reminderWhenText } from './reminder.ts';
 import type { Task } from '../types.ts';
 
 /** Eine Erinnerung, wie dieser Baustein sie liest: ob es ueberhaupt eine gibt. */
-type DueReminder = { remind_at?: string | null } | null;
+type DueReminder = { remind_at?: string | null; from_default?: number } | null;
 
 /**
  * Wann kommt die Erinnerung, wenn die Uhrzeit geht? (#2705, Frage 3)
@@ -36,6 +36,8 @@ export function wireReminderArrival(panel: HTMLElement) {
   const sync = () => {
     hint.hidden = true;
     if (!hadTime || time.value || !toggle?.checked || toggle.disabled) return;
+    // The default reminder has its own time, set by the server.
+    if (panel.querySelector<HTMLSelectElement>('#reminder-offset')?.value === 'offset_default') return;
     const dueDate = parseDateInput(date.value || '');
     if (!dueDate) return;
     // Dieselbe Rechnung wie beim Speichern. `reminderRemindAtFromForm` liest
@@ -73,7 +75,7 @@ export function wireReminderArrival(panel: HTMLElement) {
  * und ein Knopf, der in diese Meldung fuehrt, waere eine Falle.
  */
 export function renderDueClear(task: Task | null = null, reminder: DueReminder = null) {
-  if (reminder && reminderAccess() === 'read') return nothing;
+  if (reminder && !reminder.from_default && reminderAccess() === 'read') return nothing;
   const hasDue = !!(task?.due_date || task?.due_time);
   return html`
       <div class="task-due-clear" id="task-due-clear-row" ?hidden=${!hasDue}>

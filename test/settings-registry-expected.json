@@ -61,6 +61,8 @@
       "tasks_default_target": "",
       "tasks_default_visibility": "all",
       "tasks_default_locked": false,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [],
       "weather_provider": null,
       "weather_lat": null,
@@ -159,6 +161,8 @@
       "tasks_default_target": "",
       "tasks_default_visibility": "all",
       "tasks_default_locked": false,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [],
       "weather_provider": null,
       "weather_lat": null,
@@ -362,6 +366,8 @@
       "tasks_default_target": "caldav:1|https://dav.example/c/",
       "tasks_default_visibility": "private",
       "tasks_default_locked": true,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [
        "school",
        "university"
@@ -536,6 +542,8 @@
       "tasks_default_target": "caldav:1|https://dav.example/c/",
       "tasks_default_visibility": "assignees",
       "tasks_default_locked": true,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [
        "school",
        "university"
@@ -716,6 +724,8 @@
       "tasks_default_target": "",
       "tasks_default_visibility": "nobody",
       "tasks_default_locked": false,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [],
       "weather_provider": "darksky",
       "weather_lat": "north",
@@ -814,6 +824,8 @@
       "tasks_default_target": "",
       "tasks_default_visibility": "nobody",
       "tasks_default_locked": false,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [],
       "weather_provider": "darksky",
       "weather_lat": "north",
@@ -964,6 +976,8 @@
       "tasks_default_target": "",
       "tasks_default_visibility": "all",
       "tasks_default_locked": false,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [],
       "weather_provider": null,
       "weather_lat": "50",
@@ -1078,6 +1092,8 @@
       "tasks_default_target": "",
       "tasks_default_visibility": "all",
       "tasks_default_locked": false,
+      "tasks_reminder_offset": null,
+      "tasks_reminder_offset_default": null,
       "schedule_hidden_templates": [],
       "weather_provider": null,
       "weather_lat": "50",
@@ -1228,6 +1244,8 @@
    "tasks_default_target": "",
    "tasks_default_visibility": "all",
    "tasks_default_locked": false,
+   "tasks_reminder_offset": null,
+   "tasks_reminder_offset_default": null,
    "schedule_hidden_templates": [],
    "weather_provider": null,
    "weather_lat": null,
@@ -1311,6 +1329,8 @@
    "tasks_default_target": "",
    "tasks_default_visibility": "all",
    "tasks_default_locked": false,
+   "tasks_reminder_offset": null,
+   "tasks_reminder_offset_default": null,
    "schedule_hidden_templates": [],
    "weather_provider": null,
    "weather_lat": null,
@@ -3931,6 +3951,83 @@
     },
     "changed": {
      "tasks_default_locked": true
+    }
+   }
+  },
+  "tasks_reminder_offset valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "tasks_reminder_offset:user:admin": "60"
+    },
+    "changed": {
+     "tasks_reminder_offset": 60
+    }
+   },
+   "member": {
+    "status": 200,
+    "rows": {
+     "tasks_reminder_offset:user:member": "60"
+    },
+    "changed": {
+     "tasks_reminder_offset": 60
+    }
+   }
+  },
+  "tasks_reminder_offset invalid": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "tasks_reminder_offset: \"off\", null or one of 0, 15, 60, 1440, 2880, 10080, 20160 (minutes).",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "tasks_reminder_offset: \"off\", null or one of 0, 15, 60, 1440, 2880, 10080, 20160 (minutes).",
+     "code": 400
+    }
+   }
+  },
+  "tasks_reminder_offset_default valid": {
+   "admin": {
+    "status": 200,
+    "rows": {
+     "tasks_reminder_offset_default": "1440"
+    },
+    "changed": {
+     "tasks_reminder_offset_default": 1440
+    }
+   },
+   "member": {
+    "status": 403,
+    "rows": {},
+    "body": {
+     "error": "Admin access required.",
+     "code": 403,
+     "reason": "admin_required"
+    }
+   }
+  },
+  "tasks_reminder_offset_default invalid": {
+   "admin": {
+    "status": 400,
+    "rows": {},
+    "body": {
+     "error": "tasks_reminder_offset_default: null or one of 0, 15, 60, 1440, 2880, 10080, 20160 (minutes).",
+     "code": 400
+    }
+   },
+   "member": {
+    "status": 403,
+    "rows": {},
+    "body": {
+     "error": "Admin access required.",
+     "code": 403,
+     "reason": "admin_required"
     }
    }
   },

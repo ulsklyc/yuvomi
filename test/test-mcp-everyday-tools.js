@@ -413,6 +413,11 @@ test('a moved record says that the reminder of the caller stayed where it was', 
   assert.deepEqual(own('task', task), before, 'the route leaves the reminder alone');
   assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: task, due_date: null })));
   assert.deepEqual(own('task', task), []);
+
+  // A reminder of the default setting moves with the task by itself (#1036).
+  const followed = seedTask();
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, from_default) VALUES ('task', ?, ?, ?, 1)").run(followed, `${day(3)}T09:00:00`, OWNER);
+  assert.ok(!('reminders_unchanged' in await call('update_task', { task_id: followed, due_date: day(5) })));
 });
 
 test('an occurrence with a reminder of its own takes it along and says nothing', async () => {
