@@ -790,7 +790,7 @@
 ["schemas DashboardShoppingItem","5b6f15784cafe24e713d9cfa02b5af2229d48949d151017bf91de22efdc6f6e8"],
 ["schemas DashboardShoppingList","f1e64f6659e4281c29e79e628c394266b676a7b960850051f55a972ed458ea41"],
 ["schemas DashboardShoppingTile","1a2327ce037dd390d04dcefa73046a48a97805eedadc7029eb7d8abd2868ac8b"],
-["schemas DashboardBirthday","9c49c13b147c027a6415a41621e1bbda6f76935d91824b85e3892f36434c3a0c"],
+["schemas DashboardBirthday","80c527cd7f1c65d324ca63ec13b7998807b57d61488359bd1af2439bfdc36049"],
 ["schemas DashboardCountdown","8048c8d2e983ec1c2c67b4cc6739e20ad112ee934732fc585bdcbb236b46e546"],
 ["schemas DashboardQuickLink","1cb0b096a25f9215a86540f0f059473b690abc89e712857e2ade9dddeb0a6013"],
 ["schemas DashboardBudgetTopExpense","48b113e5d58468a449686b8fad99d71a26f81996221146a614f53550117f6dd0"],
