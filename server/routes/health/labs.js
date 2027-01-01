@@ -60,15 +60,24 @@ export function listLabReports(viewer, query) {
   return db.get().prepare(sql).all(...params).map(attachResults);
 }
 
-router.get('/labs', validateRequest(), (req, res) => {
-  const reports = listLabReports(viewerId(req), req.query);
+/**
+ * Adds `attachments` to a batch of `listLabReports()` rows; also read by
+ * GET /summary (summary.ts), which reads `listLabReports()` itself and must
+ * answer the same as GET /labs for the same viewer (#2360).
+ * @param {any[]} reports
+ * @param {any} req
+ */
+export function withLabAttachments(reports, req) {
   const docViewer = documentViewer(req);
   const byReport = loadDocumentLinks(db.get(), {
     ...DOCS, ownerIds: reports.map((/** @type {any} */ r) => r.id), viewer: docViewer,
   });
-  res.json({
-    data: reports.map((/** @type {any} */ r) => ({ ...r, attachments: documentLinksOf(byReport, r.id, docViewer) })),
-  });
+  return reports.map((/** @type {any} */ r) => ({ ...r, attachments: documentLinksOf(byReport, r.id, docViewer) }));
+}
+
+router.get('/labs', validateRequest(), (req, res) => {
+  const reports = listLabReports(viewerId(req), req.query);
+  res.json({ data: withLabAttachments(reports, req) });
 });
 
 // GET /labs/:id
