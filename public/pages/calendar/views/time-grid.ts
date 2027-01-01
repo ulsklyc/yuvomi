@@ -412,7 +412,7 @@ export function renderTravelBlock(
       width: layout ? `calc(${100 / layout.totalCols}% - ${totalPad}px)` : `calc(100% - ${totalPad}px)`,
     };
   const label = `${t('calendar.travelTime', { minutes: travel.minutes })}: ${ev.title}`;
-  const shortLabel = t('calendar.travelTimeShort', { minutes: travel.minutes });
+  const shortLabel = t('settings.calendarDurationMinutes', { count: travel.minutes });
   return `
     <div class="cal-travel-block${travel.clipped ? ' cal-travel-block--clipped' : ''}" data-travel-for="${ev.id}"
          style="top:${top};height:${height};inset-inline-start:${inset};width:${width};${bandInsetStyle(bandLanes)}${eventSurfaceStyle(ev)}"

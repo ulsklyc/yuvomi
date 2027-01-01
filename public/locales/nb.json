@@ -1117,7 +1117,6 @@
         "allDay": "Hele dagen",
         "allDayShort": "hele dagen",
         "travelTime": "{{minutes}} min reisetid",
-        "travelTimeShort": "{{minutes}} min",
         "moreEvents": "+{{count}} flere",
         "monthDayEntries": "{{count}} oppføringer",
         "monthDayEntries_one": "{{count}} oppføring",

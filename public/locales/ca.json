@@ -1117,7 +1117,6 @@
         "allDay": "Tot el dia",
         "allDayShort": "tot el dia",
         "travelTime": "{{minutes}} min de trajecte",
-        "travelTimeShort": "{{minutes}} min",
         "moreEvents": "+{{count}} més",
         "monthDayEntries": "{{count}} entrades",
         "monthDayEntries_one": "{{count}} entrada",

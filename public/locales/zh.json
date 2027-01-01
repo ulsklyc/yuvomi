@@ -1117,7 +1117,6 @@
         "allDay": "全天",
         "allDayShort": "全天",
         "travelTime": "行程时间 {{minutes}} 分钟",
-        "travelTimeShort": "{{minutes}} 分",
         "moreEvents": "+{{count}} 更多",
         "monthDayEntries": "{{count}} 个条目",
         "monthDayEntries_one": "{{count}} 个条目",

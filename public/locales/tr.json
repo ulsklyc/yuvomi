@@ -1117,7 +1117,6 @@
         "allDay": "Tüm gün",
         "allDayShort": "tüm gün",
         "travelTime": "{{minutes}} dk yolculuk",
-        "travelTimeShort": "{{minutes}} dk",
         "moreEvents": "+{{count}} daha",
         "monthDayEntries": "{{count}} giriş",
         "monthDayEntries_one": "{{count}} giriş",

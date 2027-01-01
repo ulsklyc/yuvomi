@@ -1136,7 +1136,6 @@
         "allDay": "Ganztägig",
         "allDayShort": "ganz­tägig",
         "travelTime": "{{minutes}} Min. Anfahrt",
-        "travelTimeShort": "{{minutes}} Min.",
         "moreEvents": "+{{count}} weitere",
         "monthDayEntries": "{{count}} Einträge",
         "monthDayEntries_one": "{{count}} Eintrag",

@@ -1117,7 +1117,6 @@
         "allDay": "Όλη μέρα",
         "allDayShort": "όλη μέρα",
         "travelTime": "{{minutes}} λεπτά διαδρομή",
-        "travelTimeShort": "{{minutes}} λ.",
         "moreEvents": "+{{count}} ακόμα",
         "monthDayEntries": "{{count}} καταχωρίσεις",
         "monthDayEntries_one": "{{count}} καταχώριση",

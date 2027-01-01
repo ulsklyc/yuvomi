@@ -1021,8 +1021,8 @@
     -45deg,
     transparent,
     transparent 5px,
-    color-mix(in srgb, var(--ev-color) 14%, transparent) 5px,
-    color-mix(in srgb, var(--ev-color) 14%, transparent) 6px
+    color-mix(in srgb, var(--ev-color) var(--tint-surface), transparent) 5px,
+    color-mix(in srgb, var(--ev-color) var(--tint-surface), transparent) 6px
   );
   color: var(--color-text-receded);
   font-size: var(--text-xs);

@@ -1117,7 +1117,6 @@
         "allDay": "Dia inteiro",
         "allDayShort": "dia int.",
         "travelTime": "{{minutes}} min de viagem",
-        "travelTimeShort": "{{minutes}} min",
         "moreEvents": "+{{count}} mais",
         "monthDayEntries": "{{count}} entradas",
         "monthDayEntries_one": "{{count}} entrada",
