@@ -42,7 +42,7 @@
  */
 
 import {
-  t, getLocale, getNumberFormat, formatDate, formatDayMonth, formatTime, timeSuffix,
+  t, getLocale, getNumberFormat, getTimeFormat, formatDate, formatDayMonth, formatTime, timeSuffix,
 } from '/i18n.js';
 import { todayKey as householdToday, zonedDateKey } from '/shared/timezone.ts';
 import { budgetPeriod } from '/shared/budget-period.ts';
@@ -90,6 +90,9 @@ export function timeSpanText(start: unknown, end: unknown, { suffix = true }: { 
   return suffix ? withTimeSuffix(span) : span;
 }
 
+/** Das Ende liegt am Folgetag: die Marke der langen Form ("22:00 - 06:00 +1") und der Sammelblock im Raster ("6-8 +1"). */
+export const NEXT_DAY_MARK = ' +1';
+
 /**
  * Die Spanne einer Schichtart ({start_time, end_time} als 'HH:MM'):
  * "22:00 - 06:00 +1" ueber Mitternacht, "06:00 - 06:00 · 24 h" rund um die
@@ -103,11 +106,84 @@ export function shiftTimeText(type: { start_time?: string | null; end_time?: str
     t('calendar.dayRangeLabel', { from: formatTime(type.start_time), to: formatTime(type.end_time) }),
     suffix,
   );
-  return span + (crossesDay || fullDay ? ' +1' : '') + (fullDay ? ' · 24 h' : '');
+  return span + (crossesDay || fullDay ? NEXT_DAY_MARK : '') + (fullDay ? ` · ${fullDayText()}` : '');
+}
+
+/** "24 h" in den Ziffern und der Einheit der Sprache (schedule.hoursValue). */
+function fullDayText() {
+  return t('schedule.hoursValue', { value: getNumberFormat({ useGrouping: false }).format(24) });
 }
 
 function withOptionalSuffix(text: string, suffix: boolean): string {
   return suffix ? withTimeSuffix(text) : text;
+}
+
+/** Eine Tageszahl in den Ziffern der Sprache (wie die Uhrzeit daneben): in fa "۱۴", nicht lateinisch "14". */
+export function dayNumberText(day: number) {
+  return getNumberFormat({ useGrouping: false }).format(day);
+}
+
+/**
+ * Ein Bereich "von-bis" bleibt in rechts-nach-links-Sprachen (ar, fa) in Leserichtung der Zahlen: zwei Zahlenfolgen mit einem
+ * neutralen Bindestrich dazwischen stellte der Bidi-Algorithmus sonst um ("6-14" erschiene als "14-6"). U+2066 ... U+2069
+ * isolieren ihn; in links-nach-rechts-Sprachen bleibt der Text unveraendert.
+ */
+export function isolateRange(text: string) {
+  return ['ar', 'fa'].includes(getLocale()) ? `\u2066${text}\u2069` : text;
+}
+
+/** „8:00 AM" -> „8 AM"; alles andere (24-Stunden-Schreibweisen) bleibt. */
+export function compactHourLabel(full: string) {
+  const twelve = String(full).match(/^(\d{1,2}):00 ([AP]M)$/);
+  return twelve ? `${twelve[1]} ${twelve[2]}` : full;
+}
+
+/**
+ * Eine Uhrzeit fuer dichte Raster, ohne Nullen: "6", "14", "16:30" in 24 Stunden,
+ * "6 AM", "4:30 PM" in 12. Wie `clockText` aus der Einstellung des Nutzers.
+ */
+function gridClock(value: any) {
+  const parts = /^(\d{1,2}):(\d{2})/.exec(String(value));
+  const text = formatTime(value);
+  if (!parts || !text) return text;
+  const whole = Number(parts[2]) === 0;
+  if (getTimeFormat() === '12h') return whole ? compactHourLabel(text) : text;
+  if (whole) return getNumberFormat({ useGrouping: false }).format(Number(parts[1]));
+  // Die Minuten bleiben, nur die fuehrende Null der Stunde faellt ("06:30" -> "6:30").
+  return Number(parts[1]) < 10 && /^\p{Nd}\p{Nd}/u.test(text) ? text.slice(1) : text;
+}
+
+/** "6", "16:30", "6 AM": die dichte Uhrzeit im Satz ("ab 8 frei"), auf Wunsch mit Zeitwort ("davor bis 6 Uhr"). */
+export function shortClockText(value: unknown, { suffix = false }: { suffix?: boolean } = {}): string {
+  const time = gridClock(value);
+  return time && suffix ? withTimeSuffix(time) : time;
+}
+
+/**
+ * Eine volle Stunde als Achsenbeschriftung eines Tageslineals ("0", "6", "24" in
+ * 24 Stunden, "6 AM" in 12). 24 ist das Ende des Tages, nicht sein Anfang.
+ */
+export function hourAxisText(hour: number) {
+  if (hour === 24 && getTimeFormat() !== '12h') return getNumberFormat({ useGrouping: false }).format(24);
+  return gridClock(`${String(hour % 24).padStart(2, '0')}:00`);
+}
+
+/**
+ * Die Spanne einer Schichtart fuer dichte Raster ("6-14", "22-6", "16-24", "8-16:30"):
+ * ohne Nullen, Zeitwort und "+1". Ein Ende um Mitternacht steht als Ende des
+ * Tages ("16-24"), nicht als Beginn des naechsten ("16-0"). Rund um die Uhr
+ * (Ende = Beginn) steht "24 h", ohne Zeiten (ganztaegig) das Wort der
+ * Schichtplan-Seite.
+ */
+export function shiftTimeShortText(type: Parameters<typeof shiftTimeText>[0]) {
+  if (!type?.start_time || !type?.end_time) return t('schedule.allDay');
+  if (type.end_time === type.start_time) return fullDayText();
+  let from = gridClock(type.start_time);
+  const to = /^0{1,2}:00/.test(type.end_time) ? hourAxisText(24) : gridClock(type.end_time);
+  // 12 Stunden: "9 - 11 AM" statt "9 AM - 11 AM", wenn beide Enden dieselbe Haelfte tragen.
+  const half = /\s(AM|PM)$/.exec(to)?.[1];
+  if (half && from.endsWith(` ${half}`)) from = from.slice(0, -(half.length + 1));
+  return isolateRange(`${from}\u2013${to}`);
 }
 
 // ---------------------------------------------------------------- Datum

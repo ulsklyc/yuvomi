@@ -396,6 +396,8 @@ function bottomStackEl() {
  * App-Shell mit Navigation einmalig aufbauen (nach erstem Login).
  */
 export function renderAppShell(container: HTMLElement) {
+  // Somebody is signed in: what was said for the sign-in page is done with.
+  window.dispatchEvent(new CustomEvent('yuvomi:session-start'));
   // Gast und Display teilen sich die schmale Navigation: beide sind
   // Nicht-Mitglieder mit einer festen, kleinen Erlaubnis, und beide haben
   // nichts von Mehr-Menue, Suchleiste und System-Reihe. Was sie

@@ -93,6 +93,14 @@ html:has(.app-page.is-selecting) {
   html:has(.app-page.is-selecting) .nav-bottom {
     display: none;
   }
+
+  /* Filling the month (schedule) is a mode of its own as well: its brush bar takes the bottom of the screen. A higher
+   * z-index is not enough, iOS Safari stacks the capsule over a fixed bar inside a scrolling page. */
+  html:has(.sv-root.is-filling:not(.has-rail)) .nav-bottom,
+  /* So is the plan editor: it has its own "Cancel" and "Done". */
+  html:has(.sp-editor) .nav-bottom {
+    display: none;
+  }
 }
 
 .toast-container,
@@ -368,6 +376,17 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
 
 .toast--danger  { background-color: var(--color-danger);  color: var(--toast-danger-text); }
 .toast--warning { background-color: var(--color-warning); color: var(--toast-warning-text); }
+
+/* The offer to finish an undo (schedule) is a sentence with two controls: the
+ * sentence takes the whole row, the controls the one below, and the cross keeps
+ * the ink of the toast so it can be seen on it. */
+.toast.sp-retry { flex-wrap: wrap; }
+.toast.sp-retry > span { flex: 1 1 100%; }
+.toast.sp-retry > .btn--icon { color: inherit; }
+/* Said on the sign-in page, which has no toast area. */
+/* At the top: the bottom of a phone belongs to the navigation bar. */
+.toast.sp-lost { position: fixed; z-index: var(--z-toast); inset-inline: var(--space-4); top: max(var(--space-4), env(safe-area-inset-top)); max-width: 32rem; margin-inline: auto; flex-wrap: nowrap; }
+.toast.sp-lost > span { flex: 1 1 0; min-width: 0; }
 
 /* DER DAUERHAFTE TOAST IST AUF DEM TELEFON EINE ZEILE (Re-Critique
  * 2026-09-27, Casey; R9 M14). Die Erinnerung stand 66px hoch und dreissig

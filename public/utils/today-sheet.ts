@@ -41,7 +41,7 @@ import { isBirthdayKind, yearlyDayIcon } from '/shared/yearly-day-kinds.ts';
 import { zonedDateKey, zonedTimeKey } from '/shared/timezone.ts';
 import { housekeepingSinceLabel } from '/utils/day-label.ts';
 import { pantryExpiryPhrase } from '/utils/pantry-status.ts';
-import { shiftTypeLabel } from '/utils/shift-label.ts';
+import { lessonDaysOf } from '/utils/schedule-plan.ts';
 
 interface SheetPerson {
   id: number;
@@ -116,7 +116,7 @@ interface TodaySheetData {
     todayItems?: Array<{ name?: string | null }> | null;
     todayCount?: number | string | null;
   } | null;
-  myShiftsToday?: Array<{ shift_type?: ShiftTypeData | null }> | null;
+  myShiftsToday?: Array<{ shift_type?: ShiftTypeData | null; plan?: { id?: number; category?: string; kind?: string; name?: string } | null }> | null;
   pendingReminders?: Array<{
     id?: number | string | null;
     entity_type?: string;
@@ -449,7 +449,7 @@ export const TODAY_SHEET_SOURCES: TodaySheetSource[] = [
     widget: 'schedule',
     collect(data, ctx) {
       const shifts = Array.isArray(data?.myShiftsToday) ? data.myShiftsToday : [];
-      return shifts.map((entry) => {
+      return lessonDaysOf(shifts).map((entry) => {
         const type: ShiftTypeData = entry.shift_type ?? {};
         const start = type.start_time ? String(type.start_time).slice(0, 5) : null;
         const end = type.end_time ? String(type.end_time).slice(0, 5) : null;
@@ -458,8 +458,9 @@ export const TODAY_SHEET_SOURCES: TodaySheetSource[] = [
           objectId: type.id ?? null,
           sortKey: start ?? SORT_ALL_DAY,
           timeLabel: start && end ? `${formatTime(start)} - ${formatTime(end)}` : '',
-          title: shiftTypeLabel(type),
-          sub: t('nav.schedule'),
+          // The name alone, as in the bar: with the short code in front the name itself was cut off.
+          title: String(type.name || type.short_code || ''),
+          sub: entry.lessons ? t('schedule.plans.lessons', { count: entry.lessons }) : t('nav.schedule'),
           icon: MODULE_ICON.schedule,
           tone: 'schedule',
           route: '/schedule',

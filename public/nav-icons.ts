@@ -327,6 +327,7 @@ export const MODULE_ICON: Record<string, string> = {
   // `calendar-clock` stand er in der Leiste als zweiter blauer Kalender
   // direkt neben dem Kalender (Critique 2026-10-16, R19).
   schedule:         'briefcase-business',
+  school:           'graduation-cap',
   tasks:            'check-square',
   notes:            'sticky-note',
   meals:            'utensils',

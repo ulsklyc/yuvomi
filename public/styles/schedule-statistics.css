@@ -1,0 +1,552 @@
+/* Schedule - Statistik-Reiter (Monat, Verlauf, Alle, freier Zeitraum, Druck).
+ * Von schedule.css eingebunden (@import); geteilte Regeln stehen dort. */
+
+@layer pages {
+
+
+.schedule-statistics,
+.schedule-stat-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.schedule-stat-card {
+  align-content: start;
+  min-width: 0;
+}
+
+.schedule-stat-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.schedule-stat-card__head > div:first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.schedule-stat-card__head > .btn,
+.schedule-stat-card__head > .segmented {
+  flex: 0 0 auto;
+}
+
+.schedule-stat-period,
+.schedule-stat-card > div > p,
+.schedule-stat-empty,
+.schedule-stat-loading {
+  margin: 0;
+}
+
+.schedule-stat-empty,
+.schedule-stat-loading {
+  color: var(--color-text-secondary);
+}
+
+.schedule-stat-card h2,
+.schedule-stat-card .u-meta {
+  margin: 0;
+}
+
+/* ── Kopf: Zeitraum, Ansicht, Personen ──────────────────────────────── */
+.schedule-stat-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.schedule-stat-stepper__label {
+  min-inline-size: 8rem;
+  text-align: center;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+/* Neben dem Titel (768-1439px) ist die Zeile knapp: der Zeitraum in Footnote-Groesse mit
+ * kleinerem Mindestmass, wie im Haushalt - der Titel bleibt ganz. */
+@media (min-width: 768px) and (max-width: 1439px) {
+  .schedule-stat-stepper__label {
+    min-inline-size: 6.5rem;
+    font-size: var(--text-sm);
+  }
+}
+
+/* Bei 768px mit einem langen Titel ("Schichtplan") reicht auch das nicht: Zeitraum und Ansicht ruecken enger. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .schedule-stat-stepper__label {
+    min-inline-size: 5rem;
+  }
+
+  .schedule-nav .schedule-stat-mode .segmented__item {
+    padding-inline: var(--space-1h);
+  }
+}
+
+.schedule-stat-stepper__label.period-stepper__value--away {
+  color: var(--module-accent);
+}
+
+/* The mode and the period share one row; on a phone each takes its own. */
+.schedule-nav:has(.schedule-stat-mode) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.schedule-nav .schedule-stat-mode {
+  flex: 0 0 auto;
+}
+
+/* Whom the numbers are about stands at the end of the head. */
+.schedule-stat-head { inline-size: 100%; }
+.schedule-stat-who { margin-inline-start: auto; }
+
+.schedule-stat-who svg {
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+}
+
+/* The exact rule stays one tap behind the short note. */
+.schedule-stat-rule summary {
+  min-block-size: var(--target-sm);
+  list-style: none;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.schedule-stat-rule summary::-webkit-details-marker { display: none; }
+.schedule-stat-rule p { margin: 0; }
+
+/* On screen the head and the stepper say for whom and when; paper has neither. */
+@media screen {
+  .schedule-stat-period {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .schedule-stat-stepper {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .schedule-stat-stepper__label {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    font-size: var(--text-sm);
+  }
+
+  .schedule-stat-stepper > .period-stepper__reset.is-current {
+    display: none;
+  }
+
+  .schedule-nav .schedule-stat-mode {
+    flex: 1 1 100%;
+  }
+
+  .schedule-nav .schedule-stat-mode .segmented__item {
+    flex: 1 1 0;
+  }
+}
+
+/* ── Kennzahlen ─────────────────────────────────────────────────────── */
+.schedule-stat-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-2);
+  /* Der Container der Kennzahl-Zeile (panel.css, `.metric-grid`): der Wert steigt in schmalen Kacheln eine Stufe. */
+  container: metric-grid / inline-size;
+}
+
+/* `.metric-card--warning` steht seit 2026-09-25 in panel.css - eine Variante der geteilten Karte. */
+
+/* EINE STIMME: die Stundenleiste spricht im Ton des Moduls, nicht im Akzent der Marke (panel.css faerbt sie violett). */
+.schedule-stat-metrics .metric-card__progress > span {
+  background: var(--module-accent);
+}
+
+/* ── Tag fuer Tag ───────────────────────────────────────────────────── */
+.schedule-stat-heat {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedule-stat-heat__head {
+  padding-block-end: var(--space-1);
+  text-align: center;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+
+.schedule-stat-day {
+  --shift-color: var(--color-border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+  min-width: 0;
+  min-block-size: 3.75rem;
+  padding: var(--space-1) var(--space-1h);
+  border-radius: var(--radius-xs);
+  background: var(--color-fill-well);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+
+.schedule-stat-day--blank {
+  background: none;
+}
+
+.schedule-stat-day--shift {
+  border-inline-start: var(--cal-event-edge) solid var(--shift-color);
+  background: color-mix(in srgb, var(--shift-color) var(--tint-wash), var(--color-surface-work));
+  color: color-mix(in srgb, var(--shift-color) 35%, var(--color-text-primary));
+}
+
+/* Die Stunden des Tages als Stufen der benannten Toenungsskala, nie als freie Prozent. */
+.schedule-stat-day[data-heat='2'] { background: color-mix(in srgb, var(--shift-color) var(--tint-state), var(--color-surface-work)); }
+.schedule-stat-day[data-heat='3'] { background: color-mix(in srgb, var(--shift-color) var(--tint-surface), var(--color-surface-work)); }
+.schedule-stat-day[data-heat='4'] { background: color-mix(in srgb, var(--shift-color) var(--tint-raised), var(--color-surface-work)); }
+
+.schedule-stat-day__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: var(--radius-full);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-stat-day__num--today {
+  background-color: var(--color-accent);
+  color: var(--color-ink-on-vivid);
+}
+
+.schedule-stat-day__code {
+  font-weight: var(--font-weight-bold);
+}
+
+.schedule-stat-day__hours {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Schmal: weniger Polster, damit "24 h" ganz im Feld steht. */
+@container schedule-page (max-width: 639px) {
+  .schedule-stat-day {
+    padding-inline: var(--space-0h) var(--space-px);
+    font-size: var(--text-2xs);
+  }
+
+  .schedule-stat-day--shift {
+    padding-inline-start: var(--space-0h);
+  }
+}
+
+/* Monatskalender und Schichtart-Balken nebeneinander (Entwurf), auf schmalen Flaechen untereinander. */
+.schedule-stat-pair {
+  display: grid;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@container schedule-page (min-width: 1100px) {
+  .schedule-stat-pair {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.schedule-stat-span-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.schedule-stat-free__month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.schedule-stat-free__label {
+  flex: 1 0 100%;
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+/* ── Nach Schichtart ────────────────────────────────────────────────── */
+.schedule-stat-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.schedule-stat-row {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.schedule-stat-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.schedule-stat-row__name {
+  min-width: 0;
+  flex: 1;
+}
+
+.schedule-stat-row__name > .schedule-shift {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+.schedule-stat-row strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Bahn und Fuellung wie `.budget-bar-row`: --color-fill-well als neutrale Bahn
+ * (Critique 2026-08-10), scaleX statt width, damit die Fuellung auf der GPU
+ * animiert statt bei jeder Aktualisierung das Layout zu werfen. */
+.schedule-stat-row__track {
+  height: var(--space-2);
+  background-color: var(--color-fill-well);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.schedule-stat-row__fill {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--schedule-color);
+  transform: scaleX(var(--bar-scale, 0));
+  transform-origin: left center;
+  transition: transform var(--transition-slow);
+}
+
+[dir='rtl'] .schedule-stat-row__fill {
+  transform-origin: right center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .schedule-stat-row__fill {
+    transition: none;
+  }
+}
+
+/* ── Verlauf ────────────────────────────────────────────────────────── */
+.schedule-stat-chart__seg {
+  fill: var(--shift-color);
+}
+
+.schedule-stat-chart__target {
+  stroke: var(--color-text-primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.schedule-stat-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.schedule-stat-chart__legend-target {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+}
+
+.schedule-stat-table-wrap {
+  overflow-x: auto;
+}
+
+.schedule-stat-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-stat-table th,
+.schedule-stat-table td {
+  padding: var(--space-2) var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.schedule-stat-table thead th {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.schedule-stat-table tbody th {
+  font-weight: var(--font-weight-medium);
+}
+
+.schedule-stat-table .schedule-stat-table__num,
+.schedule-stat-table td {
+  text-align: end;
+}
+
+/* ── Alle ───────────────────────────────────────────────────────────── */
+.schedule-stat-people-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.schedule-stat-person {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.schedule-stat-person__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.schedule-stat-person__name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.schedule-stat-person__hours {
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Schichtmix: Stunden je Art als Segmente auf der neutralen Bahn. */
+.schedule-stat-mix {
+  display: flex;
+  gap: var(--space-px);
+  block-size: var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-well);
+  overflow: hidden;
+}
+
+.schedule-stat-mix__seg {
+  flex-basis: 0;
+  min-inline-size: var(--space-1);
+  background-color: var(--shift-color);
+}
+
+.schedule-stat-person__stats {
+  display: grid;
+  /* Wide enough for one of the longer labels ("Wochenendschichten") at phone text size: two columns there, not four. */
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--space-2);
+}
+
+.schedule-stat-mini {
+  display: grid;
+  align-content: space-between;
+  gap: var(--space-0h);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-fill-well);
+}
+
+.schedule-stat-mini__label {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.schedule-stat-mini__value {
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-stat-free {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ── Freier Zeitraum ────────────────────────────────────────────────── */
+.schedule-stat-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@container schedule-page (max-width: 639px) {
+  .schedule-stat-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container schedule-page (min-width: 900px) {
+  .schedule-stat-people-cards {
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  }
+}
+
+@media print {
+  .schedule-statistics {
+    display: block;
+  }
+
+  .schedule-stat-span,
+  .schedule-stat-span-row,
+  .schedule-stat-mode,
+  .schedule-stat-stepper > button,
+  .schedule-stat-card__head > .btn {
+    display: none;
+  }
+
+  .schedule-stat-period {
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text-primary);
+  }
+
+  .schedule-stat-card,
+  .schedule-stat-person {
+    break-inside: avoid;
+  }
+}
+} /* @layer pages */

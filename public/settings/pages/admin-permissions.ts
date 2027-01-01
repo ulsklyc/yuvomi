@@ -76,6 +76,7 @@ type AccessOption = { value: string; label: string };
 const MODULE_ACCENT = {
   calendar: 'var(--module-calendar)',
   schedule: 'var(--module-schedule)',
+  school: 'var(--module-schedule)',
   tasks: 'var(--module-tasks)',
   notes: 'var(--module-notes)',
   contacts: 'var(--module-contacts)',
@@ -108,6 +109,7 @@ const WIDGET_LABEL_KEYS = {
   cycle: 'settings.permWidgetCycle',
   housekeeping: 'nav.housekeeping',
   schedule: 'nav.schedule',
+  school: 'dashboard.schoolTitle',
   waste: 'nav.waste',
   // Der Name der Kachel selbst, wie beim Countdown: „Vorrat" hiesse hier das
   // Modul, gesperrt wird aber nur die eine Kachel darueber.

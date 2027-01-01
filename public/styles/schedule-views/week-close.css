@@ -1,0 +1,130 @@
+/* A week with many people on a phone: the columns close up, and a wider one says that it scrolls. */
+@layer pages {
+
+/* ------------------------------------------------------------------ Five and more people on a phone */
+
+/* The page's own margin gives a little of its width to the columns. */
+.sv-weekwrap--dense {
+  max-inline-size: none;
+  margin-inline: calc(-1 * var(--space-2));
+}
+
+/* Six columns fit from 375px; with more, with a 320px screen or with large text the table scrolls. */
+.sv-week--dense {
+  min-inline-size: calc(1.75rem + var(--sv-cols) * 2.875rem);
+  border-spacing: var(--space-0h) var(--space-1);
+}
+
+.sv-week--dense .sv-week__corner { inline-size: 1.75rem; }
+
+.sv-week--dense thead th { vertical-align: top; }
+
+.sv-week--dense thead .sv-person__in {
+  flex-direction: column;
+  gap: var(--space-0h);
+  font-size: var(--text-2xs);
+}
+
+.sv-week--dense .sv-person__text { inline-size: 100%; }
+
+/* A name breaks at a space or with a hyphen; bare only where there is no such place (a Cyrillic name). */
+.sv-week--dense .sv-person__name {
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.sv-week--dense .sv-cell {
+  padding: var(--space-1) var(--space-px);
+  font-size: var(--text-2xs);
+}
+
+.sv-week--dense .sv-cell__word {
+  font-size: var(--text-xs);
+  text-overflow: clip;
+  -webkit-line-clamp: 3;
+}
+
+.sv-week--dense .sv-cell__word.is-small { font-size: var(--text-2xs); }
+
+/* Without a short code a word never breaks bare while the smaller type can still hold it (fitWords()). */
+.sv-week--dense .sv-cell__word:not([data-short], .is-small) { overflow-wrap: normal; }
+
+.sv-week--dense .sv-cell__more {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.sv-week--dense .sv-cell__more .sv-word {
+  white-space: normal;
+  text-overflow: clip;
+}
+
+/* "10-15:30" goes on two lines at its dash, not inside a number. */
+.sv-week--dense .sv-cell__time { overflow-wrap: normal; }
+
+.sv-week--dense .sv-cell__cont {
+  white-space: normal;
+}
+
+/* More to scroll to: the far edge fades, the days stay where they are. */
+.sv-weekwrap.has-more {
+  -webkit-mask-image: linear-gradient(to right, var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+  mask-image: linear-gradient(to right, var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+}
+
+[dir="rtl"] .sv-weekwrap.has-more {
+  -webkit-mask-image: linear-gradient(to left, var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+  mask-image: linear-gradient(to left, var(--mask-opaque) calc(100% - var(--space-8)), transparent);
+}
+
+/* On a phone the head of three or four people stands stacked, and a name wraps: side by side it would be cut. */
+.sv-weekwrap { container: sv-week / inline-size; }
+
+@container sv-week (inline-size < 30rem) {
+  .sv-week--stack thead th { vertical-align: top; }
+
+  .sv-week--stack thead .sv-person__in {
+    flex-direction: column;
+    gap: var(--space-0h);
+  }
+
+  .sv-week--stack .sv-person__text { inline-size: 100%; }
+
+  .sv-week--stack .sv-person__name {
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+  }
+}
+
+/* The heads of the day's timeline stand stacked on a phone from three people on, like the week's. */
+@container (inline-size < 30rem) {
+  .sv-timeline--stack .sv-col__head {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--space-0h);
+    font-size: var(--text-xs);
+  }
+
+  .sv-timeline--stack .sv-col__name {
+    max-inline-size: 100%;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+    hyphenate-limit-chars: 6 4 4;
+    -webkit-hyphenate-limit-before: 4;
+    -webkit-hyphenate-limit-after: 4;
+  }
+}
+
+} /* @layer pages */
