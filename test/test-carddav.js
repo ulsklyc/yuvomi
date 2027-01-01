@@ -78,7 +78,9 @@ describe('CardDAV Contacts Schema (Migration 30)', () => {
     if (migration95) db.exec(migration95.up);
 
     // The write-back columns (#1760), which the account and address book reads name.
-    db.exec(MIGRATIONS.find(m => m.version === 336).up);
+    const migration336 = MIGRATIONS.find(m => m.version === 336);
+    if (!migration336) throw new Error('Migration 336 not found');
+    db.exec(migration336.up);
   });
 
   // ========================================
@@ -2700,6 +2702,12 @@ describe('Contacts API - Multi-Value Fields', () => {
     // Marke. Nur die Kontaktspalte - Migration 254 fasst auch birthdays an,
     // die dieses Fixture nicht hat.
     contactsApiDb.exec('ALTER TABLE contacts ADD COLUMN birthday_year_unknown INTEGER NOT NULL DEFAULT 0');
+    // PUT /:id reads where a contact came from and whether that book is written (#1760).
+    for (const version of [89, 336]) {
+      const migration = MIGRATIONS.find(m => m.version === version);
+      if (!migration) throw new Error(`Migration ${version} not found`);
+      contactsApiDb.exec(migration.up);
+    }
     // Der Weg zum Geburtstag (Critique R21, D7): CONTACT_SELECT holt
     // `birthday_id` per Unterabfrage aus `birthdays` (Spalte contact_id seit
     // Migration 90). Produktiv gibt es die Tabelle immer; dieses Fixture baut

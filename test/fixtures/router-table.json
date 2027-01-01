@@ -399,6 +399,7 @@
  "GET /api/v1/contacts/cardav/accounts/:id/addressbooks [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/contacts/cardav/accounts/:id/addressbooks/refresh [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/contacts/cardav/addressbooks/:id [validateRequestMiddleware, <anonymous>]",
+ "PUT /api/v1/contacts/cardav/addressbooks/:id/write-back [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/contacts/cardav/accounts/:id/sync [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/contacts router",
  "GET /api/v1/contacts/categories [validateRequestMiddleware, <anonymous>]",
