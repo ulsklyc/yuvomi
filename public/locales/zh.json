@@ -3925,6 +3925,8 @@
         "backupSchedulerFailedPushBody": "自动备份未运行。请在{{path}}中查看原因。",
         "calendarReauthPushTitle": "日历需要重新连接",
         "calendarReauthPushBody": "{{provider}} 不再接受已保存的登录信息，日历同步已暂停。请前往 {{path}} 重新连接。",
+        "calendarConnectionFailingPushTitle": "日历连接持续失败",
+        "calendarConnectionFailingPushBody": "{{name}} 已连续多次同步失败。请前往 {{path}} 查看。",
         "twoFactorAlreadyEnabled": "两步验证已经启用。请重新加载页面查看当前状态。",
         "twoFactorSetupExpired": "设置已过期。请取消后重新开始。",
         "oidcLinkErrorNotConfigured": "此服务器已不再配置 SSO。",

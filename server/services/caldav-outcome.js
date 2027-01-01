@@ -54,6 +54,16 @@ const RECORD = {
   reminders: 'UPDATE caldav_accounts SET last_reminders_error_reason = ?, last_reminders_error_params = ?, last_reminders_error_at = ? WHERE id = ?',
 };
 
+// Only the event sync counts toward the "keeps failing" streak (#3663): it is the
+// direction a household actually depends on, and the one connection-failure-notice.js
+// scans. A clean run re-arms the notice for the next streak.
+const BUMP_SYNC_STREAK = 'UPDATE caldav_accounts SET sync_consecutive_failures = sync_consecutive_failures + 1 WHERE id = ?';
+// Nothing to reset: an unchanged sync should not write a row just for this streak either.
+const RESET_SYNC_STREAK = `
+  UPDATE caldav_accounts SET sync_consecutive_failures = 0, sync_failure_notified = 0
+  WHERE id = ? AND (sync_consecutive_failures IS NOT 0 OR sync_failure_notified IS NOT 0)
+`;
+
 /**
  * Keeps how the run of one direction ended; `null` clears an earlier failure.
  * @param {any} conn
@@ -67,6 +77,7 @@ export function recordOutcome(conn, accountId, direction, failure) {
       failure?.reason ?? null, failure?.params ? JSON.stringify(failure.params) : null,
       failure ? new Date().toISOString() : null, accountId,
     );
+    if (direction === 'sync') conn.prepare(failure ? BUMP_SYNC_STREAK : RESET_SYNC_STREAK).run(accountId);
   } catch (err) {
     log.error(`Failed to record the ${direction} outcome of account ${accountId}:`, /** @type {any} */ (err)?.message);
   }

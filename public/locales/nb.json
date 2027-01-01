@@ -3925,6 +3925,8 @@
         "backupSchedulerFailedPushBody": "Den automatiske sikkerhetskopien ble ikke kjørt. Årsaken står i {{path}}.",
         "calendarReauthPushTitle": "Kalenderen må kobles til på nytt",
         "calendarReauthPushBody": "{{provider}} godtar ikke lenger den lagrede påloggingen, så kalendersynkroniseringen er satt på pause. Koble til på nytt under {{path}}.",
+        "calendarConnectionFailingPushTitle": "Kalendertilkoblingen fortsetter å feile",
+        "calendarConnectionFailingPushBody": "{{name}} har ikke klart å synkronisere flere ganger på rad. Sjekk den under {{path}}.",
         "twoFactorAlreadyEnabled": "Tofaktorautentisering er allerede aktivert. Last inn siden på nytt for å se gjeldende status.",
         "twoFactorSetupExpired": "Oppsettet har utløpt. Avbryt og start på nytt.",
         "oidcLinkErrorNotConfigured": "SSO er ikke lenger satt opp på denne serveren.",

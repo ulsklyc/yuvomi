@@ -3944,6 +3944,8 @@
         "backupSchedulerFailedPushBody": "자동 백업이 실행되지 않았습니다. 이유는 {{path}}에서 확인하세요.",
         "calendarReauthPushTitle": "캘린더를 다시 연결해야 합니다",
         "calendarReauthPushBody": "{{provider}}에서 저장된 로그인을 더 이상 허용하지 않아 캘린더 동기화가 일시 중지되었습니다. {{path}}에서 다시 연결하세요.",
+        "calendarConnectionFailingPushTitle": "캘린더 연결이 계속 실패하고 있습니다",
+        "calendarConnectionFailingPushBody": "{{name}}이(가) 여러 번 연속으로 동기화에 실패했습니다. {{path}}에서 확인하세요.",
         "twoFactorAlreadyEnabled": "2단계 인증이 이미 켜져 있습니다. 현재 상태를 보려면 페이지를 새로 고치세요.",
         "twoFactorSetupExpired": "설정이 만료되었습니다. 취소하고 다시 시작하세요.",
         "oidcLinkErrorNotConfigured": "이 서버에는 더 이상 SSO가 설정되어 있지 않습니다.",

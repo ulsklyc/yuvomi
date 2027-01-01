@@ -35,6 +35,7 @@ import * as icsSubscription from './services/ics-subscription.js';
 import * as caldavReminders from './services/caldav-reminders-sync.js';
 import * as caldavSync from './services/caldav-sync.js';
 import { announceReauthNeeded } from './services/calendar-reauth-notice.js';
+import { announceConnectionFailuresNeeded } from './services/connection-failure-notice.js';
 import * as outlookCalendar from './services/outlook-calendar.js';
 import * as carddavSync from './services/cardav-sync.js';
 import * as holidays from './services/holidays.js';
@@ -906,6 +907,11 @@ async function runSync(conn) {
   // Tells the admins about a refused Google or Outlook sign-in that has not been said yet
   // (#3663): broken before this version, or nobody reachable until now.
   announceReauthNeeded(conn);
+
+  // Tells the admins about a CalDAV account or ICS subscription whose streak of failed
+  // scheduled syncs (from the previous tick onward) has crossed the "keeps failing" line
+  // and has not been said yet (#3663, point 2).
+  announceConnectionFailuresNeeded(conn);
 
   // Ein abgelehntes Token (#2019) steht auf der Karte; jeder Takt schriebe
   // sonst denselben Fehler ins Log, ohne dass ein Lauf etwas ändern könnte.
