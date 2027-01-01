@@ -14,7 +14,7 @@ import { activeFilterCount, agendaSegmentKind, calendarSources, eventEndDate, ev
 import { chronological, clickedTime, eventTimeText, layoutOverlaps } from './time-text.ts';
 import { bandSegments, bandSpokenWhen, isBandEvent, isMarkerEvent, markerBandSegments, multiDayPosition, multiDayPositionText, spokenDateSpan } from './bands.ts';
 import { passesWasteTypeFilter, renderScheduleChip, renderScheduleTimeBlock, renderWasteChip, restoreWasteTypeFilter, scheduleBandLanes, scheduleBlockTimeRange, scheduleBlocksOnDay, scheduleCrossesMidnight, scheduleEntriesOnDay, scheduleEntryTitle, scheduleTimeLabel, wasteOccurrencesOnDay, wasteTypeOptions } from './overlays.ts';
-import { AGENDA_SELECTED_ROW, agendaMdId, dayGroup, eventForChip, filterTasksForCalendar, occurrenceAttr, renderTaskChip, taskChipAriaLabel, tasksOnDay } from './day-items.ts';
+import { AGENDA_SELECTED_ROW, agendaMdId, eventForChip, filterTasksForCalendar, occurrenceAttr, renderTaskChip, taskChipAriaLabel, tasksOnDay } from './day-items.ts';
 import { fetchWindow } from './data.ts';
 import { afterStartResolution, canonicalReminderOffsets, reminderOffsetFromEvent, reminderOwnerId, renderCalendarReminderSection } from './reminders.ts';
 import { localCalendarUploadsToIcloud, syncLocalCalendarUploadHint, wantsIcloudRemoval } from './sync-targets.ts';
@@ -103,7 +103,6 @@ export const __test = {
   newEventDefaultDate,
   filterTasksForCalendar,
   tasksOnDay,
-  dayGroup,
   eventsOnDay,
   passesPersonFilters,
   eventMapUrl,

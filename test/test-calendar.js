@@ -4174,6 +4174,13 @@ test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', ()
     mitFilterzustand({ ...basis, hiddenSources: new Map([['cal:5', {}], ['sub:7', {}]]) }, () => {
       assert(activeFilterCount() === 1, `zwei ausgeblendete Quellen sind EINE Achse, war ${activeFilterCount()}`);
     });
+    // #3180: die Aufgaben-Ebene zaehlt wie Geburtstage/Feiertage - an der Vorgabe nicht, ausgeschaltet EIN Filter.
+    mitFilterzustand({ ...basis, hiddenSources: new Map(), layerTasks: true }, () => {
+      assert(activeFilterCount() === 0, `an der Vorgabe kein Filter, war ${activeFilterCount()}`);
+    });
+    mitFilterzustand({ ...basis, hiddenSources: new Map(), layerTasks: false }, () => {
+      assert(activeFilterCount() === 1, `ausgeschaltet ist es EIN Filter, war ${activeFilterCount()}`);
+    });
   } finally {
     globalThis.window = previousWindow;
   }
@@ -4183,15 +4190,14 @@ test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', ()
 // #3180: Ebene fuer die faelligen Aufgaben-Chips/-Zeilen
 // --------------------------------------------------------
 
-test('#3180: tasksOnDay() liefert nichts mehr, sobald die Ebene aus ist - Monat, Woche, Tag und Agenda haengen alle an dieser einen Quelle', () => {
-  const { tasksOnDay, dayGroup } = calendarHelpers;
-  mitFilterzustand({ tasks: [{ id: 81, title: 'Aufgabe 81', priority: 'high', status: 'open', due_date: RICH_DAY, due_time: null }], layerTasks: true, people: new Set() }, () => {
+test('#3180: tasksOnDay() liefert nichts mehr, sobald die Ebene aus ist - Monat, Woche und Tag haengen alle an dieser einen Quelle (Agenda/Telefonliste: dayGroup() ruft dieselbe Funktion, test/test-calendar-page.js)', () => {
+  const { tasksOnDay } = calendarHelpers;
+  const aufgabe = /** @type {CalendarTask} */ (/** @type {unknown} */ ({ id: 81, title: 'Aufgabe 81', priority: 'high', status: 'open', due_date: RICH_DAY, due_time: null }));
+  mitFilterzustand({ tasks: [aufgabe], layerTasks: true, people: new Set() }, () => {
     assert(tasksOnDay(RICH_DAY).length === 1, 'an der Vorgabe steht die Aufgabe');
-    assert(dayGroup(RICH_DAY).tasks.length === 1, 'dayGroup() (Agenda/Telefon-Monatsliste) liest dieselbe Quelle');
   });
-  mitFilterzustand({ tasks: [{ id: 81, title: 'Aufgabe 81', priority: 'high', status: 'open', due_date: RICH_DAY, due_time: null }], layerTasks: false, people: new Set() }, () => {
+  mitFilterzustand({ tasks: [aufgabe], layerTasks: false, people: new Set() }, () => {
     assert(tasksOnDay(RICH_DAY).length === 0, 'ausgeschaltet bleibt die Zelle leer');
-    assert(dayGroup(RICH_DAY).tasks.length === 0, 'und die Agenda-/Listenzeile verschwindet mit, ohne eigene Pruefung');
   });
 });
 
@@ -4213,23 +4219,6 @@ test('#3180: restoreLayers() liest die Aufgaben-Ebene wie Feiertage/Geburtstage 
     });
   } finally {
     state.layerTasks = vorher;
-  }
-});
-
-test('#3180: eine ausgeschaltete Aufgaben-Ebene zaehlt am Filterknopf als ein Filter', () => {
-  const { activeFilterCount } = calendarHelpers;
-  const basis = { assignedToMe: false, people: new Set(), hiddenSources: new Map(), holidayPrefs: {}, layerBirthdays: true, layerSchedule: true, layerWaste: true, wasteVisibleTypeIds: new Set() };
-  const previousWindow = globalThis.window;
-  globalThis.window = {};
-  try {
-    mitFilterzustand({ ...basis, layerTasks: true }, () => {
-      assert(activeFilterCount() === 0, `an der Vorgabe kein Filter, war ${activeFilterCount()}`);
-    });
-    mitFilterzustand({ ...basis, layerTasks: false }, () => {
-      assert(activeFilterCount() === 1, `ausgeschaltet ist es EIN Filter, war ${activeFilterCount()}`);
-    });
-  } finally {
-    globalThis.window = previousWindow;
   }
 });
 
