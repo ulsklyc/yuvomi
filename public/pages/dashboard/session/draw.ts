@@ -42,14 +42,14 @@ export function installDraw(ses: OverviewSession): void {
     // nicht ohnehin im Raster sichtbar ist (Opt-in fürs Wandtablet).
     // Eine nicht verfuegbare Karte steht nicht im Raster, spricht auch auch
     // nicht fuer die Zeile.
-    const weatherCardShown = displayCfg.some((w) => w.id === 'weather' && w.visible) && isWidgetModuleEnabled('weather');
+    const weatherCardShown = displayCfg.some((w) => w.id === 'weather' && w.visible) && isWidgetModuleEnabled('weather', ses.displayTarget?.permissions ?? null);
     return html`
       <section class="dashboard-masthead dashboard-masthead--${greetingPeriod()}${mastheadSlim}">
-        ${renderDashboardOverview(ses.user, ses.isCustomizing, ses.weather, { followsDefault: ses.followsDefault, canPublish: ses.canPublish, weatherCard: weatherCardShown, phoneCustomize })}
+        ${renderDashboardOverview(ses.user, ses.isCustomizing, ses.weather, { followsDefault: ses.followsDefault, canPublish: ses.canPublish, weatherCard: weatherCardShown, phoneCustomize, displayTarget: ses.displayTarget })}
         ${cockpitHtml}
       </section>
-      ${renderDashboardLayout(displayCfg, ses.data, ses.weather, ses.currency, { editing: ses.isCustomizing, visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user), drawn: (ses.drawnTiles = []), bodies: (ses.drawnBodies = new Map()), phoneCustomize })}
-      ${ses.isCustomizing ? renderCustomizeFootnote({ followsDefault: ses.followsDefault, canPublish: ses.canPublish, phoneCustomize, followsPhoneDefault }) : nothing}
+      ${renderDashboardLayout(displayCfg, ses.data, ses.weather, ses.currency, { editing: ses.isCustomizing, visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user), drawn: (ses.drawnTiles = []), bodies: (ses.drawnBodies = new Map()), phoneCustomize, targetPermissions: ses.displayTarget?.permissions ?? null })}
+      ${ses.isCustomizing ? renderCustomizeFootnote({ followsDefault: ses.followsDefault, canPublish: ses.canPublish, phoneCustomize, followsPhoneDefault, displayTarget: ses.displayTarget }) : nothing}
     `;
   };
   ses.rebuildDashboard = function rebuildDashboard(cfg) {

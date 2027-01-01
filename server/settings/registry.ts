@@ -1405,3 +1405,63 @@ export function resetMemberLayout(db: SettingsDatabase, userId: number): void {
     deleteValue(db, userKey('hidden_modules', userId));
   });
 }
+
+/** Whether an account stores its own overview layout or header-band setting. */
+export function hasCustomOverview(db: SettingsDatabase, userId: number): boolean {
+  return storedValue(db, userKey('dashboard_widgets', userId)) !== null
+    || storedValue(db, userKey('dashboard_today_glance', userId)) !== null;
+}
+
+/** Effective overview arrangement for a display account (#1833). */
+export function readDisplayOverview(db: SettingsDatabase, userId: number): {
+  dashboard_widgets: ReturnType<typeof parseWidgetConfig>;
+  dashboard_today_glance: boolean;
+  dashboard_follows_default: boolean;
+} {
+  const ctx = readContext(db, userId);
+  const ownWidgets = ctx.own('dashboard_widgets');
+  const ownGlance = ctx.own('dashboard_today_glance');
+  const defaults = dashboardDefaults(ctx);
+  return {
+    dashboard_widgets: parseWidgetConfig(ownWidgets ?? defaults.widgets),
+    dashboard_today_glance: (ownGlance ?? defaults.glance) !== '0',
+    dashboard_follows_default: ownWidgets === null && ownGlance === null,
+  };
+}
+
+/**
+ * Validates and writes a display's own overview keys (`dashboard_widgets` and/or
+ * `dashboard_today_glance`). `null` deletes the key so the display follows the
+ * household default again. Caller holds the transaction (#1833).
+ */
+export function writeDisplayOverview(
+  db: SettingsDatabase,
+  userId: number,
+  patch: { dashboard_widgets?: unknown; dashboard_today_glance?: unknown },
+): Refusal | null {
+  const hasWidgets = Object.hasOwn(patch, 'dashboard_widgets');
+  const hasGlance = Object.hasOwn(patch, 'dashboard_today_glance');
+  if (!hasWidgets && !hasGlance) {
+    return invalid('Provide dashboard_widgets or dashboard_today_glance.');
+  }
+  if (hasGlance && patch.dashboard_today_glance !== null && typeof patch.dashboard_today_glance !== 'boolean') {
+    return invalid('dashboard_today_glance must be a boolean.');
+  }
+  if (hasWidgets) {
+    const refusal = applyWidgets(
+      'dashboard_widgets',
+      patch.dashboard_widgets,
+      (value) => storeValue(db, userKey('dashboard_widgets', userId), value),
+      () => deleteValue(db, userKey('dashboard_widgets', userId)),
+    );
+    if (refusal) return refusal;
+  }
+  if (hasGlance) {
+    if (patch.dashboard_today_glance === null) {
+      deleteValue(db, userKey('dashboard_today_glance', userId));
+    } else {
+      storeValue(db, userKey('dashboard_today_glance', userId), patch.dashboard_today_glance ? '1' : '0');
+    }
+  }
+  return null;
+}

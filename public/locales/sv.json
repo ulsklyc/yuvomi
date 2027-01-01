@@ -482,7 +482,14 @@
         "todayTimelineNext": "härnäst",
         "todayAlsoTitle": "Även i dag",
         "todayNothingPlanned": "Inget planerat än",
-        "todayNothingPlannedSub": "Dagens möten, uppgifter och måltider visas här."
+        "todayNothingPlannedSub": "Dagens möten, uppgifter och måltider visas här.",
+        "customizeDisplayTitle": "Layout för {{name}}",
+        "customizeDisplayScopeHint": "Gäller bara för \"{{name}}\". Förhandsvisningen använder dina egna data; surfplattan visar bara det den får läsa.",
+        "customizeDisplayFollowsDefault": "Den här surfplattan följer just nu hushållets standard.",
+        "customizeDisplaySaved": "Layout för \"{{name}}\" sparad.",
+        "customizeDisplayResetConfirm": "Återställ \"{{name}}\" till hushållets standard?",
+        "customizeDisplayResetDetail": "Den egna layouten tas bort. Surfplattan följer hushållets standard igen - inklusive framtida ändringar.",
+        "customizeDisplayResetDone": "\"{{name}}\" följer hushållets standard igen."
     },
     "tasks": {
         "saveAsTemplate": "Spara som mall",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Egna vyer, cykeln och förebyggande typer.",
         "displaysTitle": "Väggplattor",
         "displaysLead": "En väggplatta får ett eget konto som bara den här enheten kan använda. Den är inte en familjemedlem, loggar inte in och ser bara det som är synligt för hushållet.",
-        "displaysMore": "Dess översikt följer hushållets standard, eller standardlayouten om ingen är inställd. Väggläget följer den inte: det visar alltid klockslag, dagens program, vem som står på tur och vädret.",
+        "displaysMore": "Som standard följer dess översikt hushållets standard, eller standardlayouten om ingen är inställd. Du kan ge varje väggsurfplatta en egen layout från dess kort nedan. Väggläget följer den inte: det visar alltid klockslag, dagens program, vem som står på tur och vädret.",
         "hintMore": "Läs mer",
         "weatherHouseholdLinkHint": "Som administratör anger du hushållets plats.",
         "wallDisplaysLinkHint": "En platta som bara används som väggskärm får ett eget konto utan inloggning.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "”{{app}}” är återkallad.",
             "childOwn": "Barn behöver en egen behörighet för detta. Vad rollen tillåter räknas inte.",
             "childRole": "För barn räknas inte rollen här. Tillåt det för varje barn under ”Per medlem”."
-        }
+        },
+        "displayOverviewLabel": "Översikt",
+        "displayOverviewDefault": "Följer hushållets standard",
+        "displayOverviewCustom": "Har en egen layout",
+        "displayOverviewCustomize": "Anpassa"
     },
     "login": {
         "tagline": "Välkommen tillbaka. Ditt hem samlat på ett ställe.",

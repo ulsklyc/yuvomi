@@ -66,11 +66,18 @@ export function phase1(ses: OverviewSession): typeof STOP | void {
   // Router bereits an der Wurzel vermerkt (utils/wall-mode.ts).
   ses.wallMode = isWallActive();
   ses.wallPeople = [];
+  // An admin can open customize mode directly for a paired display (#1833).
+  const rawDisplayTarget = new URLSearchParams(globalThis.location?.search ?? '').get('display-overview');
+  ses.displayTargetId = ses.user?.role === 'admin' && ses.user?.access_scope !== 'display' && !ses.wallMode
+    && rawDisplayTarget && /^\d+$/.test(rawDisplayTarget)
+    ? Number(rawDisplayTarget)
+    : null;
+  ses.displayTarget = null;
 
   // Ein frischer Stand von eben zeichnet sofort (`_overviewMemo`, oben) - dann
   // gibt es kein Skelett: der Inhalt steht, bevor der Browser ein Bild malt.
   watchOverviewWrites();
-  ses.memo = ses.wallMode ? null : usableOverviewMemo(overviewState.overviewMemo, {
+  ses.memo = ses.wallMode || ses.displayTargetId !== null ? null : usableOverviewMemo(overviewState.overviewMemo, {
     key: overviewMemoKey(ses.user),
     now: new Date(),
     today: householdToday(),
@@ -246,8 +253,8 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Aus dem gemerkten Stand dieselben vier Antworten - samt der Slices, die
     // er schon traegt (die ensure*-Aufrufe unten fragen dann nichts; die
     // stille Nachfrage danach holt sie neu, siehe refreshDashboardData).
-    const [dashRes, weatherRes, prefsRes, remindersRes, wallPeople] = ses.memo
-      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders, null]
+    const [dashRes, weatherRes, prefsRes, remindersRes, wallPeople, displayTargetRes] = ses.memo
+      ? [ses.memo.data, ses.memo.weatherRes, { data: ses.memo.prefs }, ses.memo.data.pendingReminders, null, null]
       : await Promise.all([
         api.get(ses.overviewRequest(layoutHintQuery('/dashboard'))),
         api.get(`/weather?lang=${encodeURIComponent(getLocale())}`).catch(() => ({ data: null })),
@@ -257,6 +264,9 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
         (takeStartPreferences() ?? api.get('/preferences')).catch(() => { ses.arrangementUnknown = true; return { data: {} }; }),
         loadPendingReminders(ses.overviewRequest),
         ses.wallMode ? loadWallPeople(ses.user) : null,
+        ses.displayTargetId !== null
+          ? api.get(`/displays/${ses.displayTargetId}/overview`).catch((err) => ({ error: err }))
+          : null,
       ]);
     // Ueberholt oder verlassen, waehrend die Antworten unterwegs waren (#977):
     // dieser Aufbau gehoert niemandem mehr und faesst die Flaeche nicht an.
@@ -288,7 +298,30 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     ses.weatherPrefs = prefsRes.data ?? null;
     setWeatherAvailability(weatherRes, ses.weatherPrefs);
     ses.weatherAutoLocate = Boolean(prefsRes.data?.weather_user?.auto_locate ?? prefsRes.data?.weather_auto_locate);
-    ses.takeArrangement(prefsRes.data);
+    if (displayTargetRes && 'data' in displayTargetRes && displayTargetRes.data) {
+      const target = displayTargetRes.data;
+      ses.displayTarget = { id: target.id, name: target.display_name, permissions: target.permissions };
+      ses.followsDefault = target.dashboard_follows_default !== false;
+      // "Assigned to me" has no meaning on a display (nobody is assigned to it), and here it
+      // would narrow the preview to the admin's own appointments.
+      ses.widgetConfig = normalizeDashboardConfigWithExtensions(target.dashboard_widgets ?? buildDefaultWidgetConfig())
+        .map((w) => {
+          if (w.id !== 'calendar' || w.options?.scope !== 'mine') return w;
+          const { scope: _scope, ...options } = w.options;
+          return { ...w, options };
+        });
+      ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+      ses.glanceVisible = target.dashboard_today_glance !== false;
+      ses.savedGlanceVisible = ses.glanceVisible;
+      ses.canPublish = false;
+    } else {
+      if (displayTargetRes && 'error' in displayTargetRes) {
+        showToast(errorSentence(displayTargetRes.error), 'danger');
+        ses.displayTargetId = null;
+        globalThis.history?.replaceState?.(null, '', '/');
+      }
+      ses.takeArrangement(prefsRes.data);
+    }
     /* WIDGET-OPTIONEN KOMMEN EINEN SCHRITT ZU SPAET (#814): die Uebersicht und
      * die Praeferenzen laufen absichtlich parallel los, aber welche Filter
      * gelten, steht erst in der Antwort der zweiten. Die erste Abfrage nimmt
@@ -313,14 +346,16 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
     // Das Skelett des NAECHSTEN Aufrufs lernt hier seine Kachelform.
     // Auf dem Telefon mit eigener Anordnung die Telefon-Kacheln merken (#2109),
     // damit das Skelett den Phone-Aufriss voraussagt statt den Desktop-Aufriss.
-    if (ses.phoneWidgetConfig !== null && onPhoneStage()) {
-      rememberLayoutHint(
-        mergePhoneDisplayCfg(ses.widgetConfig, ses.phoneWidgetConfig),
-        dashboardQuery(ses.widgetConfig),
-        drawnSpanOf,
-      );
-    } else {
-      rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
+    if (!ses.displayTarget) {
+      if (ses.phoneWidgetConfig !== null && onPhoneStage()) {
+        rememberLayoutHint(
+          mergePhoneDisplayCfg(ses.widgetConfig, ses.phoneWidgetConfig),
+          dashboardQuery(ses.widgetConfig),
+          drawnSpanOf,
+        );
+      } else {
+        rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
+      }
     }
     ses.screensaverEnabled = Boolean(prefsRes.data?.screensaver_enabled);
     ses.currency     = prefsRes.data?.currency ?? 'EUR';
@@ -360,7 +395,7 @@ export async function phase2(ses: OverviewSession): Promise<typeof STOP | void> 
   // Slices, damit ein Aufbau daraus nichts mehr fragen muss.
   ses.rememberOverview = () => {
     // A page that was left writes nothing: a late answer would replace what was remembered since (#3701).
-    if (ses.signal.aborted || ses.wallMode || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
+    if (ses.signal.aborted || ses.wallMode || ses.displayTarget || ses.loadFailed || ses.arrangementUnknown || !ses.freshAt) return;
     overviewState.overviewMemo = {
       key: overviewMemoKey(ses.user),
       at: ses.freshAt,
@@ -465,6 +500,7 @@ export function phase3(ses: OverviewSession): typeof STOP | void {
   ses.drawnCockpit = nothing;
   ses.drawnVisibility = '';
 
+  if (ses.displayTarget && !ses.loadFailed) ses.isCustomizing = true;
   ses.rebuildDashboard(ses.widgetConfig);
 
   if (ses.wallMode || ses.loadFailed) {
@@ -615,7 +651,7 @@ export function phase4(ses: OverviewSession): typeof STOP | void {
   // Arm-Laenge ueber Bedienung, die es dort nicht gibt. Der Onboarding-Merker
   // bleibt bewusst ungesetzt - wer die Wand wieder verlaesst, bekommt seine
   // Einfuehrung dann, wenn sie ihm etwas nuetzt.
-  if (ses.wallMode) return STOP;
+  if (ses.wallMode || ses.displayTarget) return STOP;
 
   // Das Konto entscheidet (onboarding_pending aus /auth/me), nicht mehr allein
   // das Geraet - sonst zeigt ein neues Geraet oder ein privates Fenster den

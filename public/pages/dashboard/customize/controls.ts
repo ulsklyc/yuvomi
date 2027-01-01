@@ -8,6 +8,7 @@ import { renderSizeMiniGrid } from './options-data.ts';
 import { foreign } from '../markup.ts';
 import { isWidgetModuleEnabled, widgetHasOptions, widgetIcon, widgetLabel } from '../widgets.ts';
 import type { WidgetConfig } from '../widgets.ts';
+import type { PermissionPayload } from '/permissions.ts';
 
 /* DIE GROESSE GLEITET WIE JEDES SEGMENT (Kanon D1, utils/segment-indicator.ts).
  * Die Kapsel misst ihren Eintrag; je Kachel einmal Layout lesen, darum erst
@@ -192,8 +193,8 @@ export function renderWidgetSizeMenu(id: string, activeSize: string) {
 // Edit-Modus ausgeblendetes Widget landet als Chip hier und lässt sich mit einem
 // Klick zurückholen — so ist der Inline-Editor allein vollständig (Zeigen +
 // Verstecken + Größe + Reihenfolge) und das frühere zweite Editor-Modal entfällt.
-export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = false) {
-  const hidden = cfg.filter((w) => !w.visible && allWidgetIds().includes(w.id) && isWidgetModuleEnabled(w.id));
+export function renderHiddenWidgetsTray(cfg: WidgetConfig[], glanceHidden = false, { targetPermissions = null }: { targetPermissions?: PermissionPayload | null } = {}) {
+  const hidden = cfg.filter((w) => !w.visible && allWidgetIds().includes(w.id) && isWidgetModuleEnabled(w.id, targetPermissions));
   if (!hidden.length && !glanceHidden) return nothing;
   // Das Kopfband steht mit in dieser Leiste, obwohl es keine Rasterkachel ist:
   // ausgeblendet waere es sonst nur ueber „Zuruecksetzen" zurueckzuholen.

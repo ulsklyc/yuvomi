@@ -482,7 +482,14 @@
         "todayTimelineNext": "a continuació",
         "todayAlsoTitle": "També avui",
         "todayNothingPlanned": "Encara no hi ha res planificat",
-        "todayNothingPlannedSub": "Aquí hi apareixeran les cites, les tasques i els àpats d'avui."
+        "todayNothingPlannedSub": "Aquí hi apareixeran les cites, les tasques i els àpats d'avui.",
+        "customizeDisplayTitle": "Disposició per a {{name}}",
+        "customizeDisplayScopeHint": "Només s'aplica a \"{{name}}\". Els mosaics es previsualitzen amb les teves pròpies dades; la tauleta només mostra el que pot llegir.",
+        "customizeDisplayFollowsDefault": "Aquesta tauleta segueix actualment el valor per defecte de la llar.",
+        "customizeDisplaySaved": "Disposició per a \"{{name}}\" desada.",
+        "customizeDisplayResetConfirm": "Vols restablir \"{{name}}\" al valor per defecte de la llar?",
+        "customizeDisplayResetDetail": "La seva disposició pròpia s'eliminarà. Aquesta tauleta tornarà a seguir el valor per defecte de la llar - incloent-hi canvis posteriors.",
+        "customizeDisplayResetDone": "\"{{name}}\" torna a seguir el valor per defecte de la llar."
     },
     "tasks": {
         "saveAsTemplate": "Desa com a plantilla",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Les teves vistes, el cicle i els tipus de medicina preventiva.",
         "displaysTitle": "Tauletes de paret",
         "displaysLead": "Una tauleta de paret té un compte propi que només pot fer servir aquest dispositiu. No és cap membre de la família, no inicia cap sessió i només veu el que és visible per a la llar.",
-        "displaysMore": "El seu resum segueix el valor per defecte de la llar o, si no n'hi ha cap, la disposició estàndard. El mode mural no el segueix: sempre mostra l'hora, l'agenda d'avui, qui té feina avui i el temps.",
+        "displaysMore": "Per defecte, el seu resum segueix el valor per defecte de la llar o, si no n'hi ha cap, la disposició estàndard. Pots donar una disposició pròpia a cada tauleta de paret des de la seva targeta a sota. El mode mural no el segueix: sempre mostra l'hora, l'agenda d'avui, qui té feina avui i el temps.",
         "hintMore": "Més informació",
         "weatherHouseholdLinkHint": "Com a administrador, ets qui estableix la ubicació de la llar.",
         "wallDisplaysLinkHint": "Una tauleta que només serveix de pantalla de paret té un compte propi sense inici de sessió.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "«{{app}}» està revocada.",
             "childOwn": "Els infants necessiten un permís propi per a això. El que permet el rol no compta.",
             "childRole": "Per als infants, aquí el rol no compta. Permet-ho a cada infant a «Per membre»."
-        }
+        },
+        "displayOverviewLabel": "Resum",
+        "displayOverviewDefault": "Segueix el valor per defecte de la llar",
+        "displayOverviewCustom": "Té una disposició pròpia",
+        "displayOverviewCustomize": "Personalitza"
     },
     "login": {
         "tagline": "Et donem la benvinguda de nou. La teva llar en un sol lloc.",

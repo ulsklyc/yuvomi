@@ -501,7 +501,14 @@
         "todayTimelineNext": "다음 일정",
         "todayAlsoTitle": "오늘의 다른 일",
         "todayNothingPlanned": "아직 계획된 일정이 없습니다",
-        "todayNothingPlannedSub": "오늘의 일정, 할 일, 식사가 여기에 표시됩니다."
+        "todayNothingPlannedSub": "오늘의 일정, 할 일, 식사가 여기에 표시됩니다.",
+        "customizeDisplayTitle": "{{name}} 배치",
+        "customizeDisplayScopeHint": "\"{{name}}\"에만 적용됩니다. 미리 보기는 내 데이터로 표시되며 태블릿에는 읽을 수 있는 항목만 표시됩니다.",
+        "customizeDisplayFollowsDefault": "이 태블릿은 현재 가정 기본값을 따르고 있습니다.",
+        "customizeDisplaySaved": "\"{{name}}\" 배치가 저장되었습니다.",
+        "customizeDisplayResetConfirm": "\"{{name}}\"을 가정 기본값으로 되돌릴까요?",
+        "customizeDisplayResetDetail": "개별 배치가 삭제됩니다. 이후 변경 사항을 포함해 다시 가정 기본값을 따릅니다.",
+        "customizeDisplayResetDone": "\"{{name}}\"이 다시 가정 기본값을 따릅니다."
     },
     "tasks": {
         "saveAsTemplate": "템플릿으로 저장",
@@ -3741,7 +3748,7 @@
         "sheetHealthDescription": "내 보기, 주기, 예방 유형.",
         "displaysTitle": "벽면 태블릿",
         "displaysLead": "벽면 태블릿에는 이 기기만 사용할 수 있는 전용 계정이 생깁니다. 가족 구성원이 아니며 로그인하지 않고, 가구에 공개된 내용만 볼 수 있습니다.",
-        "displaysMore": "개요는 가정 기본값을 따르고, 기본값이 없으면 표준 배치를 따릅니다. 벽면 모드는 이를 따르지 않고 항상 시각, 오늘 일정, 오늘 담당, 날씨를 보여 줍니다.",
+        "displaysMore": "기본적으로 개요는 가정 기본값을 따르고, 기본값이 없으면 표준 배치를 따릅니다. 아래 카드에서 각 벽면 태블릿마다 별도의 배치를 지정할 수 있습니다. 벽면 모드는 이를 따르지 않고 항상 시각, 오늘 일정, 오늘 담당, 날씨를 보여 줍니다.",
         "hintMore": "자세히 알아보기",
         "weatherHouseholdLinkHint": "관리자로서 가구 위치를 설정합니다.",
         "wallDisplaysLinkHint": "벽면 표시 전용 태블릿은 로그인 없이 전용 계정을 받습니다.",
@@ -4049,7 +4056,11 @@
             "clientRevokeDone": "“{{app}}” 앱이 취소되었습니다.",
             "childOwn": "자녀에게는 본인에게 직접 부여된 권한이 필요합니다. 역할이 허용하는 것은 적용되지 않습니다.",
             "childRole": "자녀에게는 여기서 역할이 적용되지 않습니다. “구성원별”에서 자녀마다 허용하세요."
-        }
+        },
+        "displayOverviewLabel": "개요",
+        "displayOverviewDefault": "가정 기본값을 따름",
+        "displayOverviewCustom": "개별 배치 사용 중",
+        "displayOverviewCustomize": "사용자 지정"
     },
     "login": {
         "tagline": "다시 오신 것을 환영합니다. 우리 집의 모든 일을 한곳에서.",

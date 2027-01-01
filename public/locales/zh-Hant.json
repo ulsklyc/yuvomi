@@ -482,7 +482,14 @@
         "todayTimelineNext": "下一個",
         "todayAlsoTitle": "今天還有",
         "todayNothingPlanned": "尚無任何安排",
-        "todayNothingPlannedSub": "今天的約會、任務和餐點會顯示在這裡。"
+        "todayNothingPlannedSub": "今天的約會、任務和餐點會顯示在這裡。",
+        "customizeDisplayTitle": "{{name}} 的版面",
+        "customizeDisplayScopeHint": "僅適用於「{{name}}」。預覽使用你自己的資料；平板僅顯示其有權讀取的內容。",
+        "customizeDisplayFollowsDefault": "此平板目前跟隨家庭預設版面。",
+        "customizeDisplaySaved": "已儲存「{{name}}」的版面。",
+        "customizeDisplayResetConfirm": "要將「{{name}}」重設為家庭預設版面嗎？",
+        "customizeDisplayResetDetail": "其獨立版面將被刪除。此平板將重新跟隨家庭預設版面 - 包括之後的變更。",
+        "customizeDisplayResetDone": "「{{name}}」已重新跟隨家庭預設版面。"
     },
     "tasks": {
         "saveAsTemplate": "另存為範本",
@@ -3726,7 +3733,7 @@
         "sheetHealthDescription": "你自己的檢視、週期和預防類型。",
         "displaysTitle": "壁掛平板",
         "displaysLead": "壁掛平板會獲得一個專屬帳戶，只有這台裝置能使用。它不是家庭成員，不會登入，只能看到對家庭公開的內容。",
-        "displaysMore": "它的概覽跟隨家庭預設版面，未設定時使用標準版面。壁掛模式不跟隨它：始終顯示時間、今日安排、今天輪到誰以及天氣。",
+        "displaysMore": "預設情況下，它的概覽跟隨家庭預設版面，未設定時使用標準版面。你可以在下方卡片中為每台壁掛平板設定獨立版面。壁掛模式不跟隨它：始終顯示時間、今日安排、今天輪到誰以及天氣。",
         "hintMore": "了解更多",
         "weatherHouseholdLinkHint": "身為管理員，你可以設定家庭位置。",
         "wallDisplaysLinkHint": "只當壁掛螢幕使用的平板會有自己的帳號，無需登入。",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "「{{app}}」已撤銷。",
             "childOwn": "孩子需要單獨授予的權限。角色允許的內容在此不算。",
             "childRole": "對孩子而言，角色在此不算。請在「按成員」中為每個孩子單獨允許。"
-        }
+        },
+        "displayOverviewLabel": "概覽",
+        "displayOverviewDefault": "跟隨家庭預設版面",
+        "displayOverviewCustom": "使用獨立版面",
+        "displayOverviewCustomize": "自訂"
     },
     "login": {
         "tagline": "歡迎回來。你的家，盡在一處。",

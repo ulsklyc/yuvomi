@@ -501,7 +501,14 @@
         "todayTimelineNext": "berikutnya",
         "todayAlsoTitle": "Juga hari ini",
         "todayNothingPlanned": "Belum ada rencana",
-        "todayNothingPlannedSub": "Janji, tugas, dan makanan hari ini akan muncul di sini."
+        "todayNothingPlannedSub": "Janji, tugas, dan makanan hari ini akan muncul di sini.",
+        "customizeDisplayTitle": "Tata letak untuk {{name}}",
+        "customizeDisplayScopeHint": "Hanya berlaku untuk \"{{name}}\". Ubin dipratinjau dengan data Anda sendiri; tablet hanya menampilkan yang boleh dibaca.",
+        "customizeDisplayFollowsDefault": "Tablet ini saat ini mengikuti bawaan rumah tangga.",
+        "customizeDisplaySaved": "Tata letak untuk \"{{name}}\" disimpan.",
+        "customizeDisplayResetConfirm": "Atur ulang \"{{name}}\" ke bawaan rumah tangga?",
+        "customizeDisplayResetDetail": "Tata letak miliknya akan dihapus. Tablet ini akan kembali mengikuti bawaan rumah tangga - termasuk perubahan berikutnya.",
+        "customizeDisplayResetDone": "\"{{name}}\" kembali mengikuti bawaan rumah tangga."
     },
     "tasks": {
         "saveAsTemplate": "Simpan sebagai templat",
@@ -3741,7 +3748,7 @@
         "sheetHealthDescription": "Tampilanmu sendiri, siklus, dan jenis pencegahan.",
         "displaysTitle": "Tablet dinding",
         "displaysLead": "Tablet dinding mendapat akun sendiri yang hanya bisa dipakai perangkat ini. Ia bukan anggota keluarga, tidak masuk log, dan hanya melihat apa yang terlihat oleh rumah tangga.",
-        "displaysMore": "Ikhtisarnya mengikuti bawaan rumah tangga, atau tata letak standar jika belum diatur. Mode dinding tidak mengikutinya: selalu menampilkan jam, program hari ini, siapa yang bertugas, dan cuaca.",
+        "displaysMore": "Secara bawaan, ikhtisarnya mengikuti bawaan rumah tangga, atau tata letak standar jika belum diatur. Anda dapat memberi setiap tablet dinding tata letak sendiri dari kartunya di bawah. Mode dinding tidak mengikutinya: selalu menampilkan jam, program hari ini, siapa yang bertugas, dan cuaca.",
         "hintMore": "Selengkapnya",
         "weatherHouseholdLinkHint": "Sebagai admin, kamu menetapkan lokasi rumah tangga.",
         "wallDisplaysLinkHint": "Tablet yang hanya menjadi layar dinding mendapat akun sendiri tanpa masuk log.",
@@ -4049,7 +4056,11 @@
             "clientRevokeDone": "“{{app}}” telah dicabut.",
             "childOwn": "Anak memerlukan izin sendiri untuk ini. Izin dari peran tidak dihitung.",
             "childRole": "Untuk anak, peran tidak dihitung di sini. Izinkan untuk setiap anak di “Menurut anggota”."
-        }
+        },
+        "displayOverviewLabel": "Ikhtisar",
+        "displayOverviewDefault": "Mengikuti bawaan rumah tangga",
+        "displayOverviewCustom": "Memiliki tata letak sendiri",
+        "displayOverviewCustomize": "Sesuaikan"
     },
     "login": {
         "tagline": "Selamat datang kembali. Rumah Anda dalam satu tempat.",

@@ -14,6 +14,7 @@ import { METRIC_TILE_COUNT, METRIC_TILE_ORDER } from './budget.ts';
 import { earnedWhenLabel, rewardGoalLabel } from './rewards.ts';
 import type { RewardsData } from './rewards.ts';
 import { isWidgetModuleEnabled, widgetIcon } from '../widgets.ts';
+import type { PermissionPayload } from '/permissions.ts';
 
 interface MetricTile {
   id: string;
@@ -407,9 +408,9 @@ function renderMetricTile(tile: MetricTile) {
  * dessen Kachel - und wer es wieder einblendet, verliert sie. Die Reihe folgt
  * dem Layout, statt eine eigene Vorstellung davon zu pflegen.
  */
-export function selectMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), healthOptions?: { scope?: string }) {
+export function selectMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), healthOptions?: { scope?: string }, targetPermissions: PermissionPayload | null = null) {
   const tiles = (METRIC_TILE_ORDER
-    .filter((id) => isWidgetModuleEnabled(id))
+    .filter((id) => isWidgetModuleEnabled(id, targetPermissions))
     .filter((id) => !COCKPIT_COVERED_WIDGETS.has(id))
     .filter((id) => !shown.has(id))
     .map((id) => metricTileFor(id, data, currency, sheetSpeaks, healthOptions))
@@ -442,8 +443,8 @@ function metricRowHeights(tiles: MetricTile[], columns: number): number[] {
 /* Die AUSWAHL steht getrennt von der DARSTELLUNG, damit die Zusage pruefbar ist,
  * ohne ein Dokument zu bauen: was die Reihe zeigt, ist die Aussage - dass sie es
  * in einem <a> zeigt, ist ihre Form. */
-export function renderMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), size = '2x1', healthOptions?: { scope?: string }) {
-  const tiles = selectMetricTiles(data, currency, shown, sheetSpeaks, healthOptions);
+export function renderMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), size = '2x1', healthOptions?: { scope?: string }, targetPermissions: PermissionPayload | null = null) {
+  const tiles = selectMetricTiles(data, currency, shown, sheetSpeaks, healthOptions, targetPermissions);
   if (!tiles.length) return nothing;
   /* Keine Karte, kein Kopf: vier Kacheln je Reihe breit, zwei schmal (U1 b).
    * SPALTEN UND HOEHE AUS EINER REGEL (U15, Review p11): das Stylesheet legte

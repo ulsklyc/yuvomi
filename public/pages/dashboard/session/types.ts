@@ -7,6 +7,14 @@ import type { WallPerson } from '../wall/tick-off.ts';
 import type { mountFirstSteps } from '/utils/first-steps.ts';
 import type { gridHoleSuggestion } from '../tile-grid.ts';
 import type { Markup } from '../markup.ts';
+import type { PermissionPayload } from '/permissions.ts';
+
+/** Target when an admin arranges a paired display's overview from Settings (#1833). */
+interface DisplayTarget {
+  id: number;
+  name: string;
+  permissions: PermissionPayload;
+}
 
 /** Ends the build of the overview early: a phase returns it where render() used to return. */
 export const STOP = Symbol('stop');
@@ -97,6 +105,9 @@ export interface OverviewSession {
   overviewRequest: (query: string) => string;
   isCustomizing: boolean;
   canPublish: boolean;
+  /** Set when an admin edits a paired display's own overview (#1833). */
+  displayTargetId: number | null;
+  displayTarget: DisplayTarget | null;
 
   // The loaded data (start.ts phase2, refresh.ts, slices.ts).
   data: SessionData;

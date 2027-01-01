@@ -595,7 +595,14 @@
         "todayTimelineNext": "następne",
         "todayAlsoTitle": "Dziś także",
         "todayNothingPlanned": "Jeszcze nic nie zaplanowano",
-        "todayNothingPlannedSub": "Dzisiejsze terminy, zadania i posiłki pojawią się tutaj."
+        "todayNothingPlannedSub": "Dzisiejsze terminy, zadania i posiłki pojawią się tutaj.",
+        "customizeDisplayTitle": "Układ dla {{name}}",
+        "customizeDisplayScopeHint": "Dotyczy tylko \"{{name}}\". Podgląd używa twoich własnych danych; tablet pokazuje tylko to, co może odczytać.",
+        "customizeDisplayFollowsDefault": "Ten tablet obecnie korzysta z domyślnego układu domu.",
+        "customizeDisplaySaved": "Zapisano układ dla \"{{name}}\".",
+        "customizeDisplayResetConfirm": "Przywrócić \"{{name}}\" do domyślnego układu domu?",
+        "customizeDisplayResetDetail": "Własny układ zostanie usunięty. Ten tablet znów będzie korzystać z domyślnego układu domu - wraz z późniejszymi zmianami.",
+        "customizeDisplayResetDone": "\"{{name}}\" znów korzysta z domyślnego układu domu."
     },
     "tasks": {
         "saveAsTemplate": "Zapisz jako szablon",
@@ -3967,7 +3974,7 @@
         "sheetHealthDescription": "Własne widoki, cykl i rodzaje profilaktyki.",
         "displaysTitle": "Tablety ścienne",
         "displaysLead": "Tablet ścienny otrzymuje własne konto, z którego może korzystać tylko to urządzenie. Nie jest członkiem rodziny, nie loguje się i widzi tylko to, co jest widoczne dla gospodarstwa domowego.",
-        "displaysMore": "Jego przegląd korzysta z domyślnego układu domu, a gdy go nie ustawiono, z układu standardowego. Tryb ścienny z niego nie korzysta: zawsze pokazuje godzinę, plan dnia, kto dziś ma dyżur i pogodę.",
+        "displaysMore": "Domyślnie jego przegląd korzysta z domyślnego układu domu, a gdy go nie ustawiono, z układu standardowego. Każdemu tabletowi ściennemu możesz ustawić własny układ na jego karcie poniżej. Tryb ścienny z niego nie korzysta: zawsze pokazuje godzinę, plan dnia, kto dziś ma dyżur i pogodę.",
         "hintMore": "Więcej informacji",
         "weatherHouseholdLinkHint": "Jako administrator ustawiasz lokalizację domu.",
         "wallDisplaysLinkHint": "Tablet, który służy tylko jako ekran ścienny, dostaje własne konto bez logowania.",
@@ -4291,7 +4298,11 @@
             "clientRevokeDone": "Aplikacja „{{app}}” jest unieważniona.",
             "childOwn": "Dzieci potrzebują do tego własnego uprawnienia. To, na co pozwala rola, się nie liczy.",
             "childRole": "W przypadku dzieci rola się tu nie liczy. Zezwól każdemu dziecku osobno w „Według członka”."
-        }
+        },
+        "displayOverviewLabel": "Przegląd",
+        "displayOverviewDefault": "Korzysta z domyślnego układu domu",
+        "displayOverviewCustom": "Ma własny układ",
+        "displayOverviewCustomize": "Dostosuj"
     },
     "login": {
         "tagline": "Witaj ponownie. Twój dom w jednym miejscu.",

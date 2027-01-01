@@ -41,6 +41,7 @@ type Display = {
   devices?: DisplayDevice[] | null;
   device_settings?: Record<string, unknown> | null;
   show_screensaver?: boolean;
+  has_custom_overview?: boolean;
 };
 type ErrorBox = Pick<HTMLElement, 'textContent' | 'hidden'>;
 type EventList = { addEventListener(type: string, listener: (event: Event) => unknown): void };
@@ -221,6 +222,14 @@ export function renderDisplay(display: Display) {
         ${devices.map((device) => renderDevice(display, device))}
       </ul>
       <div class="row-divided settings-group">
+      ${settingRowTemplate({
+        label: t('settings.displayOverviewLabel'),
+        description: t(display.has_custom_overview ? 'settings.displayOverviewCustom' : 'settings.displayOverviewDefault'),
+        descriptionId: `display-overview-state-${display.id}`,
+        control: html`<a class="btn btn--secondary btn--sm" href="/?display-overview=${display.id}"
+          data-display-overview="${display.id}"
+          aria-describedby="display-overview-state-${display.id}">${t('settings.displayOverviewCustomize')}</a>`,
+      })}
       ${settingSwitchRowTemplate({
         label: t('settings.displayScreensaverLabel'),
         checked: display.show_screensaver === true,

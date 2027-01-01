@@ -122,6 +122,18 @@
   .dashboard-overview__header--editing > .dashboard-overview__tools {
     align-self: center;
   }
+
+  /* Arranging for a wall tablet (#1833) says whose layout this is and whose data
+   * fills it. That sentence beside the greeting pushed it into a narrow column,
+   * so the tools keep a row of their own here. */
+  .dashboard-overview__header--display {
+    grid-template-areas:
+      "date    date"
+      "title   title"
+      "weather weather"
+      "tools   tools";
+    row-gap: var(--space-2);
+  }
 }
 
 /* DIE KOMPAKTE HOEHENKLASSE (DESIGN.md, „Die Chrome-Regel"): unter 500px

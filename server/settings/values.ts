@@ -203,7 +203,7 @@ export const SUBDIVISION_RE = /^[A-Z]{2}-[A-Z0-9-]{1,10}$/;
 // change. The grammar itself stands in services/module-capabilities.js - where
 // `fullWidgetId()` puts it together. A second version here caused #1013: it did
 // not know the colon of third-party module ids.
-const MAX_DASHBOARD_WIDGETS = 64;
+export const MAX_DASHBOARD_WIDGETS = 64;
 const VALID_WIDGET_SIZES = ['1x1', '1x2', '1x3', '1x4', '2x1', '2x2', '2x3', '2x4', '3x1', '3x2', '3x3', '3x4', '4x1', '4x2', '4x3', '4x4'];
 const DEFAULT_WIDGET_CONFIG = '[]';
 // Limits of the widget options (#814). They describe the STORAGE FORM, not the

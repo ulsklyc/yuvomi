@@ -501,7 +501,14 @@
         "todayTimelineNext": "susunod",
         "todayAlsoTitle": "Ngayong araw din",
         "todayNothingPlanned": "Wala pang nakaplano",
-        "todayNothingPlannedSub": "Lalabas dito ang mga appointment, gawain at pagkain ngayong araw."
+        "todayNothingPlannedSub": "Lalabas dito ang mga appointment, gawain at pagkain ngayong araw.",
+        "customizeDisplayTitle": "Layout para sa {{name}}",
+        "customizeDisplayScopeHint": "Para lamang sa \"{{name}}\". Ipinapakita ang preview gamit ang sarili mong data; ipinapakita lamang ng tablet ang pinapayagang basahin.",
+        "customizeDisplayFollowsDefault": "Kasalukuyang sumusunod ang tablet na ito sa default ng sambahayan.",
+        "customizeDisplaySaved": "Na-save ang layout para sa \"{{name}}\".",
+        "customizeDisplayResetConfirm": "I-reset ang \"{{name}}\" sa default ng sambahayan?",
+        "customizeDisplayResetDetail": "Mabubura ang sarili nitong layout. Susunod muli ang tablet na ito sa default ng sambahayan - pati sa mga susunod na pagbabago.",
+        "customizeDisplayResetDone": "Sumusunod muli ang \"{{name}}\" sa default ng sambahayan."
     },
     "tasks": {
         "saveAsTemplate": "I-save bilang template",
@@ -3741,7 +3748,7 @@
         "sheetHealthDescription": "Sarili mong mga view, ang cycle at ang mga uri ng prevention.",
         "displaysTitle": "Mga wall tablet",
         "displaysLead": "Ang wall tablet ay may sariling account na ang device na ito lang ang makakagamit. Hindi ito miyembro ng pamilya, hindi ito nagla-log in, at nakikita lang nito ang nakikita ng sambahayan.",
-        "displaysMore": "Sumusunod ang overview nito sa default ng sambahayan, o sa karaniwang layout kung walang nakatakda. Hindi ito sinusunod ng wall mode: palagi nitong ipinapakita ang oras, programa ng araw, kung sino ang naka-duty at ang panahon.",
+        "displaysMore": "Bilang default, sumusunod ang overview nito sa default ng sambahayan, o sa karaniwang layout kung walang nakatakda. Maaari mong bigyan ng sariling layout ang bawat wall tablet mula sa card nito sa ibaba. Hindi ito sinusunod ng wall mode: palagi nitong ipinapakita ang oras, programa ng araw, kung sino ang naka-duty at ang panahon.",
         "hintMore": "Alamin pa",
         "weatherHouseholdLinkHint": "Bilang admin, ikaw ang nagtatakda ng lokasyon ng sambahayan.",
         "wallDisplaysLinkHint": "Ang tablet na pang-wall display lang ay may sariling account na walang pag-log in.",
@@ -4049,7 +4056,11 @@
             "clientRevokeDone": "Nabawi na ang “{{app}}”.",
             "childOwn": "Kailangan ng mga anak ng sariling pahintulot para dito. Hindi binibilang ang pinapayagan ng tungkulin.",
             "childRole": "Para sa mga anak, hindi binibilang dito ang tungkulin. Payagan ito para sa bawat anak sa “Ayon sa miyembro”."
-        }
+        },
+        "displayOverviewLabel": "Overview",
+        "displayOverviewDefault": "Sumusunod sa default ng sambahayan",
+        "displayOverviewCustom": "May sariling layout",
+        "displayOverviewCustomize": "I-customize"
     },
     "login": {
         "tagline": "Maligayang pagbabalik. Ang iyong tahanan sa iisang lugar.",

@@ -482,7 +482,14 @@
         "todayTimelineNext": "lo siguiente",
         "todayAlsoTitle": "También hoy",
         "todayNothingPlanned": "Nada planificado todavía",
-        "todayNothingPlannedSub": "Las citas, tareas y comidas de hoy aparecerán aquí."
+        "todayNothingPlannedSub": "Las citas, tareas y comidas de hoy aparecerán aquí.",
+        "customizeDisplayTitle": "Disposición para {{name}}",
+        "customizeDisplayScopeHint": "Solo se aplica a \"{{name}}\". Los mosaicos se previsualizan con tus propios datos; la tableta solo muestra lo que puede leer.",
+        "customizeDisplayFollowsDefault": "Esta tableta sigue actualmente el valor predeterminado del hogar.",
+        "customizeDisplaySaved": "Disposición para \"{{name}}\" guardada.",
+        "customizeDisplayResetConfirm": "¿Restablecer \"{{name}}\" al valor predeterminado del hogar?",
+        "customizeDisplayResetDetail": "Se elimina su disposición propia. Esta tableta vuelve a seguir el valor predeterminado del hogar - incluidos los cambios posteriores.",
+        "customizeDisplayResetDone": "\"{{name}}\" vuelve a seguir el valor predeterminado del hogar."
     },
     "tasks": {
         "saveAsTemplate": "Guardar como plantilla",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Tus vistas, el ciclo y los tipos de prevención.",
         "displaysTitle": "Tabletas de pared",
         "displaysLead": "Una tableta de pared recibe su propia cuenta, que solo puede usar este dispositivo. No es un miembro de la familia, no inicia sesión y solo ve lo que es visible para el hogar.",
-        "displaysMore": "Su panel sigue la configuración predeterminada del hogar o, si no hay ninguna, la disposición estándar. El modo pared no la sigue: muestra siempre la hora, el programa del día, a quién le toca hoy y el tiempo.",
+        "displaysMore": "De forma predeterminada, su panel sigue la configuración predeterminada del hogar o, si no hay ninguna, la disposición estándar. Puedes asignar una disposición propia a cada tableta de pared desde su tarjeta abajo. El modo pared no la sigue: muestra siempre la hora, el programa del día, a quién le toca hoy y el tiempo.",
         "hintMore": "Más información",
         "weatherHouseholdLinkHint": "Como administrador, defines la ubicación del hogar.",
         "wallDisplaysLinkHint": "Una tableta que solo sirve de pantalla de pared recibe su propia cuenta sin inicio de sesión.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "«{{app}}» está revocada.",
             "childOwn": "Los niños necesitan para esto un permiso propio. Lo que permite el rol no cuenta.",
             "childRole": "Para los niños, aquí no cuenta el rol. Permíteselo a cada niño en «Por miembro»."
-        }
+        },
+        "displayOverviewLabel": "Panel",
+        "displayOverviewDefault": "Sigue el valor predeterminado del hogar",
+        "displayOverviewCustom": "Tiene su propia disposición",
+        "displayOverviewCustomize": "Personalizar"
     },
     "login": {
         "tagline": "Bienvenido de nuevo. Tu hogar en un solo lugar.",

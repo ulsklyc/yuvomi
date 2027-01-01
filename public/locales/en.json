@@ -482,7 +482,14 @@
         "todayTimelineNext": "up next",
         "todayAlsoTitle": "Also today",
         "todayNothingPlanned": "Nothing planned yet",
-        "todayNothingPlannedSub": "Today's appointments, tasks and meals will show up here."
+        "todayNothingPlannedSub": "Today's appointments, tasks and meals will show up here.",
+        "customizeDisplayTitle": "Layout for {{name}}",
+        "customizeDisplayScopeHint": "Applies only to \"{{name}}\". Tiles are previewed with your own data; the tablet shows only what it may read.",
+        "customizeDisplayFollowsDefault": "This tablet currently follows the household default.",
+        "customizeDisplaySaved": "Layout for \"{{name}}\" saved.",
+        "customizeDisplayResetConfirm": "Reset \"{{name}}\" to the household default?",
+        "customizeDisplayResetDetail": "Its own layout is deleted. This tablet follows the household default again - including any later change to it.",
+        "customizeDisplayResetDone": "\"{{name}}\" follows the household default again."
     },
     "tasks": {
         "saveAsTemplate": "Save as template",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Your own views, the cycle and the prevention types.",
         "displaysTitle": "Wall tablets",
         "displaysLead": "A wall tablet gets its own account that only this device can use. It is not a family member, it does not sign in, and it only sees what is visible to the household.",
-        "displaysMore": "Its overview follows the household default, or the standard layout if none is set. Wall mode does not follow it: it always shows the time, today's schedule, who's up today and the weather.",
+        "displaysMore": "By default, its overview follows the household default, or the standard layout if none is set. You can give each wall tablet its own layout from its card below. Wall mode does not follow it: it always shows the time, today's schedule, who's up today and the weather.",
         "hintMore": "Learn more",
         "weatherHouseholdLinkHint": "As an admin, you set the household location.",
         "wallDisplaysLinkHint": "A tablet that only serves as a wall display gets its own account without sign-in.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "“{{app}}” is revoked.",
             "childOwn": "Children need a permission of their own for this. What the role allows does not count.",
             "childRole": "For children, the role does not count here. Allow it for each child under “By member”."
-        }
+        },
+        "displayOverviewLabel": "Overview",
+        "displayOverviewDefault": "Follows household default",
+        "displayOverviewCustom": "Has its own layout",
+        "displayOverviewCustomize": "Customize"
     },
     "login": {
         "tagline": "Welcome back. Your home in one place.",

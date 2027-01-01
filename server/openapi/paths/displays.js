@@ -1,5 +1,50 @@
 import { idParam, op, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { DISPLAY_IDLE_STEPS } from '../../../public/shared/display-device-settings.ts';
+import { MAX_DASHBOARD_WIDGETS } from '../../settings/values.ts';
+
+/** Read and save the overview arrangement of one display (#1833). */
+function overviewPath() {
+  return {
+    get: withValidationRefusal(op({
+      summary: 'Read a wall display’s overview arrangement',
+      tag: 'Displays',
+      params: [idParam('id', 'Display ID')],
+      description: 'Admin only (#1833). Returns the display’s effective overview arrangement (`dashboard_widgets`, `dashboard_today_glance`, `dashboard_follows_default`) along with the server-resolved display `permissions` (`resolvePermissions(..., { isDisplay: true })`) so the customize surface offers only tiles the display may read. Answers 404 for unknown or non-display account ids.',
+    })),
+    put: withValidationRefusal(op({
+      summary: 'Save or reset a wall display’s overview arrangement',
+      tag: 'Displays',
+      stateChanging: true,
+      params: [idParam('id', 'Display ID')],
+      requestBody: {
+        required: true,
+        description: 'JSON request body',
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              additionalProperties: false,
+              minProperties: 1,
+              properties: {
+                dashboard_widgets: {
+                  type: ['array', 'null'],
+                  maxItems: MAX_DASHBOARD_WIDGETS,
+                  items: { type: 'object' },
+                  description: 'Widget arrangement array validated through `normalizeWidgetConfig`, or `null` to delete the display’s own arrangement and follow the household default again.',
+                },
+                dashboard_today_glance: {
+                  type: ['boolean', 'null'],
+                  description: 'Whether the Today at a glance header band shows on this display, or `null` to follow the household default again.',
+                },
+              },
+            },
+          },
+        },
+      },
+      description: 'Admin only (#1833). Writes `dashboard_widgets:user:<id>` and `dashboard_today_glance:user:<id>` in one transaction. Passing `null` removes the per-display key so the display follows the household default again. Answers 404 for unknown or non-display account ids; unreachable with a display credential.',
+    })),
+  };
+}
 
 export function displaysPaths() {
   return withCaseReasons('displays', CASE_REASONS, {
@@ -7,7 +52,7 @@ export function displaysPaths() {
       get: op({
         summary: 'List wall displays and their paired devices',
         tag: 'Displays',
-        description: 'Admin only. A display is a `users` row of its own kind (#1208, DECISIONS entry 4): not a household member, without a password, and unable to sign in with a username and password or through SSO. This list is the exact counterpart of the member predicate - it shows only the accounts every list of people leaves out. Each entry carries `device_settings` (null until saved, otherwise night_from/night_until, idle_seconds, show_clock and cover_photo; #2436), `show_screensaver` (whether the display may show the photo screensaver, #1766) and its devices with "last seen" and, for a revoked one, the moment it was revoked; no secret is ever returned. Beside `data` the answer carries `area_modules`: the modules a paired display reads besides the overview itself, derived from its fixed scope list.',
+        description: 'Admin only. A display is a `users` row of its own kind (#1208, DECISIONS entry 4): not a household member, without a password, and unable to sign in with a username and password or through SSO. This list is the exact counterpart of the member predicate - it shows only the accounts every list of people leaves out. Each entry carries `device_settings` (null until saved, otherwise night_from/night_until, idle_seconds, show_clock and cover_photo; #2436), `show_screensaver` (whether the display may show the photo screensaver, #1766), `has_custom_overview` (optional boolean, whether this display stores its own overview arrangement or header-band choice, #1833) and its devices with "last seen" and, for a revoked one, the moment it was revoked; no secret is ever returned. Beside `data` the answer carries `area_modules`: the modules a paired display reads besides the overview itself, derived from its fixed scope list.',
       }),
       post: withValidationRefusal(op({
         summary: 'Create a wall display',
@@ -126,9 +171,10 @@ export function displaysPaths() {
         // jeder Variablen im Pfad einen Parameter, sonst weisen Validatoren es
         // ab und ein erzeugter Client kann die Id gar nicht mitgeben.
         params: [idParam('id', 'Display ID')],
-        description: 'Admin only. Removes the account and, through `ON DELETE CASCADE`, its pairing codes and devices - any paired tablet stops working on its next request.',
+        description: 'Admin only. Removes the account, its per-account `sync_config` rows (`%:user:<id>`), and, through `ON DELETE CASCADE`, its pairing codes and devices - any paired tablet stops working on its next request.',
       })),
     },
+    '/api/v1/displays/{id}/overview': overviewPath(),
     '/api/v1/displays/{id}/pairing-code': {
       post: withValidationRefusal(op({
         summary: 'Issue a one-time pairing code',
@@ -189,6 +235,10 @@ const CASE_REASONS = {
   '/api/v1/displays/{id}': {
     patch: DISPLAY_GONE,
     delete: DISPLAY_GONE,
+  },
+  '/api/v1/displays/{id}/overview': {
+    get: DISPLAY_GONE,
+    put: DISPLAY_GONE,
   },
   '/api/v1/displays/{id}/pairing-code': { post: DISPLAY_GONE },
   '/api/v1/displays/{id}/devices/{deviceId}/revoke': { post: DEVICE_GONE },

@@ -482,7 +482,14 @@
         "todayTimelineNext": "a seguir",
         "todayAlsoTitle": "Também hoje",
         "todayNothingPlanned": "Nada planejado ainda",
-        "todayNothingPlannedSub": "Os compromissos, tarefas e refeições de hoje aparecerão aqui."
+        "todayNothingPlannedSub": "Os compromissos, tarefas e refeições de hoje aparecerão aqui.",
+        "customizeDisplayTitle": "Layout para {{name}}",
+        "customizeDisplayScopeHint": "Aplica-se apenas a \"{{name}}\". Os blocos são exibidos com os seus próprios dados como prévia; o tablet mostra apenas o que pode ler.",
+        "customizeDisplayFollowsDefault": "Este tablet atualmente segue o padrão da casa.",
+        "customizeDisplaySaved": "Layout para \"{{name}}\" salvo.",
+        "customizeDisplayResetConfirm": "Redefinir \"{{name}}\" para o padrão da casa?",
+        "customizeDisplayResetDetail": "O layout próprio é excluído. Este tablet volta a seguir o padrão da casa - incluindo alterações futuras.",
+        "customizeDisplayResetDone": "\"{{name}}\" voltou a seguir o padrão da casa."
     },
     "tasks": {
         "saveAsTemplate": "Salvar como modelo",
@@ -3721,7 +3728,7 @@
         "sheetHealthDescription": "Suas visualizações, o ciclo e os tipos de prevenção.",
         "displaysTitle": "Tablets de parede",
         "displaysLead": "Um tablet de parede recebe uma conta própria que só este dispositivo pode usar. Não é um membro da família, não faz login e vê apenas o que está visível para a casa.",
-        "displaysMore": "A visão geral dele segue o padrão da casa ou, se não houver um, o layout padrão do app. O modo parede não segue esse padrão: mostra sempre hora, programa do dia, quem está de serviço hoje e o tempo.",
+        "displaysMore": "Por padrão, a visão geral dele segue o padrão da casa ou, se não houver um, o layout padrão do app. Você pode definir um layout próprio para cada tablet de parede pelo cartão dele abaixo. O modo parede não segue esse padrão: mostra sempre hora, programa do dia, quem está de serviço hoje e o tempo.",
         "hintMore": "Saiba mais",
         "weatherHouseholdLinkHint": "Como administrador, você define a localização da família.",
         "wallDisplaysLinkHint": "Um tablet que serve apenas como tela de parede recebe uma conta própria sem login.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "“{{app}}” foi revogado.",
             "childOwn": "As crianças precisam de uma permissão própria para isso. O que o papel permite não conta.",
             "childRole": "Para as crianças, o papel não conta aqui. Permita para cada criança em “Por membro”."
-        }
+        },
+        "displayOverviewLabel": "Visão geral",
+        "displayOverviewDefault": "Segue o padrão da casa",
+        "displayOverviewCustom": "Tem um layout próprio",
+        "displayOverviewCustomize": "Personalizar"
     },
     "login": {
         "tagline": "Bem-vindo de volta. Sua casa em um só lugar.",

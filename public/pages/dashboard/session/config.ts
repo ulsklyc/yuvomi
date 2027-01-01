@@ -14,6 +14,7 @@ import { confirmModal } from '/components/modal/index.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
 import { childDefaultFor } from '../today/program.ts';
+import { navigate } from '/shell/navigation.ts';
 
 /** The way back is built from the remembered preferences. After a save they have to be
  * the arrangement that was just stored, or leaving and returning within a minute draws
@@ -134,6 +135,24 @@ export function installConfig(ses: OverviewSession): void {
       return;
     }
 
+    if (ses.displayTarget) {
+      const target = ses.displayTarget;
+      // Nothing changed, nothing stored: a display that follows the household default
+      // keeps following it, and another admin's newer save is not overwritten.
+      if (customizeHasChanges({ widgetConfig: ses.widgetConfig, savedWidgetConfig: ses.savedWidgetConfig, glanceVisible: ses.glanceVisible, savedGlanceVisible: ses.savedGlanceVisible })) {
+        // Tiles the display may not read stay where they are stored: the tablet does not draw them.
+        await api.put(`/displays/${target.id}/overview`, {
+          dashboard_widgets: ses.widgetConfig,
+          dashboard_today_glance: ses.glanceVisible,
+        });
+        showToast(t('dashboard.customizeDisplaySaved', { name: target.name }), 'success', 2000, null);
+      }
+      ses.isCustomizing = false;
+      ses.syncLeaveGuard();
+      navigate('/settings/admin/displays');
+      return;
+    }
+
     await savePreferences({ dashboard_widgets: ses.widgetConfig, dashboard_today_glance: ses.glanceVisible });
     ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
     ses.savedGlanceVisible = ses.glanceVisible;
@@ -188,6 +207,12 @@ export function installConfig(ses: OverviewSession): void {
   };
 
   ses.cancelDashboardConfig = function cancelDashboardConfig() {
+    if (ses.displayTarget) {
+      ses.isCustomizing = false;
+      ses.syncLeaveGuard();
+      navigate('/settings/admin/displays');
+      return;
+    }
     ses.glanceVisible = ses.savedGlanceVisible;
     if (ses.desktopWidgetConfig !== null) {
       // Telefon-Anpassen-Modus: Desktop-Config wiederherstellen.
@@ -257,6 +282,26 @@ function installHouseholdDefault(ses: OverviewSession): void {
    * Änderung des Admins erreicht mich nie wieder. Deshalb schreibt diese
    * Funktion `null` und wartet nicht auf „Speichern" - sie IST das Speichern. */
   ses.resetDashboardConfig = async function resetDashboardConfig() {
+    if (ses.displayTarget) {
+      const target = ses.displayTarget;
+      const confirmed = await (confirmModal as ConfirmModal)(
+        t('dashboard.customizeDisplayResetConfirm', { name: target.name }),
+        { confirmLabel: t('dashboard.customizeReset'), detail: t('dashboard.customizeDisplayResetDetail') },
+      );
+      if (!confirmed) return;
+      try {
+        await api.put(`/displays/${target.id}/overview`, { dashboard_widgets: null, dashboard_today_glance: null });
+      } catch {
+        showToast(t('common.errorGeneric'), 'danger');
+        return;
+      }
+      ses.followsDefault = true;
+      ses.isCustomizing = false;
+      ses.syncLeaveGuard();
+      showToast(t('dashboard.customizeDisplayResetDone', { name: target.name }), 'success', 2000, null);
+      navigate('/settings/admin/displays');
+      return;
+    }
     const confirmed = await (confirmModal as ConfirmModal)(t('dashboard.customizeResetConfirm'), {
       confirmLabel: t('dashboard.customizeReset'),
       detail: t('dashboard.customizeResetDetail'),

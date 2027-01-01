@@ -94,8 +94,9 @@ function installTilePatch(ses: OverviewSession): void {
     const visibilityChanged = visibility !== ses.drawnVisibility;
     ses.drawnVisibility = visibility;
     const cockpitHtml = visibilityChanged ? renderTodayCockpit(ses.data, cfg, true) : ses.drawnCockpit;
+    const targetPermissions = ses.displayTarget?.permissions ?? null;
     const renderers = dashboardTileRenderers(cfg, ses.data, ses.weather, ses.currency, {
-      visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user),
+      visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user), targetPermissions,
     });
     const previous = new Map(ses.drawnTiles.map((w) => [w.id, w]));
     const present = new Map([...grid.querySelectorAll<HTMLElement>(':scope > .widget-wrapper[data-widget-id]')]
@@ -105,7 +106,7 @@ function installTilePatch(ses: OverviewSession): void {
     // Was neues Markup bekam - es braucht Zeichen und seine Verdrahtung.
     const fresh: Element[] = [];
     for (const w of cfg) {
-      if (!dashboardTileListed(w, renderers)) continue;
+      if (!dashboardTileListed(w, renderers, targetPermissions)) continue;
       const old = present.get(w.id);
       // Die Kennzahlreihe liest die Sichtbarkeit der anderen (renderMetricTiles).
       const redraw = !old || tileDrawKey(previous.get(w.id)) !== tileDrawKey(w) || (w.id === 'metrics' && visibilityChanged);
@@ -142,7 +143,7 @@ function installTilePatch(ses: OverviewSession): void {
     });
 
     // Die Ablage: genau der Chip, der kommt oder geht.
-    const trayHtml = renderHiddenWidgetsTray(cfg, !ses.glanceVisible);
+    const trayHtml = renderHiddenWidgetsTray(cfg, !ses.glanceVisible, { targetPermissions });
     const tray = shell.querySelector('.widget-restore');
     if (isEmptyMarkup(trayHtml)) {
       tray?.remove();
@@ -175,7 +176,7 @@ function installTilePatch(ses: OverviewSession): void {
       createPendingIcons(sheet);
     }
     // Die Wetterzeile im Kopf schweigt, solange die Karte im Raster steht.
-    const weatherCardShown = cfg.some((w) => w.id === 'weather' && w.visible) && isWidgetModuleEnabled('weather');
+    const weatherCardShown = cfg.some((w) => w.id === 'weather' && w.visible) && isWidgetModuleEnabled('weather', targetPermissions);
     shell.querySelector('.dashboard-overview__weather')?.classList.toggle('dashboard-overview__weather--card', weatherCardShown);
 
     for (const el of fresh) createPendingIcons(el);
@@ -308,7 +309,7 @@ function installEditMode(ses: OverviewSession): void {
         shell.querySelector<HTMLElement>(`[popovertarget="${CSS.escape(menu.id)}"]`)?.focus({ preventScroll: true });
       }
       const current = ses.widgetConfig.find((w) => w.id === id)?.options ?? {};
-      const next = await openWidgetOptions(id, current);
+      const next = await openWidgetOptions(id, current, { forDisplay: Boolean(ses.displayTarget) });
       if (next === null || ses.signal.aborted || !ses.isCustomizing) return;
       // Ein leeres Optionsobjekt wird zu „keine Optionen": so bleibt der
       // gespeicherte Stand identisch mit dem eines Layouts, das den Dialog

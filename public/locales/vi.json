@@ -482,7 +482,14 @@
         "todayTimelineNext": "tiếp theo",
         "todayAlsoTitle": "Hôm nay còn có",
         "todayNothingPlanned": "Chưa có kế hoạch nào",
-        "todayNothingPlannedSub": "Lịch hẹn, công việc và bữa ăn hôm nay sẽ hiển thị ở đây."
+        "todayNothingPlannedSub": "Lịch hẹn, công việc và bữa ăn hôm nay sẽ hiển thị ở đây.",
+        "customizeDisplayTitle": "Bố cục cho {{name}}",
+        "customizeDisplayScopeHint": "Chỉ áp dụng cho \"{{name}}\". Bản xem trước dùng dữ liệu của riêng bạn; máy tính bảng chỉ hiển thị những gì nó được phép đọc.",
+        "customizeDisplayFollowsDefault": "Máy tính bảng này hiện đang theo mặc định của gia đình.",
+        "customizeDisplaySaved": "Đã lưu bố cục cho \"{{name}}\".",
+        "customizeDisplayResetConfirm": "Đặt lại \"{{name}}\" về mặc định của gia đình?",
+        "customizeDisplayResetDetail": "Bố cục riêng của nó sẽ bị xóa. Máy tính bảng sẽ theo lại mặc định của gia đình - bao gồm cả các thay đổi sau này.",
+        "customizeDisplayResetDone": "\"{{name}}\" đã theo lại mặc định của gia đình."
     },
     "tasks": {
         "saveAsTemplate": "Lưu làm mẫu",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Chế độ xem của riêng bạn, chu kỳ và các loại phòng ngừa.",
         "displaysTitle": "Máy tính bảng gắn tường",
         "displaysLead": "Máy tính bảng gắn tường có tài khoản riêng mà chỉ thiết bị này dùng được. Nó không phải là thành viên gia đình, không đăng nhập và chỉ thấy những gì hiển thị cho hộ gia đình.",
-        "displaysMore": "Trang tổng quan của nó theo mặc định của gia đình, hoặc bố cục chuẩn nếu chưa đặt. Chế độ treo tường không theo mặc định đó: nó luôn hiện giờ, chương trình trong ngày, hôm nay tới lượt ai và thời tiết.",
+        "displaysMore": "Theo mặc định, trang tổng quan của nó theo mặc định của gia đình, hoặc bố cục chuẩn nếu chưa đặt. Bạn có thể đặt bố cục riêng cho từng máy tính bảng treo tường từ thẻ bên dưới. Chế độ treo tường không theo mặc định đó: nó luôn hiện giờ, chương trình trong ngày, hôm nay tới lượt ai và thời tiết.",
         "hintMore": "Tìm hiểu thêm",
         "weatherHouseholdLinkHint": "Là quản trị viên, bạn đặt vị trí của hộ gia đình.",
         "wallDisplaysLinkHint": "Máy tính bảng chỉ dùng làm màn hình treo tường sẽ có tài khoản riêng, không cần đăng nhập.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "Đã thu hồi “{{app}}”.",
             "childOwn": "Trẻ em cần quyền riêng cho việc này. Những gì vai trò cho phép không được tính.",
             "childRole": "Với trẻ em, vai trò không được tính ở đây. Hãy cho phép từng trẻ trong “Theo thành viên”."
-        }
+        },
+        "displayOverviewLabel": "Tổng quan",
+        "displayOverviewDefault": "Theo mặc định của gia đình",
+        "displayOverviewCustom": "Có bố cục riêng",
+        "displayOverviewCustomize": "Tùy chỉnh"
     },
     "login": {
         "tagline": "Chào mừng bạn trở lại. Ngôi nhà của bạn ở cùng một nơi.",

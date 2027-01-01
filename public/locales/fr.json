@@ -482,7 +482,14 @@
         "todayTimelineNext": "à suivre",
         "todayAlsoTitle": "Aussi aujourd’hui",
         "todayNothingPlanned": "Rien de prévu pour l'instant",
-        "todayNothingPlannedSub": "Les rendez-vous, tâches et repas du jour apparaîtront ici."
+        "todayNothingPlannedSub": "Les rendez-vous, tâches et repas du jour apparaîtront ici.",
+        "customizeDisplayTitle": "Disposition pour {{name}}",
+        "customizeDisplayScopeHint": "S'applique uniquement à « {{name}} ». Les tuiles sont prévisualisées avec vos propres données ; la tablette n'affiche que ce qu'elle peut lire.",
+        "customizeDisplayFollowsDefault": "Cette tablette suit actuellement le réglage par défaut du foyer.",
+        "customizeDisplaySaved": "Disposition pour « {{name}} » enregistrée.",
+        "customizeDisplayResetConfirm": "Réinitialiser « {{name}} » au réglage par défaut du foyer ?",
+        "customizeDisplayResetDetail": "Sa disposition propre est supprimée. Cette tablette suit à nouveau le réglage par défaut du foyer - y compris les modifications ultérieures.",
+        "customizeDisplayResetDone": "« {{name}} » suit à nouveau le réglage par défaut du foyer."
     },
     "tasks": {
         "saveAsTemplate": "Enregistrer comme modèle",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Vos affichages, le cycle et les types de prévention.",
         "displaysTitle": "Tablettes murales",
         "displaysLead": "Une tablette murale reçoit son propre compte, utilisable uniquement par cet appareil. Ce n'est pas un membre de la famille, elle ne se connecte pas et ne voit que ce qui est visible par le foyer.",
-        "displaysMore": "Son aperçu suit le réglage par défaut du foyer ou, à défaut, la disposition standard. Le mode mural ne suit pas ce réglage : il affiche toujours l'heure, le programme du jour, qui s'y colle et la météo.",
+        "displaysMore": "Par défaut, son aperçu suit le réglage par défaut du foyer ou, à défaut, la disposition standard. Vous pouvez donner une disposition propre à chaque tablette murale depuis sa carte ci-dessous. Le mode mural ne suit pas ce réglage : il affiche toujours l'heure, le programme du jour, qui s'y colle et la météo.",
         "hintMore": "En savoir plus",
         "weatherHouseholdLinkHint": "En tant qu'administrateur, tu définis l'emplacement du foyer.",
         "wallDisplaysLinkHint": "Une tablette qui sert uniquement d'écran mural reçoit son propre compte, sans connexion.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "« {{app}} » est révoquée.",
             "childOwn": "Les enfants ont besoin pour cela d'une autorisation personnelle. Ce que permet le rôle ne compte pas.",
             "childRole": "Pour les enfants, le rôle ne compte pas ici. Autorisez chaque enfant sous « Par membre »."
-        }
+        },
+        "displayOverviewLabel": "Aperçu",
+        "displayOverviewDefault": "Suit le réglage par défaut du foyer",
+        "displayOverviewCustom": "Dispose de sa propre disposition",
+        "displayOverviewCustomize": "Personnaliser"
     },
     "login": {
         "tagline": "Bon retour. Votre foyer, au même endroit.",

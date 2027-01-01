@@ -50,7 +50,7 @@ interface PermissionStore {
 }
 
 /** Die Rechte, wie /auth/me und /auth/login sie schicken: auf der Leitung nur Zeichenketten. */
-interface PermissionPayload {
+export interface PermissionPayload {
   admin?: boolean;
   modules?: Record<string, string> | null;
   widgets?: Record<string, string> | null;

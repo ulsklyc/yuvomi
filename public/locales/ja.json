@@ -482,7 +482,14 @@
         "todayTimelineNext": "次の予定",
         "todayAlsoTitle": "今日のほかの予定",
         "todayNothingPlanned": "まだ予定はありません",
-        "todayNothingPlannedSub": "今日の予定、タスク、食事がここに表示されます。"
+        "todayNothingPlannedSub": "今日の予定、タスク、食事がここに表示されます。",
+        "customizeDisplayTitle": "{{name}} のレイアウト",
+        "customizeDisplayScopeHint": "「{{name}}」のみに適用されます。プレビューにはあなたのデータが表示されますが、タブレットには読み取りが許可された項目のみ表示されます。",
+        "customizeDisplayFollowsDefault": "このタブレットは現在、世帯の既定に従っています。",
+        "customizeDisplaySaved": "「{{name}}」のレイアウトを保存しました。",
+        "customizeDisplayResetConfirm": "「{{name}}」を世帯の既定に戻しますか？",
+        "customizeDisplayResetDetail": "独自のレイアウトは削除されます。このタブレットは今後の変更も含め、再び世帯の既定に従います。",
+        "customizeDisplayResetDone": "「{{name}}」は再び世帯の既定に従います。"
     },
     "tasks": {
         "saveAsTemplate": "テンプレートとして保存",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "自分の表示、周期、予防の種類。",
         "displaysTitle": "壁掛けタブレット",
         "displaysLead": "壁掛けタブレットには、この端末だけが使える専用のアカウントが割り当てられます。家族メンバーではなく、ログインもせず、世帯に公開されているものだけを表示します。",
-        "displaysMore": "ダッシュボードは世帯の既定に従い、既定がなければ標準のレイアウトになります。ウォールモードはこの既定に従わず、常に時刻、今日の予定、今日の担当、天気を表示します。",
+        "displaysMore": "既定では、ダッシュボードは世帯の既定に従い、既定がなければ標準のレイアウトになります。下のカードから各壁掛けタブレット専用のレイアウトを設定できます。ウォールモードはこの既定に従わず、常に時刻、今日の予定、今日の担当、天気を表示します。",
         "hintMore": "詳しく見る",
         "weatherHouseholdLinkHint": "管理者として世帯の場所を設定できます。",
         "wallDisplaysLinkHint": "壁掛け表示専用のタブレットには、ログイン不要の専用アカウントが割り当てられます。",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "「{{app}}」を取り消しました。",
             "childOwn": "子どもには本人への許可が必要です。役割で許可されていても有効になりません。",
             "childRole": "子どもの場合、ここでは役割は考慮されません。「メンバーごと」で子ども一人ずつに許可してください。"
-        }
+        },
+        "displayOverviewLabel": "概要",
+        "displayOverviewDefault": "世帯の既定に従う",
+        "displayOverviewCustom": "独自のレイアウト",
+        "displayOverviewCustomize": "カスタマイズ"
     },
     "login": {
         "tagline": "おかえりなさい。暮らしのことを一か所に。",

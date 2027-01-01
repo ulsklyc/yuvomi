@@ -109,6 +109,7 @@ async function openExtensionWidgetOptions(id: string, meta: ExtensionWidgetOptio
 /** Der Optionen-Dialog eines Widgets. Aufloesen mit den neuen Optionen oder null. */
 export async function openWidgetOptions(id: string, current: WidgetOptions = {}, {
   loadNotes = loadNoteCategories, loadLists = loadShoppingLists, loadCalendars = loadCalendarSources,
+  forDisplay = false,
 } = {}) {
   const extMeta = getExtensionWidgetMeta(id);
   if (extMeta?.optionsSchema) return openExtensionWidgetOptions(id, extMeta, current as Record<string, unknown>);
@@ -146,7 +147,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
 
   const body = id === 'calendar'
     ? html`
-      <fieldset class="form-group widget-options__group">
+      ${forDisplay ? nothing : html`<fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionCalendarScope')}</legend>
         <label class="widget-options__choice">
           <input type="radio" name="cal-scope" value="all" ?checked=${options.scope !== 'mine'}>
@@ -156,7 +157,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
           <input type="radio" name="cal-scope" value="mine" ?checked=${options.scope === 'mine'}>
           <span>${t('calendar.assignedToMe')}</span>
         </label>
-      </fieldset>
+      </fieldset>`}
       ${/* Erst ab zwei Kalendern eine Wahl: mit einem gaebe es nichts zu
             waehlen, und die Gruppe waere eine Zeile, die nichts aendert. */ nothing}
       ${calendarChoices.length > 1 ? html`
@@ -263,11 +264,13 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
           event.preventDefault();
           const next: WidgetOptions = {};
           if (id === 'calendar') {
-            const scope = panel.querySelector('input[name="cal-scope"]:checked')?.value;
-            // „Alles" ist die Abwesenheit einer Einschraenkung und wird deshalb
-            // nicht gespeichert - sonst stuende in jedem Layout ein Feld, das
-            // den Auslieferungszustand wiederholt.
-            if (scope === 'mine') next.scope = 'mine';
+            if (!forDisplay) {
+              const scope = panel.querySelector('input[name="cal-scope"]:checked')?.value;
+              // „Alles" ist die Abwesenheit einer Einschraenkung und wird deshalb
+              // nicht gespeichert - sonst stuende in jedem Layout ein Feld, das
+              // den Auslieferungszustand wiederholt.
+              if (scope === 'mine') next.scope = 'mine';
+            }
             // Dasselbe eine Zeile tiefer, nur andersherum notiert: gespeichert
             // wird das ABWAEHLEN, nicht das Haekchen (#927).
             if (!panel.querySelector('input[name="cal-birthdays"]')?.checked) next.birthdays = 'hide';

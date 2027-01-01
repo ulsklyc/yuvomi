@@ -482,7 +482,14 @@
         "todayTimelineNext": "a seguir",
         "todayAlsoTitle": "Também hoje",
         "todayNothingPlanned": "Nada planeado ainda",
-        "todayNothingPlannedSub": "Os compromissos, tarefas e refeições de hoje aparecerão aqui."
+        "todayNothingPlannedSub": "Os compromissos, tarefas e refeições de hoje aparecerão aqui.",
+        "customizeDisplayTitle": "Disposição para {{name}}",
+        "customizeDisplayScopeHint": "Aplica-se apenas a \"{{name}}\". Os blocos são pré-visualizados com os teus próprios dados; o tablet mostra apenas o que pode ler.",
+        "customizeDisplayFollowsDefault": "Este tablet segue atualmente a predefinição da casa.",
+        "customizeDisplaySaved": "Disposição para \"{{name}}\" guardada.",
+        "customizeDisplayResetConfirm": "Repor \"{{name}}\" para a predefinição da casa?",
+        "customizeDisplayResetDetail": "A sua disposição própria é eliminada. Este tablet volta a seguir a predefinição da casa - incluindo alterações posteriores.",
+        "customizeDisplayResetDone": "\"{{name}}\" volta a seguir a predefinição da casa."
     },
     "tasks": {
         "saveAsTemplate": "Guardar como modelo",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "As tuas vistas, o ciclo e os tipos de prevenção.",
         "displaysTitle": "Tablets de parede",
         "displaysLead": "Um tablet de parede recebe uma conta própria que só este dispositivo pode usar. Não é um membro da família, não inicia sessão e vê apenas o que está visível para o agregado.",
-        "displaysMore": "A vista geral dele segue a predefinição da casa ou, se não houver nenhuma, a disposição padrão. O modo parede não segue essa predefinição: mostra sempre hora, programa do dia, quem está de serviço hoje e o tempo.",
+        "displaysMore": "Por predefinição, a vista geral dele segue a predefinição da casa ou, se não houver nenhuma, a disposição padrão. Podes dar a cada tablet de parede a sua própria disposição a partir do respetivo cartão abaixo. O modo parede não segue essa predefinição: mostra sempre hora, programa do dia, quem está de serviço hoje e o tempo.",
         "hintMore": "Saber mais",
         "weatherHouseholdLinkHint": "Como administrador, defines a localização da família.",
         "wallDisplaysLinkHint": "Um tablet que serve apenas de ecrã de parede recebe uma conta própria sem início de sessão.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "«{{app}}» foi revogada.",
             "childOwn": "As crianças precisam de uma permissão própria para isto. O que o papel permite não conta.",
             "childRole": "Para as crianças, o papel não conta aqui. Permite-o a cada criança em «Por membro»."
-        }
+        },
+        "displayOverviewLabel": "Vista geral",
+        "displayOverviewDefault": "Segue a predefinição da casa",
+        "displayOverviewCustom": "Tem uma disposição própria",
+        "displayOverviewCustomize": "Personalizar"
     },
     "login": {
         "tagline": "Bem-vindo de volta. A tua casa num só lugar.",

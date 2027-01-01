@@ -482,7 +482,14 @@
         "todayTimelineNext": "hierna",
         "todayAlsoTitle": "Verder vandaag",
         "todayNothingPlanned": "Nog niets gepland",
-        "todayNothingPlannedSub": "Afspraken, taken en maaltijden van vandaag verschijnen hier."
+        "todayNothingPlannedSub": "Afspraken, taken en maaltijden van vandaag verschijnen hier.",
+        "customizeDisplayTitle": "Indeling voor {{name}}",
+        "customizeDisplayScopeHint": "Geldt alleen voor \"{{name}}\". Tegels worden getoond met je eigen gegevens als voorbeeld; de tablet toont alleen wat hij mag lezen.",
+        "customizeDisplayFollowsDefault": "Deze tablet volgt momenteel de huishoudstandaard.",
+        "customizeDisplaySaved": "Indeling voor \"{{name}}\" opgeslagen.",
+        "customizeDisplayResetConfirm": "\"{{name}}\" terugzetten naar de huishoudstandaard?",
+        "customizeDisplayResetDetail": "De eigen indeling wordt verwijderd. Deze tablet volgt weer de huishoudstandaard - inclusief latere wijzigingen.",
+        "customizeDisplayResetDone": "\"{{name}}\" volgt weer de huishoudstandaard."
     },
     "tasks": {
         "saveAsTemplate": "Opslaan als sjabloon",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Eigen weergaven, de cyclus en de preventiesoorten.",
         "displaysTitle": "Wandtablets",
         "displaysLead": "Een wandtablet krijgt een eigen account dat alleen dit apparaat kan gebruiken. Het is geen gezinslid, meldt zich niet aan en ziet alleen wat zichtbaar is voor het huishouden.",
-        "displaysMore": "Het overzicht volgt de standaard van het huishouden, of de standaardindeling als er geen is ingesteld. De wandmodus volgt die niet: hij toont altijd tijd, dagprogramma, wie vandaag aan de beurt is en het weer.",
+        "displaysMore": "Standaard volgt het overzicht de standaard van het huishouden, of de standaardindeling als er geen is ingesteld. Je kunt elke wandtablet via de kaart hieronder een eigen indeling geven. De wandmodus volgt die niet: hij toont altijd tijd, dagprogramma, wie vandaag aan de beurt is en het weer.",
         "hintMore": "Meer informatie",
         "weatherHouseholdLinkHint": "Als beheerder stel je de locatie van het huishouden in.",
         "wallDisplaysLinkHint": "Een tablet die alleen als wandscherm dient, krijgt een eigen account zonder aanmelden.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "“{{app}}” is ingetrokken.",
             "childOwn": "Kinderen hebben hiervoor een eigen toestemming nodig. Wat de rol toestaat, telt niet.",
             "childRole": "Bij kinderen telt de rol hier niet. Sta het per kind toe onder “Per lid”."
-        }
+        },
+        "displayOverviewLabel": "Overzicht",
+        "displayOverviewDefault": "Volgt de huishoudstandaard",
+        "displayOverviewCustom": "Heeft een eigen indeling",
+        "displayOverviewCustomize": "Aanpassen"
     },
     "login": {
         "tagline": "Welkom terug. Je huishouden op één plek.",
