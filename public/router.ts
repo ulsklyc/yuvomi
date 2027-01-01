@@ -105,6 +105,8 @@ answerPushTaps(() => routerState.currentUser !== null);
  * die Praeferenzen nachlaedt. Ihn zu leeren gewaenne nichts und oeffnete ein
  * Fenster, in dem eine abgeschaltete Route wieder erreichbar waere. */
 function forgetSessionState() {
+  // For what only the signed-in page holds and has to say before it goes.
+  window.dispatchEvent(new CustomEvent('yuvomi:session-end'));
   routerState.currentUser = null;
   // Eine ungepruefte Sitzung aus dem Abzug (#2293) endet mit.
   offlineSession.stop();

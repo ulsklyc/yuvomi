@@ -78,15 +78,13 @@ const TOGGLES: Toggle[] = [
   },
 ];
 
-// Nicht Teil von TOGGLES: das sind DREI Kontrollkästchen ueber EINEM
+// Nicht Teil von TOGGLES: das sind Kontrollkästchen ueber EINEM
 // Praeferenz-Schluessel (ein Array von Vorlagen-Schluesseln, die AUSGEBLENDET
 // sind), nicht ein Schluessel je Schalter. Angehakt heisst sichtbar - die
 // gespeicherte Form ist die Ausblendliste, dieselbe Umkehrung wie bei
 // disabled_modules/hidden_modules anderswo in diesem Baum.
 const SCHEDULE_TEMPLATES = [
   ['work', 'schedule.templateWork'],
-  ['school', 'schedule.templateSchool'],
-  ['university', 'schedule.templateUniversity'],
 ];
 
 function checkedState(preferences: Preferences): Map<string, boolean> {

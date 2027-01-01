@@ -522,9 +522,14 @@ h1, h2, h3, h4, h5, h6 {
     }
   }
 
-  :root .schedule-overview__block {
+  :root .schedule-shift {
     background: var(--color-surface-work);
-    box-shadow: inset 0 0 0 1.5px var(--schedule-color);
+    box-shadow: inset 0 0 0 1.5px var(--shift-color);
+  }
+
+  /* Frei hat keinen Schichtton: die Mulde bleibt. */
+  :root .schedule-shift--free {
+    background: var(--color-fill-well);
   }
 }
 } /* @layer pages */

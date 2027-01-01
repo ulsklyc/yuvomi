@@ -150,6 +150,7 @@ export const PERMISSION_WIDGETS: readonly PermissionWidget[] = Object.freeze([
   { id: 'nutrition',    module: 'health' },
   { id: 'housekeeping', module: 'housekeeping' },
   { id: 'schedule',     module: 'schedule' },
+  { id: 'school',       module: 'schedule' },
   { id: 'waste',        module: 'waste' },
   // „Läuft bald ab" (Critique 2026-09-23): Chargen aus dem Vorrat.
   { id: 'pantry',       module: 'pantry' },

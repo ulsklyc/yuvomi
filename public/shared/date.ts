@@ -78,6 +78,13 @@ export function monthPeriodKeys(dateKey: string): DateKeyPeriod {
   return { from, to: toLocalDateKey(date) };
 }
 
+/** 'YYYY-MM' um `delta` Monate verschoben (über Jahresgrenzen, auch rückwärts). */
+export function shiftMonth(month: string, delta: number): string {
+  const [year, number] = month.split('-').map(Number);
+  const date = new Date(Date.UTC(year, number - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 /**
  * Vorbelegtes Datum für einen neuen Eintrag in dem Zeitraum, den der Nutzer
  * gerade ansieht: heute, solange der Zeitraum heute enthält, sonst dessen

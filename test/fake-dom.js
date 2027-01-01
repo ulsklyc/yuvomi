@@ -775,6 +775,18 @@ export class FakeElement {
    * @param {FakeEvent} event
    */
   dispatchEvent(event) {
+    // A real Event (`new CustomEvent(...)` in the app) keeps these as read-only getters on its
+    // prototype: they get own, writable properties, so the walk below can set them.
+    if ('target' in event && !Object.hasOwn(event, 'target')) {
+      const own = /** @param {unknown} value */ (value) => ({ value, writable: true, configurable: true });
+      Object.defineProperties(event, {
+        target: own(/** @type {any} */ (event).target),
+        currentTarget: own(null),
+        defaultPrevented: own(false),
+        preventDefault: own(() => { event.defaultPrevented = true; }),
+        stopPropagation: own(() => { event.stopped = true; }),
+      });
+    }
     const ev = Object.assign(event, { target: event.target ?? this, defaultPrevented: Boolean(event.defaultPrevented) });
     ev.preventDefault ??= () => { ev.defaultPrevented = true; };
     ev.stopPropagation ??= () => { ev.stopped = true; };

@@ -275,6 +275,42 @@
   color: var(--color-text-tertiary);
 }
 
+.schedule-widget-row__sub {
+  color: var(--color-text-secondary);
+}
+
+.schedule-widget-row__aside {
+  display: none;
+}
+
+/* Am Telefon steht jede Kachel in ihrer eigenen Hoehe: beide Zeilen umbrechen, nichts wird gekuerzt. Auf der breiten Buehne hat die Zeile eine
+ * feste Hoehe (der Takt der Kacheln, contentSpanRows): dort steht Zeile 1 (jetzt/danach), Zeile 2 (Spanne und Zahl) steht im Haushalt. */
+@media (max-width: 767px) {
+  .widget__rows .schedule-widget-row .list-row__meta {
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+@media (min-width: 768px) {
+  .schedule-widget-row__sub {
+    display: none;
+  }
+
+  /* Was ausfaellt oder sich geaendert hat, steht dort neben dem Namen: die Zeile behaelt ihre Hoehe. */
+  .schedule-widget-row__aside {
+    display: inline;
+    margin-inline-start: var(--space-2);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-regular);
+    color: var(--color-text-secondary);
+  }
+}
+
+.schedule-widget-row__muted {
+  color: var(--color-text-secondary);
+}
+
 .schedule-widget-empty {
   padding: var(--space-2);
 }
@@ -904,4 +940,227 @@
   }
 }
 
+  /* --------------------------------------------------------
+   * School tile ("Heute in der Schule"): a head row per person, their lessons below.
+   * The heights are those of tiles/school.ts: the tile says from them how tall it is.
+   * -------------------------------------------------------- */
+  /* As specific as the card body of cards.css, which sets the padding and a column. */
+  .dashboard .widget > .widget__body.school-tile {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .dashboard .widget > .widget__body.school-tile--columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* This title is never cut: it takes a second line on a 320px phone. */
+  .dashboard .widget--school .widget__title-text {
+    white-space: normal;
+  }
+
+  .school-tile > .widget-list-more {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .school-tile__person {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .school-tile__person:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) {
+    .school-tile__person:hover {
+      background: var(--color-surface-hover);
+    }
+  }
+
+  .school-tile__head {
+    display: flex;
+    align-items: center;
+    gap: 0 var(--space-2);
+    min-inline-size: 0;
+    min-block-size: 32px;
+  }
+
+  /* With lessons the span stays on the first line and the name is cut; what replaces the day may take a second. */
+  .school-tile__person--status .school-tile__head {
+    flex-wrap: wrap;
+  }
+
+  .school-tile__avatar {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    /* Grows with large type, so that two initials are never clipped. */
+    inline-size: max(var(--space-6), 2em);
+    block-size: max(var(--space-6), 2em);
+    overflow: hidden;
+    border-radius: var(--radius-full);
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .school-tile__avatar img {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .school-tile__who {
+    min-inline-size: 0;
+    overflow: hidden;
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .school-tile__rest {
+    flex: none;
+    color: var(--color-text-secondary);
+    font-size: var(--type-caption);
+  }
+
+  .school-tile__range {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--color-text-secondary);
+    font-size: var(--type-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* time · dot · subject (and the word about a change) · room. */
+  .school-tile__lesson {
+    display: flex;
+    align-items: center;
+    column-gap: var(--space-2);
+    min-block-size: 24px;
+    padding-inline: var(--space-1);
+    border-inline-start: 3px solid transparent;
+    font-size: var(--type-caption);
+    line-height: 1.25;
+  }
+
+  .school-tile__time {
+    flex: none;
+    inline-size: 5ch;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .school-tile__dot {
+    flex: none;
+    inline-size: var(--space-2);
+    block-size: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--schedule-color);
+  }
+
+  .school-tile__main {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    gap: var(--space-1h);
+    min-inline-size: 0;
+  }
+
+  .school-tile__name {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The subject comes first: the room gives way long before it does. */
+  .school-tile__room {
+    flex: 0 100 auto;
+    min-inline-size: 2ch;
+    max-inline-size: 45%;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .school-tile__word {
+    flex: 0 100 auto;
+    min-inline-size: 5ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-weight-regular);
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .school-tile__lesson.is-past :is(.school-tile__name, .school-tile__room) {
+    color: var(--color-text-secondary);
+  }
+
+  /* Running: a bar at the side and bold, not colour alone. */
+  .school-tile__lesson--now {
+    border-inline-start-color: var(--color-accent);
+    background: var(--color-surface-2);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .school-tile__lesson--cancelled :is(.school-tile__time, .school-tile__name) {
+    color: var(--color-text-secondary);
+    text-decoration: line-through;
+  }
+
+  /* Where the span would be; a line of its own only where it does not fit. */
+  .school-tile__status {
+    margin-inline-start: auto;
+    color: var(--color-text-secondary);
+    font-size: var(--type-caption);
+  }
+
+  .school-tile__person--line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 36px;
+  }
+
+  /* A finger needs 44px where the whole person is one short row (tiles/school.ts counts the same). */
+  @media (max-width: 639px) {
+    .school-tile__person--line,
+    .school-tile__person--status {
+      min-block-size: 44px;
+    }
+
+    /* A column: its one head row stands in the middle. The one-line form is a row and centres by itself. */
+    .school-tile__person--status {
+      justify-content: center;
+    }
+  }
+
+  .school-tile__stack {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    line-height: 1.25;
+  }
+
+  .school-tile__now {
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: var(--type-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

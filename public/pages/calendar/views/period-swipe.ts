@@ -12,7 +12,7 @@ import type { CalendarEvent, CalendarHoliday, CalendarPageState, CalendarSchedul
 import { PERIOD_SWIPE_VIEWS } from '../constants.ts';
 import { getRangeForView, isMonthSplit, neighborCursor } from '../dates.ts';
 import { _dayIndex, buildDayIndex, scheduleEnabled, wasteEnabled } from '../filters-model.ts';
-import { fetchWindow, scheduleForRange, schedulePath } from '../data.ts';
+import { fetchSchedule, fetchWindow, scheduleForRange } from '../data.ts';
 import { navigate } from '../navigation.ts';
 import { fitMonthDayCells } from './month-fit.ts';
 import { renderMonthView } from './month.ts';
@@ -66,7 +66,7 @@ async function fetchPeriodData(from: string, to: string): Promise<NeighborPeriod
     api.get(`/calendar?from=${win.from}&to=${win.to}`),
     api.get(`/calendar/holidays?from=${from}&to=${to}`).catch(() => ({ data: [] })),
     scheduleEnabled()
-      ? api.get(schedulePath(from, to)).catch(() => ({ data: { entries: [] } }))
+      ? fetchSchedule(from, to)
       : Promise.resolve({ data: { entries: [] } }),
     wasteEnabled()
       ? api.get(`/waste/occurrences?from=${win.from}&to=${win.to}`).catch(() => ({ data: [] }))

@@ -1,0 +1,69 @@
+/* Schedule - what stands for many at once: everyone in the head, the line of the free ones, the bars and full names
+ * of the wide week, the key of the holiday mark. Follows views.css. */
+@layer pages {
+.sv-people__all {
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ------------------------------------------------------------------ Who is free: one line, it may wrap */
+
+.sv-freeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.sv-list > .sv-freeline:not(:last-child) { border-block-end: 1px solid var(--color-border-subtle); }
+.sv-freeline--loose { padding-inline: var(--space-1); }
+.sv-freeline__label { font-weight: var(--font-weight-semibold); }
+
+.sv-freeline__one {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1h);
+  min-inline-size: var(--target-base);
+  min-block-size: var(--target-base);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* What is left of the night before is read, never cut. */
+.sv-week .sv-cell__cont { white-space: normal; }
+
+/* The holidays of a week without a table. */
+.sv-holidays--week { flex-flow: row wrap; }
+
+/* A further entry of the day on a wide page: the name in full, its time below. */
+.sv-cell__more--wide {
+  flex-direction: column;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.sv-cell__more-name { font-weight: var(--font-weight-semibold); }
+
+/* Holidays over their days, below the day heads of the wide week. */
+.sv-week__bars td { padding-block: 0 var(--space-0h); vertical-align: top; }
+
+/* The same line a phone's month cell draws under the date. */
+.sv-legend__key--holiday {
+  inline-size: var(--space-3);
+  border-block-end: 2px solid var(--holi-color, var(--color-text-tertiary));
+  vertical-align: middle;
+}
+} /* @layer pages */

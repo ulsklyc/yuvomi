@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The Schedule takes school, university and everything else that repeats.** Under ⋯ → Plans each person has
+  their plans, each with a switch. Templates cover school, university, vocational school, fixed working hours, shift
+  work, self-employment and clubs. A lesson grid takes a subject per tap with its usual room, rotates over one to
+  eight weeks and can pause in school and public holidays; the other plans are a list of appointments, weekly or on
+  single dates. Changing a running plan asks from which week it applies. If someone else saved the plan meanwhile,
+  the page shows both and keeps yours until you decide, and a draft you did not save is offered again. Subjects with
+  room and teacher belong to a person and can be copied from someone else. A shift rotation that was used as a
+  timetable can be turned into a plan, with a preview first. One lesson of one day can be cancelled, moved or given
+  another room or subject.
+- **"Fill in a month" for a schedule that changes month by month.** From the month view or the ⋯ menu, pick a shift
+  and tap or drag over days, or go through the month day by day (digits pick the shift, arrows move, Ctrl+Z undoes).
+  It counts shifts and hours as you go, warns before notes or custom fields would be lost, and asks before unsaved
+  days are discarded. If some people could not be saved, the message names who was saved and who is still open.
+- **Vacation or sick in three taps.** Pick the person, tap the first and the last day. The sheet says how many
+  entries it replaces, and **Undo** brings them back with their notes and fields.
+- **One "+" to enter anything.** It asks what you mean: a change for one day, vacation or sick leave, shifts for a
+  month, or something that repeats.
+- **The day sheet.** A tap on a day or an entry shows where it comes from (rotation, plan, changed for this day),
+  what runs over from the night before, and a row of shift types where one tap changes the day and **Undo** brings it
+  back. A shift can have its own start and end on one day. Whoever may only read sees the sheet without the buttons.
+- **A "Today at school" tile** for the overview (off until you add it): each person's lessons today with the running
+  and the next one, what is cancelled or different, and more lessons when the tile is tall. "Today at a glance" on
+  the overview shows one row per school day instead of one per lesson.
+- **For API clients:** dated plans, subjects and single-lesson changes (`/api/v1/schedule/plans`, `/subjects`,
+  `/day-changes`), writing or clearing up to 366 days of one person at once (`PUT /overrides/bulk`), one day written
+  as a whole (`PUT /days/{dateKey}`), and own start and end times on overrides and extra shifts. Entries from a plan
+  have `source: "plan"`. A custom field taken off a shift type keeps its recorded values for when it comes back;
+  until then `field_values` does not contain them.
+
+### Changed
+- **The Schedule is one switch: Day, Week, Month.** It opens on the one you used last. **Day** shows a week strip,
+  when everyone is free, and the day as a list or a timeline with what runs now; **Week** shows days and people in one
+  grid that fits a household of six on a phone; **Month** shows a calendar with the chosen day below. A tap on a
+  person shows only them. Narrow cells show the shift's name where it fits, and a new shift type gets a short word
+  ("Night") instead of a letter.
+- **Where the old tabs went.** Overview is now Week (and Day). Shift types and custom fields, Statistics and the
+  schedule plans (now under Plans, as shift rotations) are in the ⋯ menu. Overrides are made in the day sheet,
+  ranges and vacation with "+", and extra shifts are edited in the day sheet. The old addresses redirect, and the
+  overview tile and reminders open Day.
+- **In the calendar a school day is one entry** ("School · Mia · 08:00 - 13:20") that lists its lessons when opened,
+  instead of one entry per lesson. The calendar feed contains the lessons; they get no start reminder.
+- **The overview's Schedule tile** shows one row per person with what runs now and what comes next. A night shift
+  from yesterday counts as running until it ends.
+- **A school day reads as subjects.** When an entry has a value in a field shown in the calendar (such as "Subject"),
+  that value names it, and several lessons of one day stand as one block with its span.
+- **The rotation editor paints the cycle on a grid.** It starts from templates built from your own shift types, keeps
+  days with several entries, copies a day onto others and shows the times. Saving twice in a row creates one rotation,
+  not two. In German a rotation is now called "Schichtrhythmus", with matching terms in other languages.
+- **Statistics has Month, Trend and Range** and counts 24-hour duties. Who may see other people's schedules also gets
+  **All**, with the days on which everyone is off.
+- **24-hour duties** (start equals end) count 24 hours, no longer count as night shifts, and run on into the next day
+  ("until 08:00"). A shift that ends at midnight reads "16-24".
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

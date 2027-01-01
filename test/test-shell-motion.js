@@ -444,10 +444,19 @@ test('jedes Sitzungsende am Router leert den Offline-Cache, das gemeldete wie da
       const { clearSession } = await import('../public/shell/navigation.ts');
       await settle();
       cleared = 0;
+      // Aufbau der Shell und Sitzungsende melden sich, bevor die Seite geht: nur mit dem ganzen Router zu pruefen.
+      /** @type {string[]} */
+      const said = [];
+      for (const name of ['yuvomi:session-start', 'yuvomi:session-end']) G.window.addEventListener(name, () => said.push(name));
+      const { renderAppShell } = await import('../public/shell/router/app-shell.ts');
+      renderAppShell(G.document.createElement('div'));
+      assert.deepEqual(said, ['yuvomi:session-start']);
+      said.length = 0;
       clearSession();
       assert.equal(cleared, 1, 'die Seite beendet die Sitzung (Abmelden)');
       G.window.dispatchEvent({ type: 'auth:expired' });
       assert.equal(cleared, 2, 'der Server beendet sie (401)');
+      assert.deepEqual(said, ['yuvomi:session-end', 'yuvomi:session-end']);
       await settle();
     });
   });

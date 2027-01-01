@@ -251,6 +251,8 @@ const WIPE = [
   // Schichtplan: Werte, Felder und Erinnerungsanker vor ihren Eintraegen, die
   // Schichtarten zuletzt (RESTRICT von Mustertagen, Ausnahmen und Extras).
   'schedule_custom_field_values', 'schedule_shift_type_fields', 'schedule_custom_fields',
+  'schedule_entry_times', 'schedule_day_changes', 'schedule_plan_items', 'schedule_plan_periods',
+  'schedule_plan_blocks', 'schedule_plans', 'schedule_subjects',
   'schedule_reminder_entries', 'schedule_extra_shifts', 'schedule_overrides',
   'schedule_pattern_days', 'schedule_patterns', 'schedule_shift_types',
   'users',

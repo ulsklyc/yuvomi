@@ -45,6 +45,7 @@
  "server/routes/recipes.js\toxlint/no-restricted-syntax/GET-AWAIT": "GET /:id/provider-thumbnail asks the recipe adapter (Mealie, Tandoor), which has no database.",
  "server/routes/rewards.js\toxlint/no-restricted-syntax/ERROR-TEXT": "moneyInputRefusal: callers gate on err.name === SplitInputError or pass the parser's own sentence",
  "server/routes/schedule-extras.js\toxlint/no-restricted-syntax/ERROR-TEXT": "fail: `error` is the route's own sentence passed as a parameter; String(error) only picks the range reason",
+ "server/routes/schedule-plans.ts\toxlint/no-restricted-syntax/SQL-IN-LIST": "named(): one @placeholder per column of the INSERT, from the fixed lists PLAN_COLUMNS and ITEM_COLUMNS (constant length); no list of values from a request or the database.",
  "server/routes/schedule.js\toxlint/no-restricted-syntax/ERROR-TEXT": "fail: `error` is the route's own sentence passed as a parameter; String(error) only picks the range reason",
  "server/routes/screensaver.js\toxlint/no-restricted-syntax/GET-AWAIT": "GET /photos and GET /photos/:id fetch from Immich and cache in memory, never in the database.",
  "server/routes/shopping/handover.ts\toxlint/no-restricted-syntax/ERROR-TEXT": "POST /:listId/send: gated on err.code === nothing_open, set by buildShoppingListMail",

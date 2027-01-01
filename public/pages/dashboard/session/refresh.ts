@@ -80,7 +80,7 @@ export function installRefresh(ses: OverviewSession): void {
         if (ses.signal.aborted) return;
       }
       fresh.cycle = ses.data.cycle;
-      if (ses.widgetConfig.some((w) => w.id === 'schedule' && w.visible) || refreshPhoneIds.has('schedule')) {
+      if (['schedule', 'school'].some((id) => refreshPhoneIds.has(id) || ses.widgetConfig.some((w) => w.id === id && w.visible))) {
         ses.data.schedule = undefined;
         await ses.ensureScheduleSlice();
         if (ses.signal.aborted) return;

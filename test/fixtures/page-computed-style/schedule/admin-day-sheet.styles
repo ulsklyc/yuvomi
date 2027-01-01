@@ -1,0 +1,3132 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--full.schedule-page
+    display: flex
+    box-sizing: border-box
+    overflow-x: hidden
+    overflow-y: hidden
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    header.page-toolbar.sv-head
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      h1.page-toolbar__title
+        position: absolute
+        box-sizing: border-box
+        margin-top: -1px
+        margin-right: -1px
+        margin-bottom: -1px
+        margin-left: -1px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div.sv-head__content
+        display: grid
+        box-sizing: border-box
+        min-height: auto
+        flex-grow: 1
+        align-items: center
+        row-gap: 16px
+        column-gap: 16px
+        grid-template-columns: auto auto minmax(0px, 1fr) auto
+        user-select: none
+        div.sv-head__views
+          box-sizing: border-box
+          min-height: auto
+          grid-column-start: views
+          grid-column-end: views
+          grid-row-start: views
+          grid-row-end: views
+          user-select: none
+          div.has-seg-indicator.segmented.sv-views
+            display: flex
+            position: relative
+            box-sizing: border-box
+            isolation: isolate
+            padding-top: 1px
+            padding-right: 1px
+            padding-bottom: 1px
+            padding-left: 1px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            background-color: rgb(237, 234, 227)
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            span.seg-indicator
+              display: block
+              position: absolute
+              box-sizing: border-box
+              z-index: -1
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgb(133, 127, 118) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+              pointer-events: none
+              user-select: none
+            button.segmented__item
+              display: flex
+              min-width: auto
+              min-height: 36px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              flex-grow: 1
+              flex-basis: 0px
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+            button.is-active.segmented__item
+              display: flex
+              min-width: auto
+              min-height: 36px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              flex-grow: 1
+              flex-basis: 0px
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              user-select: none
+              color: color(srgb 0.0341177 0.311765 0.419608)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+            button.segmented__item
+              display: flex
+              min-width: auto
+              min-height: 36px
+              padding-top: 0px
+              padding-right: 12px
+              padding-bottom: 0px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              flex-grow: 1
+              flex-basis: 0px
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+        div.sv-head__period
+          box-sizing: border-box
+          min-height: auto
+          grid-column-start: period
+          grid-column-end: period
+          grid-row-start: period
+          grid-row-end: period
+          user-select: none
+          div.period-stepper.sv-period
+            display: flex
+            box-sizing: border-box
+            align-items: center
+            user-select: none
+            button.btn.btn--icon.period-stepper__prev
+              display: flex
+              min-width: 32px
+              min-height: 40px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              flex-shrink: 0
+              justify-content: center
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i.sv-flip
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                pointer-events: none
+                user-select: none
+                font-style: italic
+            button.sv-period__title
+              display: flex
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 4px
+              padding-bottom: 0px
+              padding-left: 4px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              flex-direction: column
+              justify-content: center
+              user-select: none
+              line-height: 19.2px
+              cursor: pointer
+              span.sv-period__main
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                font-size: 18px
+                font-weight: 700
+                line-height: 21.6px
+              span.sv-period__sub
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-size: 12px
+                line-height: 14.4px
+            button.btn.btn--icon.period-stepper__next
+              display: flex
+              min-width: 32px
+              min-height: 40px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              flex-shrink: 0
+              justify-content: center
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i.sv-flip
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                pointer-events: none
+                user-select: none
+                font-style: italic
+        div.sv-head__people
+          box-sizing: border-box
+          min-height: auto
+          justify-self: end
+          grid-column-start: people
+          grid-column-end: people
+          grid-row-start: people
+          grid-row-end: people
+          user-select: none
+          button.sv-people.sv-people--stack
+            display: inline-flex
+            min-width: 32px
+            min-height: 40px
+            padding-top: 0px
+            padding-right: 0px
+            padding-bottom: 0px
+            padding-left: 0px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 2px
+            column-gap: 2px
+            user-select: none
+            color: rgb(99, 97, 91)
+            text-align: center
+            cursor: pointer
+            span.sv-people__all
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              font-weight: 600
+              line-height: 20.58px
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              pointer-events: none
+              user-select: none
+              font-style: italic
+        div.sv-head__menu
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          justify-self: end
+          grid-column-start: menu
+          grid-column-end: menu
+          grid-row-start: menu
+          grid-row-end: menu
+          user-select: none
+          button.btn.btn--ghost.btn--icon.popover-menu__trigger.sv-menu
+            display: inline-flex
+            min-width: 40px
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 8px
+            padding-bottom: 8px
+            padding-left: 8px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              user-select: none
+              font-style: italic
+          div#schedule-menu.popover-menu
+            display: none
+            position: fixed
+            box-sizing: border-box
+            z-index: 50
+            min-width: 200px
+            padding-top: 4px
+            padding-right: 4px
+            padding-bottom: 4px
+            padding-left: 4px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 18px
+            border-top-right-radius: 18px
+            border-bottom-right-radius: 18px
+            border-bottom-left-radius: 18px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+            opacity: 0
+            overflow-x: auto
+            overflow-y: auto
+            flex-direction: column
+            align-items: stretch
+            row-gap: 2px
+            column-gap: 2px
+            pointer-events: none
+            user-select: none
+            color: rgb(0, 0, 0)
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+    div.schedule-today-slot
+      display: none
+      box-sizing: border-box
+    div#schedule-body.schedule-body
+      display: flex
+      box-sizing: border-box
+      flex-direction: column
+      flex-grow: 1
+      div.has-rail.sv-root.sv-root--week
+        display: flex
+        box-sizing: border-box
+        flex-grow: 1
+        div.page-scrollport.schedule-content.sv-main
+          display: flex
+          position: relative
+          box-sizing: border-box
+          padding-top: 16px
+          padding-right: max(32px, 50% - 640px)
+          padding-left: max(32px, 50% - 640px)
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          flex-grow: 1
+          align-content: start
+          row-gap: 8px
+          column-gap: 8px
+          div.sv-weekwrap
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            max-width: 100%
+            min-height: auto
+            overflow-x: auto
+            overflow-y: auto
+            flex-shrink: 0
+            table.sv-week.sv-week--people
+              min-width: 640px
+              caption.sr-only
+                display: block
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                text-align: -webkit-center
+                white-space: nowrap
+              thead
+                box-sizing: border-box
+                tr
+                  box-sizing: border-box
+                  vertical-align: middle
+                  td.sv-week__corner
+                    position: sticky
+                    box-sizing: border-box
+                    z-index: 1
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(245, 243, 237)
+                    vertical-align: top
+                  th.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        justify-content: center
+                        align-items: center
+                  th.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        justify-content: center
+                        align-items: center
+                  th.is-selected.is-today.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(108, 58, 237)
+                        justify-content: center
+                        align-items: center
+                        color: rgb(255, 255, 255)
+                  th.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        justify-content: center
+                        align-items: center
+                  th.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        justify-content: center
+                        align-items: center
+                  th.is-weekend.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: color(srgb 0.89302 0.885176 0.862275)
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        justify-content: center
+                        align-items: center
+                  th.is-weekend.sv-daycell
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: color(srgb 0.89302 0.885176 0.862275)
+                    vertical-align: top
+                    font-weight: 700
+                    text-align: center
+                    button.sv-dayhead
+                      display: flex
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      align-items: center
+                      cursor: pointer
+                      span.sv-dayhead__name
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        color: rgb(99, 97, 91)
+                        font-size: 10px
+                        line-height: 14.7px
+                      span.sv-dayhead__num
+                        display: flex
+                        box-sizing: border-box
+                        min-width: 28px
+                        min-height: auto
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        justify-content: center
+                        align-items: center
+              tbody
+                box-sizing: border-box
+                tr
+                  box-sizing: border-box
+                  vertical-align: middle
+                  th.sv-person
+                    position: sticky
+                    box-sizing: border-box
+                    z-index: 1
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(245, 243, 237)
+                    vertical-align: middle
+                    font-weight: 700
+                    text-align: center
+                    span.sv-person__in
+                      display: flex
+                      box-sizing: border-box
+                      align-items: center
+                      row-gap: 8px
+                      column-gap: 8px
+                      font-size: 14px
+                      font-weight: 600
+                      line-height: 20.58px
+                      span.avatar-stack
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        align-items: center
+                        row-gap: 2px
+                        column-gap: 2px
+                        span.avatar-stack__item
+                          display: flex
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          border-top-width: 2px
+                          border-right-width: 2px
+                          border-bottom-width: 2px
+                          border-left-width: 2px
+                          border-top-style: solid
+                          border-right-style: solid
+                          border-bottom-style: solid
+                          border-left-style: solid
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgb(219, 39, 119)
+                          overflow-x: hidden
+                          overflow-y: hidden
+                          flex-shrink: 0
+                          justify-content: center
+                          align-items: center
+                          color: rgb(255, 255, 255)
+                          font-size: 11px
+                          font-weight: 700
+                          line-height: 16.17px
+                      span.sv-person__text
+                        display: flex
+                        box-sizing: border-box
+                        max-width: 100%
+                        min-height: auto
+                        flex-direction: column
+                        align-items: flex-start
+                        span.sv-person__name
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          max-width: 100%
+                          min-height: auto
+                          overflow-x: hidden
+                          overflow-y: hidden
+                          text-overflow: ellipsis
+                          white-space: nowrap
+                        span.sv-person__hours
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          color: rgb(99, 97, 91)
+                          font-size: 10px
+                          font-weight: 500
+                          font-variant-numeric: tabular-nums
+                          line-height: 14.7px
+                          white-space: nowrap
+                          span
+                            box-sizing: border-box
+                          span.sr-only
+                            display: block
+                            position: absolute
+                            box-sizing: border-box
+                            margin-top: -1px
+                            margin-right: -1px
+                            margin-bottom: -1px
+                            margin-left: -1px
+                            overflow-x: hidden
+                            overflow-y: hidden
+                  td
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    button.sv-cell.sv-shift.sv-shift--plan
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 3px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: dashed
+                      border-left-color: rgb(14, 165, 233)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: color(srgb 0.924392 0.971765 0.993098)
+                      flex-direction: column
+                      color: color(srgb 0.0931373 0.295294 0.378431)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.is-small.sv-cell__word.sv-word
+                        display: flow-root
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        font-size: 10px
+                        font-weight: 600
+                        line-height: 12.5px
+                      span.sv-cell__time
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-wrap: wrap
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                        overflow-wrap: anywhere
+                        hyphens: auto
+                      span.sv-cell__cont
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                  td
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    button.sv-cell.sv-shift.sv-shift--plan
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 3px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: dashed
+                      border-left-color: rgb(245, 158, 11)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: color(srgb 0.996863 0.969569 0.923451)
+                      flex-direction: column
+                      color: color(srgb 0.410196 0.285686 0.0737255)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.sv-cell__word.sv-word
+                        display: flow-root
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        font-size: 14px
+                        font-weight: 600
+                        line-height: 17.5px
+                      span.sv-cell__time
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-wrap: wrap
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                        overflow-wrap: anywhere
+                        hyphens: auto
+                  td
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    button.is-edited.sv-cell.sv-shift
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 3px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: solid
+                      border-left-color: rgb(14, 165, 233)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      outline-style: solid
+                      outline-width: 2px
+                      outline-color: rgb(108, 58, 237)
+                      background-color: color(srgb 0.848784 0.943529 0.986196)
+                      flex-direction: column
+                      color: color(srgb 0.0931373 0.295294 0.378431)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.is-small.sv-cell__word.sv-word
+                        display: flow-root
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        font-size: 10px
+                        font-weight: 600
+                        line-height: 12.5px
+                      span.sv-cell__time
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-wrap: wrap
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                        overflow-wrap: anywhere
+                        hyphens: auto
+                      span.sv-cell__more.sv-cell__more--wide
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-direction: column
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                        overflow-wrap: anywhere
+                        hyphens: auto
+                        span.sv-cell__more-name
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          font-weight: 600
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                  td
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    button.sv-cell.sv-cell--free
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: dashed
+                      border-right-style: dashed
+                      border-bottom-style: dashed
+                      border-left-style: dashed
+                      border-top-color: rgb(207, 201, 188)
+                      border-right-color: rgb(207, 201, 188)
+                      border-bottom-color: rgb(207, 201, 188)
+                      border-left-color: rgb(207, 201, 188)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      color: rgb(99, 97, 91)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.sv-cell__free
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                  td
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    vertical-align: top
+                    button.sv-cell.sv-shift.sv-shift--plan
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 3px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: dashed
+                      border-left-color: rgb(99, 102, 241)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: color(srgb 0.951059 0.952 0.995608)
+                      flex-direction: column
+                      color: color(srgb 0.209804 0.208824 0.389412)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.sv-cell__word.sv-word
+                        display: flow-root
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        font-size: 14px
+                        font-weight: 600
+                        line-height: 17.5px
+                      span.sv-cell__time
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-wrap: wrap
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                        overflow-wrap: anywhere
+                        hyphens: auto
+                      span.sv-cell__meta
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-size: 13px
+                        font-variant-numeric: tabular-nums
+                        line-height: 16.25px
+                        white-space: nowrap
+                  td.is-weekend
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: color(srgb 0.89302 0.885176 0.862275)
+                    vertical-align: top
+                    button.sv-cell.sv-shift
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 3px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: solid
+                      border-left-color: rgb(16, 185, 129)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: color(srgb 0.850039 0.956078 0.920941)
+                      flex-direction: column
+                      color: color(srgb 0.0958824 0.322745 0.235686)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.sv-cell__word.sv-word
+                        display: flow-root
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        flex-shrink: 0
+                        font-size: 14px
+                        font-weight: 600
+                        line-height: 17.5px
+                      span.sv-cell__meta
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-size: 13px
+                        font-variant-numeric: tabular-nums
+                        line-height: 16.25px
+                        white-space: nowrap
+                      span.sv-cell__cont
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        max-width: 100%
+                        min-height: auto
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        text-overflow: ellipsis
+                        row-gap: 2px
+                        column-gap: 2px
+                        font-variant-numeric: tabular-nums
+                  td.is-weekend
+                    box-sizing: border-box
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: color(srgb 0.89302 0.885176 0.862275)
+                    vertical-align: top
+                    button.sv-cell.sv-cell--free
+                      display: flex
+                      min-height: 72px
+                      padding-top: 4px
+                      padding-right: 4px
+                      padding-bottom: 4px
+                      padding-left: 4px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: dashed
+                      border-right-style: dashed
+                      border-bottom-style: dashed
+                      border-left-style: dashed
+                      border-top-color: rgb(207, 201, 188)
+                      border-right-color: rgb(207, 201, 188)
+                      border-bottom-color: rgb(207, 201, 188)
+                      border-left-color: rgb(207, 201, 188)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      flex-direction: column
+                      color: rgb(99, 97, 91)
+                      font-size: 12px
+                      line-height: 15px
+                      cursor: pointer
+                      span.sv-cell__free
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+          div.sv-freeline.sv-freeline--loose
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            padding-right: 4px
+            padding-left: 4px
+            flex-wrap: wrap
+            flex-shrink: 0
+            align-items: center
+            column-gap: 12px
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            line-height: 20.58px
+            span.sv-freeline__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-weight: 600
+            button.sv-freeline__one
+              display: flex
+              min-width: 44px
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 6px
+              column-gap: 6px
+              color: rgb(29, 27, 23)
+              text-align: center
+              cursor: pointer
+              span.avatar-stack
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                row-gap: 2px
+                column-gap: 2px
+                span.avatar-stack__item
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 2px
+                  border-right-width: 2px
+                  border-bottom-width: 2px
+                  border-left-width: 2px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(124, 58, 237)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  font-size: 11px
+                  font-weight: 700
+                  line-height: 16.17px
+              span.sv-freeline__name
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            button.sv-freeline__one
+              display: flex
+              min-width: 44px
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 6px
+              column-gap: 6px
+              color: rgb(29, 27, 23)
+              text-align: center
+              cursor: pointer
+              span.avatar-stack
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                row-gap: 2px
+                column-gap: 2px
+                span.avatar-stack__item
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 2px
+                  border-right-width: 2px
+                  border-bottom-width: 2px
+                  border-left-width: 2px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(255, 255, 255)
+                  border-right-color: rgb(255, 255, 255)
+                  border-bottom-color: rgb(255, 255, 255)
+                  border-left-color: rgb(255, 255, 255)
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(217, 119, 6)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(0, 0, 0)
+                  font-size: 11px
+                  font-weight: 700
+                  line-height: 16.17px
+              span.sv-freeline__name
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            button.sv-freeline__one
+              display: flex
+              min-width: 44px
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 6px
+              column-gap: 6px
+              color: rgb(29, 27, 23)
+              text-align: center
+              cursor: pointer
+              span.avatar-stack
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                row-gap: 2px
+                column-gap: 2px
+                span.avatar-stack__item
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 2px
+                  border-right-width: 2px
+                  border-bottom-width: 2px
+                  border-left-width: 2px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(255, 255, 255)
+                  border-right-color: rgb(255, 255, 255)
+                  border-bottom-color: rgb(255, 255, 255)
+                  border-left-color: rgb(255, 255, 255)
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(5, 150, 105)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(0, 0, 0)
+                  font-size: 11px
+                  font-weight: 700
+                  line-height: 16.17px
+              span.sv-freeline__name
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            button.sv-freeline__one
+              display: flex
+              min-width: 44px
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 6px
+              column-gap: 6px
+              color: rgb(29, 27, 23)
+              text-align: center
+              cursor: pointer
+              span.avatar-stack
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                row-gap: 2px
+                column-gap: 2px
+                span.avatar-stack__item
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 2px
+                  border-right-width: 2px
+                  border-bottom-width: 2px
+                  border-left-width: 2px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(255, 255, 255)
+                  border-right-color: rgb(255, 255, 255)
+                  border-bottom-color: rgb(255, 255, 255)
+                  border-left-color: rgb(255, 255, 255)
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(8, 145, 178)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(0, 0, 0)
+                  font-size: 11px
+                  font-weight: 700
+                  line-height: 16.17px
+              span.sv-freeline__name
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            button.sv-freeline__one
+              display: flex
+              min-width: 44px
+              min-height: 44px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 6px
+              column-gap: 6px
+              color: rgb(29, 27, 23)
+              text-align: center
+              cursor: pointer
+              span.avatar-stack
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                row-gap: 2px
+                column-gap: 2px
+                span.avatar-stack__item
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 2px
+                  border-right-width: 2px
+                  border-bottom-width: 2px
+                  border-left-width: 2px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(220, 38, 38)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(255, 255, 255)
+                  font-size: 11px
+                  font-weight: 700
+                  line-height: 16.17px
+              span.sv-freeline__name
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+        aside.sv-rail
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          padding-top: 12px
+          padding-right: max(32px, 50% - 640px)
+          padding-bottom: 32px
+          padding-left: 12px
+          border-left-width: 1px
+          border-left-style: solid
+          border-left-color: rgb(237, 234, 227)
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          flex-shrink: 0
+          row-gap: 12px
+          column-gap: 12px
+          div.sv-rail__head
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            justify-content: space-between
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            h2.sv-rail__title
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              border-top-left-radius: 4px
+              border-top-right-radius: 4px
+              border-bottom-right-radius: 4px
+              border-bottom-left-radius: 4px
+              outline-offset: 2px
+              font-size: 18px
+              font-weight: 600
+              line-height: 21.78px
+            button.btn.btn--ghost.btn--icon
+              display: flex
+              min-width: 44px
+              min-height: 44px
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(99, 97, 91)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                pointer-events: none
+                font-style: italic
+          div.sv-panel.sv-rail__panel
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            div.day-sheet
+              display: flex
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 12px
+              column-gap: 12px
+              div.day-sheet__head
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
+                div.day-sheet__who
+                  display: contents
+                  box-sizing: border-box
+                  span.avatar-stack
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    align-items: center
+                    row-gap: 2px
+                    column-gap: 2px
+                    grid-column-start: 1
+                    grid-row-start: 1
+                    span.avatar-stack__item
+                      display: flex
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-width: 2px
+                      border-right-width: 2px
+                      border-bottom-width: 2px
+                      border-left-width: 2px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(219, 39, 119)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      justify-content: center
+                      align-items: center
+                      color: rgb(255, 255, 255)
+                      font-size: 13px
+                      font-weight: 700
+                      line-height: 19.11px
+                  div.day-sheet__who-text
+                    display: contents
+                    box-sizing: border-box
+                    span.day-sheet__person
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      grid-column-start: 2
+                      grid-row-start: 1
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__origin
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      grid-column-start: 2
+                      grid-column-end: -1
+                      grid-row-start: 3
+                      color: rgb(99, 97, 91)
+                      font-size: 12px
+                      font-weight: 500
+                      line-height: 17.64px
+                div.day-sheet__date
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  justify-content: space-between
+                  align-items: center
+                  justify-self: stretch
+                  row-gap: 4px
+                  column-gap: 4px
+                  grid-column-start: 1
+                  grid-column-end: -1
+                  grid-row-start: 2
+                  font-weight: 600
+                  white-space: nowrap
+                  button.btn.btn--ghost.btn--icon
+                    display: flex
+                    min-width: 44px
+                    min-height: 44px
+                    padding-top: 8px
+                    padding-right: 8px
+                    padding-bottom: 8px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
+                    justify-content: center
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    text-align: center
+                    cursor: pointer
+                    i.sv-flip
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      pointer-events: none
+                      font-style: italic
+                  span.day-sheet__day
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-direction: column
+                    align-items: center
+                    line-height: 19.2px
+                  button.btn.btn--ghost.btn--icon
+                    display: flex
+                    min-width: 44px
+                    min-height: 44px
+                    padding-top: 8px
+                    padding-right: 8px
+                    padding-bottom: 8px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
+                    justify-content: center
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    text-align: center
+                    cursor: pointer
+                    i.sv-flip
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      pointer-events: none
+                      font-style: italic
+              div.day-sheet__cards
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-direction: column
+                row-gap: 8px
+                column-gap: 8px
+                div.day-sheet__shift.sv-shift
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-left-width: 3px
+                  border-left-style: solid
+                  border-left-color: rgb(14, 165, 233)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: color(srgb 0.848784 0.943529 0.986196)
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  color: color(srgb 0.0931373 0.295294 0.378431)
+                  span.day-sheet__shift-name
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-wrap: wrap
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 600
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.day-sheet__shift-time
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-size: 14px
+                    font-variant-numeric: tabular-nums
+                    line-height: 20.58px
+                  span.day-sheet__tags
+                    display: none
+                    box-sizing: border-box
+                    flex-wrap: wrap
+                    row-gap: 4px
+                    column-gap: 4px
+                div.day-sheet__shift.sv-shift
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-left-width: 3px
+                  border-left-style: solid
+                  border-left-color: rgb(239, 68, 68)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: color(srgb 0.989961 0.882667 0.882667)
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  color: color(srgb 0.401961 0.162157 0.151961)
+                  span.day-sheet__shift-name
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-wrap: wrap
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 600
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                    span.day-sheet__badge
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      padding-right: 6px
+                      padding-left: 6px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      font-size: 10px
+                      line-height: 14.7px
+                  span.day-sheet__shift-time
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-size: 14px
+                    font-variant-numeric: tabular-nums
+                    line-height: 20.58px
+                  span.day-sheet__note
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-size: 14px
+                    line-height: 20.58px
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.day-sheet__tags
+                    display: none
+                    box-sizing: border-box
+                    flex-wrap: wrap
+                    row-gap: 4px
+                    column-gap: 4px
+                  span.day-sheet__extra-actions
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-wrap: wrap
+                    justify-content: flex-end
+                    row-gap: 4px
+                    column-gap: 4px
+                    button.btn.btn--secondary.btn--sm
+                      display: flex
+                      min-width: auto
+                      min-height: 40px
+                      padding-top: 4px
+                      padding-right: 12px
+                      padding-bottom: 4px
+                      padding-left: 12px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+                    button.btn.btn--secondary.btn--sm
+                      display: flex
+                      min-width: auto
+                      min-height: 40px
+                      padding-top: 4px
+                      padding-right: 12px
+                      padding-bottom: 4px
+                      padding-left: 12px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(228, 224, 215)
+                      border-right-color: rgb(228, 224, 215)
+                      border-bottom-color: rgb(228, 224, 215)
+                      border-left-color: rgb(228, 224, 215)
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgba(0, 0, 0, 0)
+                      justify-content: center
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      color: rgb(108, 58, 237)
+                      font-size: 14px
+                      font-weight: 500
+                      line-height: 20.58px
+                      text-align: center
+                      white-space: nowrap
+                      cursor: pointer
+              h3#day-sheet-quick-label.day-sheet__label
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-top: 0px
+                margin-bottom: 0px
+                font-size: 14px
+                font-weight: 600
+                line-height: 16.94px
+                span.day-sheet__hint
+                  box-sizing: border-box
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 15.73px
+              div.day-sheet__tiles
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                div.day-sheet__types
+                  display: grid
+                  box-sizing: border-box
+                  row-gap: 8px
+                  column-gap: 8px
+                  grid-template-columns: repeat(2, minmax(0px, 1fr))
+                  button.day-sheet__type.sv-shift
+                    display: flex
+                    min-height: 48px
+                    padding-top: 4px
+                    padding-right: 8px
+                    padding-bottom: 4px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 3px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: solid
+                    border-left-color: rgb(14, 165, 233)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    outline-style: solid
+                    outline-width: 2px
+                    outline-color: rgb(108, 58, 237)
+                    background-color: color(srgb 0.848784 0.943529 0.986196)
+                    flex-direction: column
+                    justify-content: center
+                    color: color(srgb 0.0931373 0.295294 0.378431)
+                    cursor: pointer
+                    span.day-sheet__type-name
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__type-time
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      font-size: 10px
+                      font-variant-numeric: tabular-nums
+                      line-height: 14.7px
+                  button.day-sheet__type.sv-shift
+                    display: flex
+                    min-height: 48px
+                    padding-top: 4px
+                    padding-right: 8px
+                    padding-bottom: 4px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 3px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: solid
+                    border-left-color: rgb(239, 68, 68)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: color(srgb 0.989961 0.882667 0.882667)
+                    flex-direction: column
+                    justify-content: center
+                    color: color(srgb 0.401961 0.162157 0.151961)
+                    cursor: pointer
+                    span.day-sheet__type-name
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__type-time
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      font-size: 10px
+                      font-variant-numeric: tabular-nums
+                      line-height: 14.7px
+                  button.day-sheet__type.sv-shift
+                    display: flex
+                    min-height: 48px
+                    padding-top: 4px
+                    padding-right: 8px
+                    padding-bottom: 4px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 3px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: solid
+                    border-left-color: rgb(245, 158, 11)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: color(srgb 0.993725 0.939137 0.846902)
+                    flex-direction: column
+                    justify-content: center
+                    color: color(srgb 0.410196 0.285686 0.0737255)
+                    cursor: pointer
+                    span.day-sheet__type-name
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__type-time
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      font-size: 10px
+                      font-variant-numeric: tabular-nums
+                      line-height: 14.7px
+                  button.day-sheet__type.sv-shift
+                    display: flex
+                    min-height: 48px
+                    padding-top: 4px
+                    padding-right: 8px
+                    padding-bottom: 4px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 3px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: solid
+                    border-left-color: rgb(99, 102, 241)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: color(srgb 0.902118 0.904 0.991216)
+                    flex-direction: column
+                    justify-content: center
+                    color: color(srgb 0.209804 0.208824 0.389412)
+                    cursor: pointer
+                    span.day-sheet__type-name
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__type-time
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      font-size: 10px
+                      font-variant-numeric: tabular-nums
+                      line-height: 14.7px
+                  button.day-sheet__type.sv-shift
+                    display: flex
+                    min-height: 48px
+                    padding-top: 4px
+                    padding-right: 8px
+                    padding-bottom: 4px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 3px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: solid
+                    border-left-color: rgb(16, 185, 129)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: color(srgb 0.850039 0.956078 0.920941)
+                    flex-direction: column
+                    justify-content: center
+                    color: color(srgb 0.0958824 0.322745 0.235686)
+                    cursor: pointer
+                    span.day-sheet__type-name
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__type-time
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      font-size: 10px
+                      font-variant-numeric: tabular-nums
+                      line-height: 14.7px
+                  button.day-sheet__type.day-sheet__type--free
+                    display: flex
+                    min-height: 48px
+                    padding-top: 4px
+                    padding-right: 8px
+                    padding-bottom: 4px
+                    padding-left: 8px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: rgb(237, 234, 227)
+                    flex-direction: column
+                    justify-content: center
+                    cursor: pointer
+                    span.day-sheet__type-name
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      font-weight: 600
+                      overflow-wrap: anywhere
+                      hyphens: auto
+                    span.day-sheet__type-time
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      font-size: 10px
+                      font-variant-numeric: tabular-nums
+                      line-height: 14.7px
+              form.day-sheet__field
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 0px
+                flex-direction: column
+                row-gap: 8px
+                column-gap: 8px
+                label.day-sheet__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-size: 14px
+                  font-weight: 600
+                  line-height: 20.58px
+                  cursor: default
+                div.day-sheet__inline
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  row-gap: 8px
+                  column-gap: 8px
+                  input#day-sheet-note.form-input
+                    display: block
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 12px
+                    padding-bottom: 8px
+                    padding-left: 12px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(140, 136, 128)
+                    border-right-color: rgb(140, 136, 128)
+                    border-bottom-color: rgb(140, 136, 128)
+                    border-left-color: rgb(140, 136, 128)
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    flex-grow: 1
+                    line-height: 20.8px
+                    cursor: text
+                  button.btn.btn--secondary
+                    display: none
+                    min-height: 40px
+                    padding-top: 8px
+                    padding-right: 16px
+                    padding-bottom: 8px
+                    padding-left: 16px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(228, 224, 215)
+                    border-right-color: rgb(228, 224, 215)
+                    border-bottom-color: rgb(228, 224, 215)
+                    border-left-color: rgb(228, 224, 215)
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
+                    justify-content: center
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    color: rgb(108, 58, 237)
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    text-align: center
+                    white-space: nowrap
+                    cursor: pointer
+              div.day-sheet__rows
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-direction: column
+                button.day-sheet__row
+                  display: flex
+                  min-width: auto
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 0px
+                  padding-bottom: 8px
+                  padding-left: 0px
+                  border-top-width: 1px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: solid
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-color: rgb(237, 234, 227)
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: space-between
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  font-weight: 600
+                  cursor: pointer
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                  span.day-sheet__row-hint
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-shrink: 1000
+                    align-items: center
+                    row-gap: 4px
+                    column-gap: 4px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                    text-align: end
+                    i.sv-flip
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      pointer-events: none
+                      font-style: italic
+              div.day-sheet__rows
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-direction: column
+                button.day-sheet__row
+                  display: flex
+                  min-width: auto
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 0px
+                  padding-bottom: 8px
+                  padding-left: 0px
+                  border-top-width: 1px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: solid
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-color: rgb(237, 234, 227)
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: space-between
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  font-weight: 600
+                  cursor: pointer
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                  span.day-sheet__row-hint
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-shrink: 1000
+                    align-items: center
+                    row-gap: 4px
+                    column-gap: 4px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                    text-align: end
+                    span.day-sheet__row-text
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      white-space: nowrap
+                    i.sv-flip
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      pointer-events: none
+                      font-style: italic
+                button.day-sheet__row
+                  display: flex
+                  min-width: auto
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 0px
+                  padding-bottom: 8px
+                  padding-left: 0px
+                  border-top-width: 1px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: solid
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-color: rgb(237, 234, 227)
+                  background-color: rgba(0, 0, 0, 0)
+                  justify-content: space-between
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  font-weight: 600
+                  cursor: pointer
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                  span.day-sheet__row-hint
+                    display: flex
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-shrink: 1000
+                    align-items: center
+                    row-gap: 4px
+                    column-gap: 4px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                    text-align: end
+                    span.day-sheet__row-text
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      white-space: nowrap
+                    i.sv-flip
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      pointer-events: none
+                      font-style: italic
+              button.btn.btn--danger-outline.day-sheet__revert
+                display: flex
+                min-width: auto
+                min-height: 40px
+                padding-top: 8px
+                padding-right: 16px
+                padding-bottom: 8px
+                padding-left: 16px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                justify-content: center
+                align-items: center
+                align-self: flex-start
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(215, 0, 21)
+                font-size: 14px
+                font-weight: 500
+                line-height: 20.58px
+                text-align: center
+                white-space: nowrap
+                cursor: pointer
+                i
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  pointer-events: none
+                  font-style: italic
+    button#schedule-fab.page-fab
+      display: flex
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        pointer-events: none
+        font-style: italic

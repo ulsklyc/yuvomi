@@ -1,0 +1,464 @@
+/* Plans and subjects: the pages behind the menu, the plan editor and their sheets. */
+@layer pages {
+
+.sp-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  margin-inline: auto;
+  min-inline-size: 0;
+}
+
+.sp-editor { max-inline-size: 56rem; }
+
+/* The undo offer floats over the end of the page: its switches can be scrolled above it. */
+.sp-page { padding-block-end: var(--space-16); }
+
+.sp-head {
+  justify-content: space-between;
+  inline-size: 100%;
+}
+
+/* A long plan name wraps in the head. */
+.sp-head .sv-head__heading {
+  display: -webkit-box;
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.sp-people, .sp-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sp-card, .sp-rows, .sp-empty, .sp-offer {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.sp-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-3);
+}
+
+.sp-card__main, .sp-row, .sp-item, .sp-template {
+  border: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.sp-card__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: var(--target-lg);
+  padding: var(--space-3);
+}
+
+/* A plan that single days cover says so in one line under its name; no box of its own. */
+.sp-card:has(> .sp-card__covered) { flex-wrap: wrap; row-gap: 0; }
+
+.sp-card__covered {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding-inline-start: var(--space-3);
+  /* The tap target reaches into the name's lower padding, so the line sits close under the text. */
+  margin-block-start: calc(-1 * var(--space-2));
+  position: relative;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.sp-card__covered button {
+  min-block-size: var(--target-base);
+  min-inline-size: var(--target-base);
+  padding-inline: var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.sp-card__name { font-weight: var(--font-weight-semibold); }
+
+.sp-card__text, .sp-hint, .sp-note, .sp-item__main span, .sp-template span, .sp-row__end {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.sp-hint, .sp-note { margin: 0; }
+.sp-hint { font-size: var(--type-caption); }
+.sp-hint--pad { padding: var(--space-3); }
+
+.sp-offer, .sp-empty, .sp-warning {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+}
+
+.sp-offer p, .sp-empty p, .sp-warning p { margin: 0; }
+
+.sp-warning {
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) var(--tint-surface), var(--color-surface));
+  color: var(--color-text-primary);
+  font-size: var(--text-sm);
+}
+
+.sp-rows { overflow: hidden; }
+.sp-rows > * + * { border-block-start: 1px solid var(--color-border-subtle); }
+
+.sp-row, .sp-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--target-lg);
+  padding: var(--space-2) var(--space-3);
+}
+
+.sp-row > span:first-child, .sp-item__main { flex: 1; min-inline-size: 0; }
+
+.sp-row__end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sp-rows .sp-switch {
+  /* The rows share one card: only the card has round corners. */
+  border-radius: 0;
+  min-block-size: var(--target-lg);
+  padding-inline: var(--space-3);
+}
+
+.sp-item__main { display: flex; flex-direction: column; }
+.sp-item__time { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+.sp-new { align-self: stretch; }
+.sp-orplan { display: flex; margin-inline: auto; }
+
+.sp-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.sp-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.sp-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sp-label { margin: 0; font-size: var(--text-sm); }
+
+.sp-changes {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.sp-templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.sp-template {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-block-size: var(--target-lg);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.sp-template[aria-pressed="true"], .sp-subject[aria-pressed="true"] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.sp-row--plain {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.sp-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sp-link {
+  border: 0;
+  padding: var(--space-1);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sp-gridwrap { overflow-x: auto; }
+
+.sp-grid {
+  display: grid;
+  grid-template-columns: auto repeat(var(--sp-days, 5), minmax(2.75rem, 1fr));
+  gap: var(--space-1);
+}
+
+.sp-grid__day {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.sp-grid__time {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border: 0;
+  padding: 0 var(--space-1);
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.sp-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: var(--target-lg);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: start;
+  cursor: pointer;
+}
+
+.sp-cell--free {
+  border: 1px dashed var(--color-border-subtle);
+  background: none;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.sp-cell.is-selected { outline: 2px solid var(--color-accent); }
+
+/* The sheet of one lesson covers less than half a phone, and the page can scroll the last lesson above it. */
+.sp-cell { scroll-margin-block: var(--space-16); }
+
+@media (max-width: 767px) {
+  .modal-panel:has(.sp-sheet--cell) { max-block-size: 52vh; max-block-size: 52dvh; }
+  .sp-editor.is-picking { padding-block-end: 60vh; }
+  .sp-cell { padding-inline: 2px; text-align: center; }
+}
+
+.sp-cell-create { inline-size: 100%; }
+
+/* The subject in full while it fits on one or two lines, else its short name (fitWords). */
+.sp-cell__name {
+  display: -webkit-box;
+  flex: none;
+  white-space: normal;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sp-cell__room {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cell__room--own {
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.sp-cellhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sp-cellhead__title { flex: 1; margin: 0; font-size: var(--text-base); }
+
+/* Which lesson this is, and "next", stay while the subjects scroll. */
+.modal-panel .sp-sheet--cell > .sp-cellhead {
+  position: sticky;
+  inset-block-start: calc(-1 * var(--space-4));
+  z-index: 1;
+  margin-block-start: calc(-1 * var(--space-4));
+  padding-block: var(--space-4) var(--space-2);
+  background: var(--color-surface);
+}
+
+.sp-subjects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--space-2);
+}
+
+.sp-subject {
+  min-block-size: var(--target-lg);
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.sp-subject--free {
+  border: 1px dashed var(--color-border);
+  background: none;
+  color: var(--color-text-secondary);
+}
+
+.sp-standard { color: var(--color-text-secondary); font-size: var(--text-xs); }
+
+.sp-periods {
+  display: grid;
+  grid-template-columns: auto repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sp-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.sp-block > .sp-field { grid-column: 1; }
+.sp-block > button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.sp-block > .sp-field:only-of-type + button { grid-row: 1; align-self: end; }
+
+/* ------------------------------------------------------------------ closed groups */
+
+.sv-fold__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--target-lg);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+
+.sv-fold__head::-webkit-details-marker { display: none; }
+
+.sv-fold__title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0h);
+  min-inline-size: 0;
+}
+
+.sv-fold__title small {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.sv-fold__head svg {
+  flex: none;
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  color: var(--color-text-secondary);
+}
+
+.sv-fold[open] > .sv-fold__head svg { transform: rotate(180deg); }
+
+.sv-fold__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+}
+
+.setup-plans-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: var(--target-lg);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.setup-plans-line svg {
+  flex: none;
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  color: var(--color-text-secondary);
+}
+
+}

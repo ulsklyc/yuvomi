@@ -66,13 +66,15 @@ test('der Speed-Dial der Uebersicht ist der FAB der App, und die Reserve darunte
 
 test('das Zeitraster: Kuerzel und Ziffer stehen nebeneinander, die Ziffer im kompakten Ziel', () => {
   for (const env of [PHONE, WIDE]) {
-    for (const name of ['calendar', 'schedule']) {
-      const head = first(name, '.week-view__day-header');
+    // Der Schichtplan hat keine Tagesspalten mehr; die Spaltenkoepfe seines Zeitrasters sind Personen (Scheibe und Name).
+    // Der Tageskopf seiner Woche ist eine Spalte einer Tabelle und stapelt Name ueber Zahl.
+    for (const [name, selector] of [['calendar', '.week-view__day-header'], ['schedule', '.sv-timeline .sv-col__head']]) {
+      const head = first(name, selector);
       assert.deepEqual(['display', 'align-items', 'justify-content'].map((prop) => val(head.css, head.el, prop, env)), ['flex', 'center', 'center'], name);
       assert.notEqual(val(head.css, head.el, 'flex-direction', env), 'column', name);
-      const num = first(name, '.week-view__day-num');
-      for (const side of ['width', 'height']) assert.equal(len(val(num.css, num.el, side, env)), len(num.css.resolve('var(--target-sm)', /** @type {any} */ (num.el), { env })), `${name} ${side}`);
     }
+    const num = first('calendar', '.week-view__day-num');
+    for (const side of ['width', 'height']) assert.equal(len(val(num.css, num.el, side, env)), len(num.css.resolve('var(--target-sm)', /** @type {any} */ (num.el), { env })), `calendar ${side}`);
   }
 });
 

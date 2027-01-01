@@ -1300,7 +1300,7 @@ test('die Wand nimmt ihre Hoehe von der Shell, nicht vom Viewport (#2183)', asyn
  * ────────────────────────────────────────────────────────────────────────── */
 /** Die Farben, die Haushalt und Seite inline setzen. */
 const CHOSEN = '#b3261e';
-const INLINE = ['--note-color', '--holi-color', '--schedule-color'].map((name) => `${name}: ${CHOSEN}`).join('; ');
+const INLINE = ['--note-color', '--holi-color', '--schedule-color', '--shift-color'].map((name) => `${name}: ${CHOSEN}`).join('; ');
 
 /**
  * Das kleinste Markup, das `selector` trifft, in der Shell: je Glied ein Element, `:not()` bleibt weg.
@@ -1374,8 +1374,8 @@ const COLOR_MIX_FALLBACKS = /** @type {{ own: string, selector: string, keeps: s
     why: 'die Farbe der Notiz' },
   { own: 'dashboard.css', selector: '.dashboard .note-item', keeps: 'chosen',
     why: 'die Farbe der Notiz auf der Uebersicht' },
-  { own: 'schedule.css', selector: '.schedule-overview__block', keeps: 'chosen',
-    why: 'die Farbe der Schichtart - der Block hat keine Kante' },
+  { own: 'schedule.css', selector: '.schedule-shift', keeps: 'chosen',
+    why: 'die Farbe der Schichtart - die Schichteinheit traegt sie in Kante und Flaeche' },
   { own: 'notes.css', selector: '.note-md-box', keeps: 'line',
     why: 'die offene Checkbox einer Notiz-Checkliste - `border` faellt ganz weg' },
 ]);
@@ -1475,17 +1475,17 @@ test('der Primaerknopf ist ohne color-mix() der Vollton, und seine Rueckmeldung 
 // traegt der Vollton-Punkt vor dem Namen. Faellt der Punkt weg oder wird er selbst abgetoent, verliert
 // der Feiertag seine Farbe ganz (Schichtplan PR 3, Altlast 2).
 test('die Feiertage der Schichtplan-Uebersicht behalten ihre Farbe ohne color-mix(): Vollton-Punkt, Schrift neutral (#2184)', () => {
-  const name = drawn('.schedule-overview__holiday > span');
+  const name = drawn('.sv-holiday > span');
   name.parentElement.setAttribute('style', INLINE);
   name.removeAttribute('style');
   eachTheme(name.closest('html'), DESKTOP, (env, theme) => {
-    const dot = (/** @type {string} */ prop) => shown(NO_MIX, 'schedule.css', name, prop, { base: env, pseudo: 'before' });
+    const dot = (/** @type {string} */ prop) => shown(NO_MIX, 'schedule-views.css', name, prop, { base: env, pseudo: 'before' });
     assert.ok(![null, 'none'].includes(dot('content')), `${theme}: vor dem Namen steht ein Punkt`);
     assert.match(String(dot('display')), /^(?:inline-)?(?:block|flex|grid)$/, `${theme}: er nimmt eine Groesse an`);
     for (const size of ['inline-size', 'block-size']) assert.ok(px(dot(size)) > 0, `${theme}: ${size}`);
     assert.equal(dot('background-color'), CHOSEN, `${theme}: er traegt die Farbe des Feiertags`);
     for (const fade of ['opacity', 'filter', 'mix-blend-mode']) assert.ok([null, '1', 'none', 'normal'].includes(dot(fade)), `${theme}: nichts blendet ihn aus`);
-    const ink = shown(NO_MIX, 'schedule.css', name.parentElement, 'color', { base: env });
+    const ink = shown(NO_MIX, 'schedule-views.css', name.parentElement, 'color', { base: env });
     assert.ok(ink && ink !== CHOSEN && color(ink)[3] === 1, `${theme}: die Schrift haengt an keiner Flaeche (${ink})`);
   });
 });

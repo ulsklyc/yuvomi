@@ -208,51 +208,64 @@ test('Essensplan: die Woche kommt von der Seite, zu der man blaettert', async ()
   });
 });
 
-test('Schichtplan: der Reiter blendet in Schrittrichtung; Laden zeigt das Skelett, Blaettern haelt den Inhalt bis zur Antwort', async () => {
+/**
+ * Der Schichtplan auf der Woche; `hold(true)` haelt die Eintraege fest, bis `answer()` sie freigibt.
+ * @param {(page: any, moves: Move[], h: { hold: (on: boolean) => void, answer: () => void }) => unknown} fn
+ */
+async function withScheduleWeek(fn) {
   /** @type {Array<() => void>} */
   const waiting = [];
-  let hold = false;
+  let held = false;
   const entries = { data: { entries: [{ date_key: '2026-10-14', user_id: 1, shift_type_id: 1, shift_type: shiftTypeRow(), source: 'override' }], warnings: [] } };
-  const answers = { '/schedule/entries': () => (hold ? new Promise((resolve) => { waiting.push(() => resolve(structuredClone(entries))); }) : structuredClone(entries)) };
+  const answers = { '/schedule/entries': () => (held ? new Promise((resolve) => { waiting.push(() => resolve(structuredClone(entries))); }) : structuredClone(entries)) };
   await recorded(async (moves) => {
-    await withSchedule({ types: [shiftTypeRow()], answers }, async (page) => {
-      const { update } = await import('../public/pages/schedule/index.ts');
-      const body = one(page.container, '.schedule-body');
-      const drawn = () => ({ skeleton: Boolean(body.querySelector('.skeleton')), from: body.querySelector('[data-action="overview-open-day"]')?.getAttribute('data-date') ?? null });
-      const go = async (/** @type {string} */ id) => {
-        const tab = one(page.container, `#schedule-tab-${id}`);
-        tab.click();
-        await settle(5);
-        await update({ path: `/schedule/${id}` });
-        await settle(20);
-      };
-      assert.deepEqual(drawn(), { skeleton: false, from: '2026-10-12' }, 'Vorbedingung: die laufende Woche steht');
-      assert.deepEqual(await swapsOf(moves, () => go('patterns')), ['swapContent #schedule-body +1']);
-      assert.deepEqual(await swapsOf(moves, () => go('shifts')), ['swapContent #schedule-body -1']);
+    await withSchedule({ path: '/schedule/week', types: [shiftTypeRow()], answers }, (page) => fn(page, moves, {
+      hold: (on) => { held = on; },
+      answer: () => { for (const answer of waiting.splice(0)) answer(); },
+    }));
+  });
+}
+/** Der erste Tag der gezeigten Woche und ob ein Skelett steht. @param {any} body */
+const drawnWeek = (body) => ({ skeleton: Boolean(body.querySelector('.skeleton')), from: body.querySelector('[data-action="sv-day-head"]')?.getAttribute('data-date') ?? null });
+/** Wohin geblendet wurde: nur die Richtung, der Traeger ist der Inhalt der Seite. @param {Move[]} moves */
+const directions = (moves) => moves.filter((move) => move.name === 'swapContent').map((move) => move.opts?.direction ?? 0);
 
-      await go('overview');
-      hold = true;
-      moves.length = 0;
-      await page.tap('[data-action="overview-week"][data-direction="next"]');
-      assert.deepEqual(drawn(), { skeleton: false, from: '2026-10-12' }, 'die gezeigte Woche bleibt stehen, solange die naechste laedt');
-      assert.deepEqual(lines(moves, isSwap), [], 'und noch blendet nichts');
-      for (const answer of waiting.splice(0)) answer();
-      await settle(40);
-      assert.deepEqual(lines(moves, isSwap), ['swapContent #schedule-body +1'], 'mit der Antwort kommt sie von rechts');
-      assert.deepEqual(drawn(), { skeleton: false, from: '2026-10-19' });
+test('Schichtplan: Laden zeigt das Skelett, Blaettern haelt den Inhalt bis zur Antwort und kommt gerichtet', async () => {
+  await withScheduleWeek(async (page, moves, net) => {
+    const { update } = await import('../public/pages/schedule/index.ts');
+    const body = one(page.container, '.schedule-body');
+    assert.deepEqual(drawnWeek(body), { skeleton: false, from: '2026-10-12' }, 'Vorbedingung: die laufende Woche steht');
+    net.hold(true);
+    moves.length = 0;
+    one(page.container, '[data-action="sv-step"][data-direction="next"]').click();
+    await settle(20);
+    assert.deepEqual(drawnWeek(body), { skeleton: false, from: '2026-10-12' }, 'die gezeigte Woche bleibt stehen, solange die naechste laedt');
+    assert.deepEqual(directions(moves), [], 'und noch blendet nichts');
+    net.answer();
+    await settle(40);
+    assert.deepEqual(directions(moves), [1], 'mit der Antwort kommt sie von rechts');
+    assert.equal(moves.find((move) => move.name === 'swapContent')?.host.classList.contains('sv-main'), true, 'geblendet wird der Inhalt');
+    assert.deepEqual(drawnWeek(body), { skeleton: false, from: '2026-10-19' });
 
-      // Gegenfall: ein Reiter ohne gezeigten Inhalt laedt mit dem geteilten Skelett.
-      one(page.container, '#schedule-tab-statistics').click();
-      const switched = update({ path: '/schedule/statistics' });
-      await settle(20);
-      assert.equal(drawn().skeleton, true, 'Laden zeigt das Skelett');
-      assert.ok(body.querySelector('.schedule-stat-loading[role="status"] .skeleton'), 'mit der Ansage daneben');
-      hold = false;
-      for (const answer of waiting.splice(0)) answer();
-      await switched;
-      await settle(20);
-      assert.equal(drawn().skeleton, false);
-    });
+    // Gegenfall: eine Seite ohne gezeigten Inhalt laedt mit dem geteilten Skelett.
+    const switched = update({ path: '/schedule/statistics' });
+    await settle(20);
+    assert.equal(drawnWeek(body).skeleton, true, 'Laden zeigt das Skelett');
+    assert.ok(body.querySelector('.schedule-stat-loading[role="status"] .skeleton'), 'mit der Ansage daneben');
+    net.hold(false);
+    net.answer();
+    await switched;
+    await settle(20);
+    assert.equal(drawnWeek(body).skeleton, false);
+  });
+});
+
+test('Schichtplan: der Reiter blendet in Schrittrichtung', async () => {
+  await withScheduleWeek(async (page, moves) => {
+    const { update } = await import('../public/pages/schedule/index.ts');
+    const go = async (/** @type {string} */ id) => { moves.length = 0; await update({ path: `/schedule/${id}` }); await settle(20); return directions(moves); };
+    assert.deepEqual(await go('month'), [1], 'von der Woche zum Monat: vorwaerts');
+    assert.deepEqual(await go('day'), [-1], 'zum Tag: rueckwaerts');
   });
 });
 

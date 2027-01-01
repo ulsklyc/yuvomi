@@ -9,143 +9,250 @@
 # GET /api/v1/schedule/patterns 200
 # GET /api/v1/schedule/patterns/1/days 200
 # GET /api/v1/schedule/patterns/2/days 200
+# GET /api/v1/schedule/plans 200
 # GET /api/v1/schedule/preferences 200
 # GET /api/v1/schedule/shift-types 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--full schedule-page" data-composition="full">
-    <header class="page-toolbar page-toolbar--period page-toolbar--period-inline page-toolbar--wrap schedule-toolbar">
+    <header class="page-toolbar sv-head sv-head--page" data-period-keys="1">
       <h1 class="page-toolbar__title">
         Schichtplan
       </h1>
-      <div class="page-toolbar__center schedule-nav" data-period-keys="1">
+      <div class="sv-head__content">
+        <div class="sv-head__page">
+          <button class="btn btn--ghost sv-back" data-action="sv-back" type="button">
+            <i aria-hidden="true" class="sv-flip" data-lucide="chevron-left">
+            </i>
+            Zurück
+          </button>
+          <h2 class="sv-head__heading">
+            Schichtarten
+          </h2>
+        </div>
+        <div class="schedule-nav">
+        </div>
       </div>
       <div class="page-toolbar__actions">
-      </div>
-      <div aria-label="Schichtplan" class="has-seg-indicator page-toolbar__bar schedule-tabs sub-tabs-bar u-scroll-fade" role="tablist">
-        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
-        </span>
-        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="overview" id="schedule-tab-overview" role="tab" tabindex="-1" type="button">
-          Übersicht
-        </button>
-        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="shifts" id="schedule-tab-shifts" role="tab" tabindex="-1" type="button">
-          Schichtarten
-        </button>
-        <button aria-controls="schedule-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="patterns" id="schedule-tab-patterns" role="tab" tabindex="0" type="button">
-          Planung
-        </button>
-        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="statistics" id="schedule-tab-statistics" role="tab" tabindex="-1" type="button">
-          Auswertung
-        </button>
       </div>
     </header>
     <div class="schedule-today-slot">
     </div>
-    <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0">
+    <div class="schedule-body" id="schedule-body">
       <div class="page-scrollport schedule-content" data-scroll-port="schedule">
-        <section class="schedule-library schedule-library--patterns">
-          <h2 class="u-section-title">
-            Schichtpläne
-          </h2>
-          <div class="row-carrier">
-            <div class="list-row schedule-pattern-row" data-pattern-row="1">
-              <div class="list-row__main">
-                <span class="list-row__name">
-                  golden.schedule.rotation
+        <section aria-label="Schichtarten" class="schedule-library schedule-library--shifts">
+          <div class="setup-map">
+            <div aria-hidden="true" class="setup-map__axis">
+              <span>
+              </span>
+              <span>
+              </span>
+              <span class="setup-map__ticks">
+                <span style="left: 0%;">
+                  0
                 </span>
-                <span class="list-row__meta">
-                  Admin
+                <span style="left: 12.5%;">
+                  3
                 </span>
-              </div>
-              <span class="row-actions schedule-row-actions">
-                <button aria-label="Details anzeigen: golden.schedule.rotation" class="row-action" data-action="edit-pattern" data-id="1" type="button">
-                  <i aria-hidden="true" data-lucide="eye">
-                  </i>
-                </button>
+                <span style="left: 25%;">
+                  6
+                </span>
+                <span style="left: 37.5%;">
+                  9
+                </span>
+                <span style="left: 50%;">
+                  12
+                </span>
+                <span style="left: 62.5%;">
+                  15
+                </span>
+                <span style="left: 75%;">
+                  18
+                </span>
+                <span style="left: 87.5%;">
+                  21
+                </span>
+                <span style="left: 100%;">
+                  24
+                </span>
+              </span>
+              <span>
               </span>
             </div>
-            <div class="list-row schedule-pattern-row" data-pattern-row="2">
-              <div class="list-row__main">
-                <span class="list-row__name">
-                  golden.schedule.weekly
-                </span>
-                <span class="list-row__meta">
-                  member
-                </span>
+            <div class="schedule-type-group" data-type-group="timed">
+              <h3 class="schedule-type-group__title">
+                Arbeit
+              </h3>
+              <div class="row-carrier">
+                <div class="list-row schedule-type-row setup-map-row" data-shift-type="1">
+                  <span class="setup-map-row__lead">
+                    <span class="schedule-shift schedule-shift--tile" style="--shift-color: #0EA5E9;" title="golden.shift.early · 06:00 - 14:00">
+                      <span class="schedule-shift__code">
+                        E
+                      </span>
+                      <span class="sr-only">
+                        golden.shift.early
+                      </span>
+                    </span>
+                  </span>
+                  <div class="list-row__main">
+                    <span class="list-row__name">
+                      golden.shift.early
+                    </span>
+                    <span class="list-row__meta">
+                      06:00–14:00 · 8 h
+                    </span>
+                  </div>
+                  <span class="setup-map-row__ruler">
+                    <span aria-hidden="true" class="setup-ruler" style="--shift-color: #0EA5E9;">
+                      <span class="setup-ruler__track">
+                        <span class="setup-ruler__seg" style="left: 25%; width: 33.333%;">
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="list-row schedule-type-row setup-map-row" data-shift-type="5">
+                  <span class="setup-map-row__lead">
+                    <span class="schedule-shift schedule-shift--tile" style="--shift-color: #EF4444;" title="golden.schedule.oncall · 08:00 - 20:00">
+                      <span class="schedule-shift__code">
+                        B
+                      </span>
+                      <span class="sr-only">
+                        golden.schedule.oncall
+                      </span>
+                    </span>
+                  </span>
+                  <div class="list-row__main">
+                    <span class="list-row__name">
+                      golden.schedule.oncall
+                    </span>
+                    <span class="list-row__meta">
+                      08:00–20:00 · 12 h
+                    </span>
+                  </div>
+                  <span class="setup-map-row__ruler">
+                    <span aria-hidden="true" class="setup-ruler" style="--shift-color: #EF4444;">
+                      <span class="setup-ruler__track">
+                        <span class="setup-ruler__seg" style="left: 33.333%; width: 50%;">
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="list-row schedule-type-row setup-map-row" data-shift-type="2">
+                  <span class="setup-map-row__lead">
+                    <span class="schedule-shift schedule-shift--tile" style="--shift-color: #F59E0B;" title="golden.schedule.late · 14:00 - 22:00">
+                      <span class="schedule-shift__code">
+                        L
+                      </span>
+                      <span class="sr-only">
+                        golden.schedule.late
+                      </span>
+                    </span>
+                  </span>
+                  <div class="list-row__main">
+                    <span class="list-row__name">
+                      golden.schedule.late
+                    </span>
+                    <span class="list-row__meta">
+                      14:00–22:00 · 8 h
+                    </span>
+                  </div>
+                  <span class="setup-map-row__ruler">
+                    <span aria-hidden="true" class="setup-ruler" style="--shift-color: #F59E0B;">
+                      <span class="setup-ruler__track">
+                        <span class="setup-ruler__seg" style="left: 58.333%; width: 33.333%;">
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="list-row schedule-type-row setup-map-row" data-shift-type="3">
+                  <span class="setup-map-row__lead">
+                    <span class="schedule-shift schedule-shift--tile" style="--shift-color: #6366F1;" title="golden.schedule.night · 22:00 - 06:00 +1">
+                      <span class="schedule-shift__code">
+                        N
+                      </span>
+                      <span class="sr-only">
+                        golden.schedule.night
+                      </span>
+                    </span>
+                  </span>
+                  <div class="list-row__main">
+                    <span class="list-row__name">
+                      golden.schedule.night
+                    </span>
+                    <span class="list-row__meta">
+                      22:00–06:00 · 8 h
+                    </span>
+                  </div>
+                  <span class="setup-map-row__ruler">
+                    <span aria-hidden="true" class="setup-ruler" style="--shift-color: #6366F1;">
+                      <span class="setup-ruler__track">
+                        <span class="setup-ruler__seg" style="left: 91.667%; width: 8.333%;">
+                        </span>
+                        <span class="setup-ruler__seg" style="left: 0%; width: 25%;">
+                        </span>
+                      </span>
+                    </span>
+                  </span>
+                </div>
               </div>
-              <span class="row-actions schedule-row-actions">
-                <button aria-label="Details anzeigen: golden.schedule.weekly" class="row-action" data-action="edit-pattern" data-id="2" type="button">
-                  <i aria-hidden="true" data-lucide="eye">
-                  </i>
-                </button>
-              </span>
+            </div>
+            <div class="schedule-type-group" data-type-group="allDay">
+              <h3 class="schedule-type-group__title">
+                Abwesend
+              </h3>
+              <div class="row-carrier">
+                <div class="list-row schedule-type-row setup-map-row" data-shift-type="4">
+                  <span class="setup-map-row__lead">
+                    <span class="schedule-shift schedule-shift--allday schedule-shift--tile" style="--shift-color: #10B981;" title="golden.schedule.vacation · Ganztägig">
+                      <span class="schedule-shift__code">
+                        U
+                      </span>
+                      <span class="sr-only">
+                        golden.schedule.vacation
+                      </span>
+                    </span>
+                  </span>
+                  <div class="list-row__main">
+                    <span class="list-row__name">
+                      golden.schedule.vacation
+                    </span>
+                    <span class="list-row__meta">
+                      Ganztägig
+                    </span>
+                  </div>
+                  <span class="setup-map-row__ruler">
+                    <span aria-hidden="true" class="setup-ruler setup-ruler--allday" style="--shift-color: #10B981;">
+                    </span>
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
+          <button class="setup-plans-line" data-action="setup-plans" type="button">
+            <span>
+              Stundenpläne für Schule und Uni legst du unter „Pläne“ an
+            </span>
+            <i aria-hidden="true" class="sv-flip" data-lucide="chevron-right">
+            </i>
+          </button>
         </section>
-        <section class="schedule-library schedule-library--overrides">
-          <h2 class="u-section-title">
-            Ausnahmen
-          </h2>
-          <div class="row-carrier">
-            <div class="list-row schedule-override">
-              <span class="schedule-swatch" style="--schedule-color: #0EA5E9;">
-              </span>
-              <i aria-hidden="true" class="schedule-type-icon" data-lucide="sunrise">
-              </i>
-              <div class="list-row__main">
-                <span class="list-row__name">
-                  E · golden.shift.early
-                </span>
-                <span class="list-row__meta">
-                  11.03. · Admin
-                </span>
-              </div>
-            </div>
-            <div class="list-row schedule-override">
-              <span class="schedule-swatch" style="--schedule-color: #10B981;">
-              </span>
-              <i aria-hidden="true" class="schedule-type-icon" data-lucide="palmtree">
-              </i>
-              <div class="list-row__main">
-                <span class="list-row__name">
-                  U · golden.schedule.vacation
-                </span>
-                <span class="list-row__meta">
-                  15.06. - 17.06. · Admin
-                </span>
-              </div>
-            </div>
-            <div class="list-row schedule-override">
-              <span class="schedule-swatch" style="--schedule-color: var(--color-border);">
-              </span>
-              <div class="list-row__main">
-                <span class="list-row__name">
-                  Freier Tag
-                </span>
-                <span class="list-row__meta">
-                  22.06. · member · golden.schedule.free.note
-                </span>
-              </div>
-            </div>
+        <section class="schedule-library schedule-library--custom-fields">
+          <div class="schedule-library__head">
+            <h2 class="u-section-title">
+              Eigene Felder
+            </h2>
           </div>
-        </section>
-        <section class="schedule-library schedule-library--extras">
-          <h2 class="u-section-title">
-            Zusatzschichten
-          </h2>
           <div class="row-carrier">
-            <div class="list-row schedule-override">
-              <span class="schedule-swatch" style="--schedule-color: #EF4444;">
-              </span>
-              <i aria-hidden="true" class="schedule-type-icon" data-lucide="phone">
-              </i>
-              <i aria-label="Zusatz" class="schedule-extra-badge" data-lucide="layers">
-              </i>
+            <div class="list-row schedule-custom-field-row setup-field-row">
               <div class="list-row__main">
                 <span class="list-row__name">
-                  B · golden.schedule.oncall
+                  golden.schedule.field.station
                 </span>
                 <span class="list-row__meta">
-                  10.06. · Admin · golden.schedule.oncall.note
+                  bei golden.schedule.night
                 </span>
               </div>
             </div>
@@ -153,7 +260,7 @@
         </section>
       </div>
     </div>
-    <button aria-label="Schichtplan hinzufügen" class="page-fab" data-dock-label="Schichtplan" hidden id="schedule-fab" style="display: none;" type="button">
+    <button aria-label="Schichtart hinzufügen" class="page-fab" data-dock-label="Schichtart" hidden id="schedule-fab" style="display: none;" type="button">
       <i aria-hidden="true" data-lucide="plus">
       </i>
     </button>

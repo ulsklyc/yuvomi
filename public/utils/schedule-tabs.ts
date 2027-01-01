@@ -1,33 +1,39 @@
-// Schedule ist - wie Settings und Gesundheit - EIN Seitenmodul mit einer
-// Wurzel (/schedule) und je einer exakten Route pro Sub-Tab (S-10). Alle
-// Routen laden dasselbe Seitenmodul; die Soft-Navigation zwischen den Tabs
-// laeuft ueber dessen update()-Funktion (siehe shell/router/routes.ts' Registrierung und
-// schedule.js#update()). Anders als Gesundheit (renderSubTabs, alle Panels
-// gleichzeitig im DOM) authort Schedule seine Tab-Leiste weiterhin selbst
-// (wireTablist) - diese Datei traegt nur die Routen-Wahrheit, keinen
-// gemeinsamen Leisten-Renderer.
+// Schedule is ONE page module with a root (/schedule) and one exact route per address (S-10). All routes load the
+// same module; moving between them runs through its update() (shell/router/routes.ts, pages/schedule/index.ts).
 export const SCHEDULE_ROUTES = Object.freeze([
   '/schedule',
+  '/schedule/day',
+  '/schedule/week',
+  '/schedule/month',
+  // Behind the menu, as pages with a way back.
+  '/schedule/statistics',
+  '/schedule/setup',
+  '/schedule/plans',
+  '/schedule/plan',
+  '/schedule/subjects',
+  // Old addresses (bookmarks, links): they stay routes and show the view that took their place.
+  '/schedule/overview',
   '/schedule/shifts',
   '/schedule/patterns',
-  '/schedule/statistics',
-  '/schedule/overview',
 ]);
 
-const TAB_IDS = new Set(['shifts', 'patterns', 'statistics', 'overview']);
+const PAGE_IDS = new Set(['day', 'week', 'month', 'statistics', 'setup', 'plans', 'plan', 'subjects']);
+
+// Old address -> what shows it now. pages/schedule/index.ts rewrites the address (history.replaceState), so no
+// further history entry appears.
+const LEGACY = new Map([['overview', 'week'], ['shifts', 'setup'], ['patterns', 'month']]);
 
 /**
- * Tab-Id aus einem Pfad, oder null fuer die nackte Wurzel bzw. einen
- * unbekannten Pfad - beide Faelle entscheidet der Aufrufer (schedule.js:
- * S-07s Datenlage-Vorgabe fuer den allerersten Besuch, sonst der aktuell
- * aktive Tab unveraendert).
+ * The view of a path (an old address gives its successor), or null for the bare root and unknown paths - both are
+ * the caller's to decide.
  */
-export function scheduleViewFromPath(path: unknown): string | null {
+export function scheduleViewFromPath(path: string) {
   if (typeof path !== 'string') return null;
-  const tab = path.slice('/schedule'.length).replace(/^\/+/, '');
-  return TAB_IDS.has(tab) ? tab : null;
+  const tab = path.split('?')[0].slice('/schedule'.length).replace(/^\/+/, '');
+  if (PAGE_IDS.has(tab)) return tab;
+  return LEGACY.get(tab) ?? null;
 }
 
-export function scheduleRouteForView(view: string | null): string {
+export function scheduleRouteForView(view: string) {
   return `/schedule/${view}`;
 }

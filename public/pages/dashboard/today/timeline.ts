@@ -8,7 +8,6 @@ import { isSoloHousehold } from '/utils/household.ts';
 import { toggleRegion } from '/utils/collapse.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
-import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { layoutTodayTimeline, timelineHourCovered, timelineScale } from '/utils/today-timeline.ts';
 import { hourGutterLabel } from '/utils/time-grid.ts';
 import { overviewEventSpan, overviewEventTime } from '../events.ts';
@@ -18,6 +17,7 @@ import { overviewState } from '../state.ts';
 import type { OverviewData, OverviewEvent, OverviewMember, OverviewShift, OverviewShiftType } from '../state.ts';
 import { renderTodayRow, todayEventRow } from './program.ts';
 import { mealTime, MEAL_DEFAULT_TIMES } from '/shared/meal-time.ts';
+import { lessonDaysOf } from '/utils/schedule-plan.ts';
 import type { TodayRow } from './program.ts';
 import { mealCookPerson } from '../tiles/meals.ts';
 import { foreign } from '../markup.ts';
@@ -304,7 +304,7 @@ function todayMealsForTimeline(data: OverviewData | null | undefined): TimelineT
  */
 function todayShiftsForTimeline(data: OverviewData | null | undefined, viewer: OverviewMember | null | undefined): TimelineTimed[] {
   if (viewer?.id == null) return [];
-  return (Array.isArray(data?.myShiftsToday) ? data.myShiftsToday : []).flatMap((entry: OverviewShift) => {
+  return lessonDaysOf<OverviewShift>(Array.isArray(data?.myShiftsToday) ? data.myShiftsToday : []).flatMap((entry) => {
     const type: OverviewShiftType = entry.shift_type ?? {};
     const start = clockMinute(type.start_time);
     const endClock = clockMinute(type.end_time);
@@ -312,12 +312,14 @@ function todayShiftsForTimeline(data: OverviewData | null | undefined, viewer: O
     const end = entry.crosses_midnight || endClock <= start ? 24 * 60 : endClock;
     const startTime = String(type.start_time).slice(0, 5);
     const endTime = String(type.end_time).slice(0, 5);
+    // The name alone: with the short code in front ("Nacht \u00b7 Nachtdienst") the name itself was cut off.
+    const title = String(type.name || type.short_code || '');
     return [{
       id: type.id,
       start,
       end,
       peopleIds: [viewer.id],
-      title: shiftTypeLabel(type),
+      title,
       timeLabel: formatTime(startTime),
       endLabel: end < 24 * 60 ? formatTime(endTime) : '',
       kind: 'shift',
@@ -328,8 +330,8 @@ function todayShiftsForTimeline(data: OverviewData | null | undefined, viewer: O
         objectId: type.id ?? null,
         sortKey: startTime,
         timeLabel: `${formatTime(startTime)} - ${formatTime(endTime)}`,
-        title: shiftTypeLabel(type),
-        sub: t('nav.schedule'),
+        title,
+        sub: entry.lessons ? t('schedule.plans.lessons', { count: entry.lessons }) : t('nav.schedule'),
         icon: MODULE_ICON.schedule,
         tone: 'schedule',
         route: '/schedule',

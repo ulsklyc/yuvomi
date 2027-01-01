@@ -96,7 +96,7 @@ A week is not seven equal days for everyone: week views in blocks (#435), a week
 - **Decided.** Timetables live in the Schedule module as several blocks per cycle day, not as
   a twentieth module - [entry 6](DECISIONS.md#6-one-model-not-two), from #786 and #1018.
   Both halves have shipped with #1022: a cycle day carries more than one block, and the
-  side-by-side view of several members' timetables is an Overview tab in Schedule rather
+  side-by-side view of several members' timetables is the Week view of Schedule rather
   than a mode in the calendar.
 
 ## A native client on iOS

@@ -3064,7 +3064,7 @@ function layoutOhne(missing) {
 const ERWARTETE_WIDGET_IDS = [
   'tasks', 'calendar', 'meals', 'shopping', 'pantry', 'birthdays', 'countdown', 'budget',
   'rewards', 'health', 'cycle', 'fasting', 'nutrition', 'housekeeping', 'schedule',
-  'waste', 'family', 'notes', 'weather', 'clock', 'metrics', 'quicklinks',
+  'school', 'waste', 'family', 'notes', 'weather', 'clock', 'metrics', 'quicklinks',
 ];
 
 test('Widget-Merge: eine fehlende Id landet an ihrer Default-Position, nicht hinten', () => {
@@ -4570,11 +4570,130 @@ test('markupOf(renderScheduleWidget()) zaehlt Personen, nicht Schicht-Eintraege,
   const zeilen = (html) => (html.match(/<div class="list-row schedule-widget-row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
   const wide = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2'));
   nodeAssert.match(wide, /widget__badge">3</, 'drei verschiedene Personen sind im Dienst, nicht vier Zeilen');
-  nodeAssert.equal(zeilen(wide), 4, 'auf 1x2 (Deckel 5) passen alle vier Zeilen');
+  // EINE ZEILE JE PERSON: Alice mit Schicht UND Extra ist eine Zeile.
+  nodeAssert.equal(zeilen(wide), 3, 'auf 1x2 (Deckel 5) passen alle drei Personen');
 
   const narrow = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1'));
   nodeAssert.match(narrow, /widget__badge">3</, 'die Kopfzahl bleibt der wahre Bestand, unabhaengig von der Kachelgroesse');
-  nodeAssert.equal(zeilen(narrow), 3, 'auf 1x1 (Deckel 3) werden nur drei der vier Zeilen gezeigt');
+  nodeAssert.equal(zeilen(narrow), 3, 'auf 1x1 (Deckel 3) passen die drei Personen');
+});
+
+// Die Kachel "Schichtplan" - eine Zeile je Person mit "jetzt" und "danach".
+test('Schedule-Widget: one row per person with now / next / done / free, the following lesson and the span', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = [{ id: 1, display_name: 'Alex' }, { id: 2, display_name: 'Mia' }, { id: 3, display_name: 'Sam' }, { id: 4, display_name: 'Kim' }];
+  const early = { id: 1, name: 'Frueh', short_code: 'F', color: '#0891b2', start_time: '06:00', end_time: '14:00', fields: [{ id: 9, position: 0, show_in_overlay: 1 }] };
+  const late = { id: 2, name: 'Spaet', short_code: 'S', color: '#c026d3', start_time: '14:00', end_time: '22:00', fields: [] };
+  const lesson = (/** @type {any} */ id, /** @type {any} */ start_time, /** @type {any} */ end_time) => ({ id: 10 + id, name: `${id}. Stunde`, short_code: String(id), color: '#0e7490', start_time, end_time, fields: [{ id: 5, position: 0, show_in_overlay: 1 }, { id: 6, position: 1, show_in_overlay: 1 }] });
+  const lessons = [['08:00', '08:45', 'Mathe', 'R12'], ['09:55', '10:40', 'Englisch', 'R7'], ['10:45', '11:30', 'Bio', 'R12']];
+  const entries = [
+    { user_id: 1, source: 'pattern', shift_type: early, field_values: { 9: '3B' } },
+    ...lessons.map(([a, b, fach, raum], i) => ({ user_id: 2, source: 'pattern', shift_type: lesson(i + 1, a, b), field_values: { 5: fach, 6: raum } })),
+    { user_id: 3, source: 'pattern', shift_type: late, field_values: {} },
+    { user_id: 4, source: 'override', shift_type: null, field_values: {} },
+  ];
+  const rowOf = (/** @type {any} */ html, /** @type {any} */ name) => (html.split('<div class="list-row schedule-widget-row"').find((/** @type {any} */ chunk) => chunk.includes(`schedule-widget-row__name">${name}<`)) ?? '');
+  const html = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true, previous: [] }, users, '1x2', { hour: 10, minute: 0 }));
+  const zeilen = (html.match(/<div class="list-row schedule-widget-row"/g) || []).length;
+  nodeAssert.equal(zeilen, 4, 'one row per household member');
+  nodeAssert.match(rowOf(html, 'Alex'), /<b>[^<]*<\/b> ?Frueh \u00b7 3B/, 'one entry: the type name, its fields as meta');
+  nodeAssert.doesNotMatch(html, /schedule-widget-row__now/, 'no badge in the tile: the line already says "Jetzt"');
+  nodeAssert.match(rowOf(html, 'Mia'), /Englisch \u00b7 R7/, 'a timetable day: the subject is the title, the room the meta');
+  nodeAssert.match(rowOf(html, 'Mia'), /schedule-widget-row__sub">[^<]*3[^<]*\u00b7[^<]*schedule\.today\.then[^<]*Bio/, 'line 2: the count, the span and what comes next');
+  nodeAssert.match(rowOf(html, 'Sam'), /<b>[^<]*schedule\.today\.from[^<]*<\/b> ?Spaet/, 'later: "from 14:00 Spaet"');
+  nodeAssert.match(rowOf(html, 'Kim'), /Freier Tag|schedule\.freeDay/, 'a free marker reads as free');
+  const evening = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true, previous: [] }, users, '1x2', { hour: 23, minute: 0 }));
+  nodeAssert.match(rowOf(evening, 'Alex'), /schedule\.today\.done/, 'everything over: done for today');
+  // Eine Nachtschicht von gestern laeuft um 05:00 noch: "jetzt ... bis 06:00".
+  const night = { id: 3, name: 'Nacht', short_code: 'N', color: '#2563eb', start_time: '22:00', end_time: '06:00', fields: [] };
+  const morning = markupOf(__test.renderScheduleWidget({ entries: [{ user_id: 1, source: 'pattern', shift_type: early, field_values: {} }], hasTypes: true, previous: [{ user_id: 1, source: 'pattern', shift_type: night, field_values: {} }] }, users, '1x2', { hour: 5, minute: 0 }));
+  nodeAssert.match(rowOf(morning, 'Alex'), /Nacht[^]*schedule\.mine\.until/, 'the night of yesterday is still running');
+  nodeAssert.match(html, /data-route="\/schedule\/day\?visit=1"/, 'a row leads to the day, without changing the remembered view');
+});
+
+// Wer heute nur noch seine Nacht von gestern laeuft, steht in der Kachel.
+test('Schedule-Widget: a person whose only shift is still running from yesterday has a row (night shift at 03:00, 24-h duty at 07:00)', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = [{ id: 1, display_name: 'Alex' }, { id: 2, display_name: 'Mia' }];
+  const night = { id: 3, name: 'Nachtdienst', short_code: 'N', color: '#2563eb', start_time: '22:00', end_time: '06:00', fields: [{ id: 9, position: 0, show_in_overlay: 1 }] };
+  const duty = { id: 4, name: 'Dienst', short_code: '24', color: '#d97706', start_time: '08:00', end_time: '08:00', fields: [] };
+  const rowOf = (/** @type {any} */ html, /** @type {any} */ name) => (html.split('<div class="list-row schedule-widget-row"').find((/** @type {any} */ chunk) => chunk.includes(`schedule-widget-row__name">${name}<`)) ?? '');
+  const slice = (/** @type {any} */ previous) => ({ entries: [], previous, hasTypes: true });
+  const afterNight = markupOf(__test.renderScheduleWidget(slice([{ user_id: 1, source: 'pattern', shift_type: night, field_values: { 9: 'ICU' } }]), users, '1x2', { hour: 3, minute: 0 }));
+  nodeAssert.match(rowOf(afterNight, 'Alex'), /<b>[^<]*<\/b> ?Nachtdienst \u00b7 ICU[^]*schedule\.mine\.until/, 'running until 06:00');
+  nodeAssert.match(afterNight, /widget__badge">1</, 'and counted as on shift');
+  nodeAssert.doesNotMatch(afterNight, /widget--schedule[^>]*>[^]*schedule\.empty/, 'not the empty tile');
+  const afterDuty = markupOf(__test.renderScheduleWidget(slice([{ user_id: 2, source: 'pattern', shift_type: duty, field_values: {} }]), users, '1x2', { hour: 7, minute: 0 }));
+  nodeAssert.match(rowOf(afterDuty, 'Mia'), /<b>[^<]*<\/b> ?Dienst/, 'the 24-h duty of yesterday runs until 08:00');
+  const later = markupOf(__test.renderScheduleWidget(slice([{ user_id: 1, source: 'pattern', shift_type: night, field_values: {} }]), users, '1x2', { hour: 9, minute: 0 }));
+  nodeAssert.match(rowOf(later, 'Alex'), /schedule\.today\.done/, 'at 09:00 the night is over: done, like the day view');
+});
+
+// Stundenplan-Tag = mindestens zwei Rotationseintraege; sonst der Typname zuerst, die Anzeigewerte dahinter.
+test('Schedule-Widget: a timetable day is named by the subject, a shift with an extra by the type names ("Jetzt Training - danach Nachtdienst - ICU"); only overlay fields are meta', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = [{ id: 1, display_name: 'Alex' }, { id: 2, display_name: 'Mia' }];
+  const night = { id: 3, name: 'Nachtdienst', short_code: 'N', color: '#2563eb', start_time: '22:00', end_time: '06:00', fields: [{ id: 9, position: 0, show_in_overlay: 1 }, { id: 10, position: 1, show_in_overlay: 0 }] };
+  const training = { id: 5, name: 'Training', short_code: 'T', color: '#d97706', start_time: '17:00', end_time: '18:00', fields: [] };
+  const lesson = (/** @type {any} */ id, /** @type {any} */ start_time, /** @type {any} */ end_time) => ({ id: 20 + id, name: `${id}. Stunde`, short_code: String(id), color: '#0e7490', start_time, end_time, fields: [{ id: 5, position: 0, show_in_overlay: 1 }, { id: 6, position: 1, show_in_overlay: 1 }] });
+  const entries = [
+    { user_id: 1, source: 'pattern', shift_type: night, field_values: { 9: 'ICU', 10: 'geheim' } },
+    { user_id: 1, source: 'extra', shift_type: training, field_values: {} },
+    { user_id: 2, source: 'pattern', shift_type: lesson(1, '08:00', '08:45'), field_values: { 5: 'Mathe', 6: 'R12' } },
+    { user_id: 2, source: 'pattern', shift_type: lesson(2, '09:55', '10:40'), field_values: { 5: 'Englisch', 6: 'R7' } },
+  ];
+  const rowOf = (/** @type {any} */ html, /** @type {any} */ name) => (html.split('<div class="list-row schedule-widget-row"').find((/** @type {any} */ chunk) => chunk.includes(`schedule-widget-row__name">${name}<`)) ?? '');
+  const html = markupOf(__test.renderScheduleWidget({ entries, previous: [], hasTypes: true }, users, '1x2', { hour: 17, minute: 30 }));
+  const alex = rowOf(html, 'Alex').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  nodeAssert.match(alex, /Training/, 'the running extra is named by its type');
+  nodeAssert.match(alex, /schedule\.today\.then.*Nachtdienst \u00b7 ICU/, 'then: the type name first, the overlay value after it');
+  nodeAssert.doesNotMatch(alex, /geheim/, 'a field without show_in_overlay is not on the tile');
+  const mia = rowOf(markupOf(__test.renderScheduleWidget({ entries, previous: [], hasTypes: true }, users, '1x2', { hour: 10, minute: 0 })), 'Mia').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  nodeAssert.match(mia, /Englisch \u00b7 R7/, 'two rotation entries: the subject is the title');
+  nodeAssert.doesNotMatch(mia, /2\. Stunde/, 'and not the type name');
+});
+
+// Vor dem Deckel stehen die, die jetzt arbeiten, dann die heute noch drankommen, dann fertig/frei.
+test('Schedule-Widget: the cap never cuts a person who works now; order now, next today, done or free, household order within a group', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = ['Anna', 'Ben', 'Cara', 'Dax', 'Emi', 'Finn'].map((name, i) => ({ id: i + 1, display_name: name }));
+  const at = (/** @type {any} */ id, /** @type {any} */ start_time, /** @type {any} */ end_time) => ({ id, name: `T${id}`, short_code: 'T', color: '#6C3AED', start_time, end_time, fields: [] });
+  const entry = (/** @type {any} */ user_id, /** @type {any} */ type) => ({ user_id, source: 'pattern', shift_type: type, field_values: {} });
+  const entries = [
+    entry(1, null), entry(2, null), entry(3, at(1, '06:00', '08:00')), // Cara ist fertig
+    entry(4, at(2, '18:00', '20:00')), // Dax kommt noch
+    entry(5, at(3, '14:00', '22:00')), // Emi kommt noch (frueher id-geordnet nach Dax)
+    entry(6, at(4, '06:00', '14:00')), // Finn arbeitet JETZT, hoechste id
+  ];
+  const html = markupOf(__test.renderScheduleWidget({ entries, previous: [], hasTypes: true }, users, '1x1', { hour: 12, minute: 0 })); // Deckel 3
+  // Zusatzzeilen (data-fill-row) zeigt erst applyRowFill: gezaehlt wird, was ohne Streckung steht.
+  const shown = html.split('<div class="list-row schedule-widget-row"').slice(1).filter((chunk) => !/^[^>]*data-fill-row/.test(chunk));
+  const names = shown.map((chunk) => /** @type {any} */ (/schedule-widget-row__name">([^<]+)</.exec(chunk))[1]);
+  nodeAssert.deepEqual(names, ['Finn', 'Dax', 'Emi'], 'now first, then the next-today people in household order; done and free are cut');
+  nodeAssert.match(html, /widget__badge">4</, 'the header still counts everyone with a shift');
+});
+
+test('loadScheduleSlice() fetches yesterday too and splits it from today', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const /** @type {any[]} */ calls = [];
+  const before = /** @type {any} */ (globalThis).__apiStub;
+  /** @type {any} */ (globalThis).__apiStub = {
+    get: /** @type {any} */ (async (/** @type {any} */ path) => {
+      calls.push(path);
+      if (path.startsWith('/schedule/entries')) return { data: { entries: [{ user_id: 1, date_key: '2030-05-01', shift_type: null }, { user_id: 1, date_key: '2030-04-30', shift_type: null }] } };
+      return { data: [] };
+    }),
+  };
+  // The three requests go out in the call itself, so the global stub is put back before the
+  // first await: the cases of this file overlap (Node 26), and another one would get this stub.
+  let loading;
+  try {
+    loading = __test.loadScheduleSlice('2030-05-01');
+  } finally { /** @type {any} */ (globalThis).__apiStub = before; }
+  const slice = await loading;
+  nodeAssert.ok(calls.some((c) => c.includes('from=2030-04-30&to=2030-05-01')), 'yesterday is part of the request');
+  nodeAssert.deepEqual(slice.entries.map((e) => e.date_key), ['2030-05-01']);
+  nodeAssert.deepEqual(slice.previous.map((e) => e.date_key), ['2030-04-30']);
 });
 
 test('Kennzahlreihe fuehrt mit den Modulen, die sonst kein Widget zeigen', async () => {
@@ -6721,7 +6840,7 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
       fasting: { settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null },
       nutrition: { target: { energy: 2000, protein: 80 }, totals: { energy: 900, protein: 30 }, entryCount: 3 },
       housekeeping: { configured: true, present: true, workerName: 'Maria', presentSince: soon(-1), unpaidAmount: 40, visitsThisMonth: 3 },
-      schedule: { hasTypes: true, entries: items(3, (i) => ({ user_id: i + 1, shift_type: i ? { name: 'Frueh', color: '#ff0000', icon: 'sun' } : null, source: i === 2 ? 'extra' : undefined })) },
+      schedule: { hasTypes: true, entries: items(3, (i) => ({ user_id: i + 1, shift_type: i ? { name: 'Frueh', color: '#ff0000', icon: 'sun' } : null, source: i === 2 ? 'extra' : undefined })).concat(/** @type {any} */ ({ user_id: 1, source: 'plan', plan: { category: 'school' }, shift_type: { name: 'Mathe', start_time: '08:00', end_time: '08:45' } })) },
       waste: { items: items(4, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i, color: '#00ff00', icon: 'trash' }, next: i ? { date_key: `2027-01-0${i}`, moved: i === 1, coalesced: i === 2, origins: [{ kind: 'schedule', original_date: '2026-12-31' }], deep_link: `?type=${i + 1}` } : null })), needsRefresh: true },
       pantryExpiring: { items: items(4, (i) => ({ name: `P${i}`, quantity: 1, unit: 'pcs', days_left: i - 1, location_name: 'fridge' })), total: 6 },
       todayMeals: [{ meal_type: 'lunch', recipe_id: 3, title: 'Suppe', recipe_has_image: true, cook_user_id: 1, cook_name: 'U0' }],
@@ -6773,6 +6892,23 @@ test('#2063: the budget tile names the days it sums when the month is not the ca
   const plain = markupOf(__test.renderBudgetWidget(data, 'EUR', '1x1'));
   nodeAssert.equal(plain.includes('2026-10-27'), false);
   nodeAssert.equal(plain.includes('monthlyBalance</span>'), true, 'the headline stands alone');
+});
+
+test('Schedule-Widget: eine ausgefallene Stunde steht durchgestrichen mit Wort da, ein Tag voller Ausfaelle sagt es', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const users = [{ id: 1, display_name: 'Mia' }];
+  const lesson = (/** @type {string} */ name, more = {}) => ({
+    user_id: 1, source: 'plan', plan_id: 4, plan: { name: 'Schule', category: 'school', kind: 'timetable' }, cancelled: false, change: null,
+    lesson: { room: 'A1', teacher: null }, shift_type: { id: null, name, color: '#2563EB', start_time: '08:00', end_time: '08:45' }, ...more,
+  });
+  const tile = (/** @type {any[]} */ entries) => markupOf(__test.renderScheduleWidget({ hasTypes: true, entries }, users, '1x1'));
+  const one = tile([lesson('Mathe'), lesson('Sport', { cancelled: true }), lesson('Deutsch', { change: { room: 'C3' }, original: { room: 'N2' }, lesson: { room: 'C3', teacher: null } })]);
+  nodeAssert.match(one, /<s>(<!--[^>]*-->)?Sport(<!--[^>]*-->)?<\/s>/, 'durchgestrichen');
+  nodeAssert.match(one, /schedule\.plans\.cancelled|fällt aus|cancelled/, 'und mit Wort, nicht nur als Stil');
+  nodeAssert.match(one, /Deutsch: [^<]*C3/, 'die geaenderte Stunde mit dem neuen Raum');
+  nodeAssert.match(one, /schedule-widget-row__name">Mia(<!--[^>]*-->)*<span class="schedule-widget-row__aside">/, 'auf der breiten Buehne neben dem Namen, in der Zeile selbst');
+  const all = tile([lesson('Mathe', { cancelled: true }), lesson('Sport', { cancelled: true })]);
+  nodeAssert.match(all, /schedule\.lesson\.allCancelled|Everything is cancelled|Alles fällt aus/, 'die Person bleibt auf der Kachel');
 });
 
 await Promise.all(pendingTests);

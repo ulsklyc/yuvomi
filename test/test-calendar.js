@@ -6,6 +6,7 @@
  */
 
 import { readdirSync } from 'node:fs';
+import strict from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { DESKTOP, PHONE, at, elementOf, parseHtml, px, select, splitTop } from './css-cascade.js';
 import { contrastRatio } from '../public/utils/contrast.ts';
@@ -7829,9 +7830,80 @@ test('#3786: holiday labels stay unchanged for a single region and show the regi
   assert(!holidayLabelHtml(xss).includes('<img') && !holidayLabelHtml(xss).includes('<b>'), 'escapes name and region');
 });
 
+// --- A school day is one entry of the calendar ---------------------------------------------------------------------
+
+const lessonsOfDay = async () => {
+  const { scheduleForRange } = await import('../public/pages/calendar/data.ts');
+  const plan = (/** @type {string} */ category, /** @type {number} */ id) => ({ plan_id: id, plan: { name: `${category} plan`, category, kind: category === 'school' ? 'timetable' : 'own' } });
+  const item = (/** @type {number} */ plan_item_id, /** @type {string} */ name, /** @type {string} */ start_time, /** @type {string} */ end_time, over = {}) => ({
+    date_key: '2026-10-14', user_id: 1, source: 'plan', plan_item_id, lesson: { room: `R${plan_item_id}`, teacher: null }, ...plan('school', 1),
+    shift_type: { id: 0, name, short_code: '', color: '#111111', start_time, end_time, fields: [] }, field_values: {}, note: null, ...over,
+  });
+  return (/** @type {any[]} */ extra = []) => scheduleForRange({ entries: /** @type {any} */ ([
+    item(2, 'Deutsch', '08:50', '09:35'), item(1, 'Mathe', '08:00', '08:45'), item(3, 'Bio', '12:35', '13:20'),
+    item(4, 'Sport', '13:30', '14:15', { cancelled: true }), ...extra.map((args) => item(.../** @type {[number, string, string, string, object]} */ (args))),
+  ]) }, '2026-10-14').entries;
+};
+
+test('the lessons of one plan on one day are one entry from the first to the last that takes place', async () => {
+  const merged = await lessonsOfDay();
+  const [day, ...rest] = merged();
+  strict.equal(rest.length, 0);
+  strict.equal(day.shift_type?.name, 'schedule.plans.category.school');
+  strict.deepEqual([day.shift_type?.start_time, day.shift_type?.end_time, day.cancelled], ['08:00', '13:20', false]);
+  strict.equal(day.lessons?.length, 4, 'the cancelled lesson stays for the detail');
+  const club = { plan_id: 2, plan: { name: 'Verein', category: 'club', kind: 'own' } };
+  const withClub = merged([[7, 'Handball', '16:00', '17:00', club], [8, 'Handball', '18:00', '19:00', club], [9, 'Chor', '20:00', '21:00', { ...club, cancelled: true }]]);
+  strict.deepEqual(withClub.map((entry) => entry.shift_type?.name), ['schedule.plans.category.school', 'Handball', 'Handball']);
+});
+
+test('a day with every lesson cancelled says so and has no times', async () => {
+  const { mergeLessonDays, lessonDayDetailHtml } = await import('../public/pages/calendar/lesson-days.ts');
+  const [day] = mergeLessonDays(/** @type {any} */ ([{ date_key: '2026-10-14', user_id: 1, source: 'plan', plan_id: 1, plan_item_id: 1, plan: { name: 'P', category: 'school', kind: 'timetable' }, cancelled: true,
+    shift_type: { name: 'Mathe', color: '#111111', start_time: '08:00', end_time: '08:45', fields: [] }, field_values: {} }]));
+  strict.deepEqual([day.shift_type?.start_time, day.cancelled], [null, true]);
+  const chip = calendarHelpers.renderScheduleChip(day, 'agenda-holiday');
+  strict.match(chip, /schedule\.lesson\.allCancelled/);
+  strict.match(lessonDayDetailHtml(day, 'Mia'), /lesson-day__row is-cancelled/);
+});
+
+test('the school day shows its span in the agenda and opens its lessons from there', async () => {
+  const [day] = (await lessonsOfDay())();
+  const chip = calendarHelpers.renderScheduleChip(day, 'agenda-holiday');
+  strict.match(chip, /data-action="view-schedule-entry"/);
+  strict.match(chip, /schedule-entry__start">[^<]*08:00[^<]*13:20/);
+  const { lessonDayDetailHtml, scheduleDayPath } = await import('../public/pages/calendar/lesson-days.ts');
+  const detail = lessonDayDetailHtml(day, 'Mia');
+  strict.equal((detail.match(/class="lesson-day__row/g) ?? []).length, 4);
+  strict.match(detail, /data-action="open-schedule-day"/);
+  strict.equal(scheduleDayPath(day.date_key), '/schedule/day?date=2026-10-14&visit=1');
+});
+
+test('several entries of the rotation on one day are one entry too, named after the rotation', async () => {
+  const { scheduleForRange } = await import('../public/pages/calendar/data.ts');
+  const { hasRotationDay, lessonDayDetailHtml } = await import('../public/pages/calendar/lesson-days.ts');
+  const item = (/** @type {number} */ pattern_day_id, /** @type {string} */ name, /** @type {string} */ start_time, /** @type {string} */ end_time) => ({
+    date_key: '2026-10-14', user_id: 1, source: 'pattern', pattern_id: 5, pattern_day_id, field_values: {}, note: null,
+    shift_type: { id: pattern_day_id, name, short_code: '', color: '#111111', start_time, end_time, fields: [] },
+  });
+  const entries = /** @type {any} */ ([item(2, 'Englisch', '09:00', '09:45'), item(1, 'Mathe', '08:00', '08:45')]);
+  strict.equal(hasRotationDay(entries), true);
+  strict.equal(hasRotationDay([entries[0]]), false, 'one shift of a rotation stays a shift');
+  const named = scheduleForRange(/** @type {any} */ ({ entries, patterns: [{ id: 5, name: 'School year' }] }), '2026-10-14').entries;
+  strict.deepEqual(named.map((entry) => [entry.shift_type?.name, entry.shift_type?.start_time, entry.shift_type?.end_time]), [['School year', '08:00', '09:45']]);
+  strict.match(lessonDayDetailHtml(named[0], 'Mia'), /lesson-day__name">Mathe<[\s\S]*lesson-day__name">Englisch</);
+  strict.match(scheduleForRange(/** @type {any} */ ({ entries }), '2026-10-14').entries[0].shift_type?.name ?? '', /schedule\.views\.entries/);
+});
+
+test('the agenda lists a person\'s entries of a day by their start', async () => {
+  const { byPersonAndStart } = await import('../public/pages/calendar/views/agenda.ts');
+  const item = (/** @type {number} */ user_id, /** @type {string} */ start_time) => ({ user_id, shift_type: { start_time } });
+  const sorted = byPersonAndStart(/** @type {any} */ ([item(2, '10:00'), item(1, '06:00'), item(2, '08:00')]));
+  strict.deepEqual(sorted.map((entry) => [entry.user_id, entry.shift_type?.start_time]), [[2, '08:00'], [2, '10:00'], [1, '06:00']]);
+});
+
 // --------------------------------------------------------
 // Ergebnis
 // --------------------------------------------------------
 const { failed } = await finish();
 if (failed > 0) process.exit(1);
-

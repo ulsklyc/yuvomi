@@ -1,18 +1,28 @@
 import { buildTodayCockpitModel } from '../today/cockpit-model.ts';
+import { addLocalDays } from '/shared/date.ts';
+import type { ScheduleEntry } from '/utils/schedule-types.ts';
 import { eventHasEnded, householdNowStamp } from '../events.ts';
 import { buildTodayTimeline } from '../today/timeline.ts';
+import { schoolPeople } from '../tiles/school.ts';
+import { nowFields } from '/shared/timezone.ts';
+import { continuesInto, entryClockState } from '/utils/schedule-today.ts';
+import type { HiddenDay } from '../tiles/schedule.ts';
 import { dashboardQuery, fetchPendingReminders } from '/utils/dashboard-widgets.ts';
 import { api } from '/api.js';
 import type { OverviewSession, SessionData } from './types.ts';
 import type { WidgetConfig } from '../widgets.ts';
 
 
+/** The fingerprint of an overview session: both arrangements count, on a phone a tile may be on in its own one only. */
+export const sessionFingerprint = (ses: Pick<OverviewSession, 'data' | 'widgetConfig' | 'phoneWidgetConfig'>, now = new Date()) =>
+  todayFingerprint(ses.data, ses.widgetConfig, now, ses.phoneWidgetConfig);
+
 /**
  * Was sich am Tag allein durch die Uhr aendert: welche Zeilen im Blatt stehen
  * (samt offen/ueberfaellig) und welche Termine vorbei sind. Ein Stempel, kein
  * Markup - verglichen wird nur, ob ein Neuaufbau etwas anderes zeigen wuerde.
  */
-export function todayFingerprint(data: SessionData | null | undefined, cfg: WidgetConfig[], now = new Date()) {
+export function todayFingerprint(data: SessionData | null | undefined, cfg: WidgetConfig[], now = new Date(), phoneCfg: WidgetConfig[] | null = null) {
   if (!data) return '';
   const model = buildTodayCockpitModel(data, cfg, { now });
   const nowStamp = householdNowStamp(now);
@@ -35,7 +45,21 @@ export function todayFingerprint(data: SessionData | null | undefined, cfg: Widg
   // Block hiess weiter „als Naechstes", seine Fahne zaehlte ins Leere, und der
   // naechste kam erst dran, wenn irgendwo etwas endete.
   const running = items.filter((item) => item.state === 'now').map((item) => item.key);
+  // The school and schedule tiles move what is running with the clock, for everybody in the household.
+  const clock = nowFields(now);
+  const nowMinutes = clock.hour * 60 + clock.minute;
+  const shown = (id: string) => [...cfg, ...(phoneCfg ?? [])].some((w) => w.id === id && w.visible);
+  const lessons = shown('school')
+    ? schoolPeople(data.schedule, [], nowMinutes).flatMap((person) => person.lessons.map((lesson) => lesson.state))
+    : [];
+  const shifts = shown('schedule')
+    ? [
+      ...(data.schedule?.entries ?? []).map((entry) => entryClockState(entry, { nowMinutes })),
+      ...continuesInto(data.schedule?.previous ?? []).map((entry) => entryClockState(entry, { nowMinutes, cont: true })),
+    ]
+    : [];
   return JSON.stringify([
+    lessons, shifts,
     model.rows.map((row) => [row.kind, row.objectId ?? row.members?.map((m) => m.objectId), row.title, row.open, Boolean(row.overdue)]),
     model.overflow, Boolean(model.coda), Boolean(model.state), ended, [...new Set(passed)],
     timeline?.nextKey ?? null, [...new Set(running)],
@@ -79,12 +103,17 @@ export async function loadPendingReminders(request: (path: string) => string = (
  */
 export async function loadScheduleSlice(day: string) {
   const [entriesRes, typesRes, peopleRes] = await Promise.all([
-    api.get(`/schedule/entries?from=${day}&to=${day}`),
+    // `hidden_days`: whose lessons a sick or vacation day replaced (the school tile says so instead).
+    // One day earlier: yesterday's night shift is still running (the tile shows it as "now").
+    api.get(`/schedule/entries?from=${addLocalDays(day, -1)}&to=${day}&hidden_days=1`),
     api.get('/schedule/shift-types'),
     api.get('/auth/users').catch(() => ({ data: [] })),
   ]);
+  const all: ScheduleEntry[] = entriesRes.data?.entries ?? [];
   return {
-    entries: entriesRes.data?.entries ?? [],
+    entries: all.filter((entry) => entry.date_key === day),
+    previous: all.filter((entry) => entry.date_key !== day),
+    hidden: ((entriesRes.data?.hidden_days ?? []) as HiddenDay[]).filter((row) => row.date_key === day),
     hasTypes: (typesRes.data ?? []).length > 0,
     people: peopleRes.data ?? [],
   };

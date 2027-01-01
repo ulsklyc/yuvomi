@@ -110,12 +110,11 @@ export const REMINDER_ORIGINS = {
   // entity_type fuer zwei Sync-Quellen, eine Modul-Beschriftung.
   cycle_period:           { titleKey: 'health.cycle.title',     url: '/health' },
   cycle_log_nudge:        { titleKey: 'health.cycle.title',     url: '/health' },
-  // '/schedule/patterns', nicht bloss '/schedule' (S-10, UX-Audit): Schedule
-  // hat einen Tab-Deep-Link (public/utils/schedule-tabs.ts) -
-  // die Planung ist der Tab, auf dem sowohl die eigene Schicht (Heute-Karte)
-  // als auch ihre Ausnahmen/Zusatzschichten stehen.
-  schedule_entry:         { titleKey: 'nav.schedule',           url: '/schedule/patterns' },
-  schedule_extra_entry:   { titleKey: 'nav.schedule',           url: '/schedule/patterns' },
+  // '/schedule/day', nicht bloss '/schedule' (S-10, UX-Audit): die nackte
+  // Adresse oeffnet die zuletzt gewaehlte Ansicht, die Erinnerung meint den Tag
+  // mit der eigenen Schicht (public/utils/schedule-tabs.ts; alte Adressen leiten um).
+  schedule_entry:         { titleKey: 'nav.schedule',           url: '/schedule/day?visit=1' },
+  schedule_extra_entry:   { titleKey: 'nav.schedule',           url: '/schedule/day?visit=1' },
   // url here is only the fallback used when waste_type_id/waste_date_key are
   // unavailable (entity deleted between sync and delivery) - the normal path
   // overrides it in reminderPayload() with the stable ?type=&date= deep link
@@ -540,14 +539,17 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
       CASE WHEN r.entity_type = 'pantry_item'
         THEN (SELECT expires_on FROM pantry_items WHERE id = r.entity_id) END AS pantry_expires_on,
       CASE
-        WHEN r.entity_type = 'schedule_entry' THEN (
+        WHEN r.entity_type = 'schedule_entry' THEN COALESCE((SELECT x.start_time FROM schedule_reminder_entries e
+          JOIN schedule_overrides o ON o.user_id = e.user_id AND o.date_key = e.date_key
+          JOIN schedule_entry_times x ON x.override_id = o.id
+          WHERE e.id = r.entity_id AND e.pattern_day_id IS NULL), (
           SELECT t.start_time FROM schedule_reminder_entries e JOIN schedule_shift_types t ON t.id = e.shift_type_id
           WHERE e.id = r.entity_id
-        )
-        WHEN r.entity_type = 'schedule_extra_entry' THEN (
+        ))
+        WHEN r.entity_type = 'schedule_extra_entry' THEN COALESCE((SELECT x.start_time FROM schedule_entry_times x WHERE x.extra_id = r.entity_id), (
           SELECT t.start_time FROM schedule_extra_shifts e JOIN schedule_shift_types t ON t.id = e.shift_type_id
           WHERE e.id = r.entity_id
-        )
+        ))
       END AS schedule_start_time,
       CASE WHEN r.entity_type = 'waste_pickup'
         THEN (SELECT type_id FROM waste_reminder_entries WHERE id = r.entity_id) END AS waste_type_id,

@@ -4065,81 +4065,53 @@ unter den Falz schob. Vier Antworten, je eine Bauart, gemessen bei 390x844:
   Kategorie y 292 -> 186, Haushaltshilfe erste Besuchszeile y 475 -> 418. Eine Kennzahl mit
   dem Wert 0 entfaellt in der Zeile und mobil auch aufgeklappt (`metric-card--empty`); ein
   aktiver Kachel-Filter (Inventar „Braucht Aufmerksamkeit") haelt die Zeile aufgeklappt.
-- **Filter und Zeitraum eines Reiters sind hoechstens zwei Zeilen.** Schichtplan/Uebersicht
-  seit R22 (D6) EINE Werkzeugzeile: Zeitraum (der Reset liegt mobil auf dem Wert), Woche/Tag
-  und die Personen als ein Knopf mit den Gesichtern der Gewaehlten (`renderAvatarStack`), der
-  das Personenblatt des Kalenders oeffnet (`openFilterSheet`) - bis R21 Ansicht und Chipreihe
-  in Zeile 1, der Stepper in Zeile 2. Passt der Zeitraum am Telefon nicht ganz neben die
-  Werkzeuge (viele Personen, lange Woerter, groessere Schrift), steht er in einer eigenen Zeile
-  darueber statt gekuerzt zu werden (#4073). Seit R24 S7b steht diese Zeile IM KOPF (Center-Slot
-  `.schedule-nav`, siehe "EIN Wochenraster"). Auswertung: Person und Zeitraum nebeneinander ohne
-  Kartenflaeche, die Aktionen darunter (257 -> 104px). Feld-Labels, die dabei weichen,
+- **Filter und Zeitraum eines Reiters sind hoechstens zwei Zeilen.** Auswertung des Schichtplans: Person und
+  Zeitraum nebeneinander ohne Kartenflaeche, die Aktionen darunter (257 -> 104px). Feld-Labels, die dabei weichen,
   bleiben im Baum (geclippt), nie `display: none`.
-- **EIN Wochenraster: Schichtplan auf dem Raster des Kalenders (R22, D6; Critique a3 P2).**
-  Tageskopf („MO 19" nebeneinander, mittig, heute im Akzentkreis), 24-Stunden-Achse in
-  `--cal-hour-height`, Stundenlinien, Jetzt-Linie und der Scroll zur laufenden Stunde
-  (`alignedHourScroll`, morgens ab 07:00 bzw. ab dem ersten frueheren Block - im Kalender seit R24
-  auch in Woche/Tag, gemessen am Raster, der Schichttitel klebt an der sichtbaren Blockkante; ein
-  klebender Termintitel traegt die Flaeche seines Blocks, die Zeitzeile gleitet darunter, R24 S13) kommen aus EINEM
-  Baustein: `utils/time-grid.ts` + `styles/time-grid.css` (per `@import` in calendar.css und
-  schedule.css, `PAGE_STYLE_IMPORTS` im Router). Die verdichtete Stundenskala des Schichtplans
-  (nur belegte Stunden) ist entfallen. **Seit R24 S7b (S7-F1) dieselbe BAUART wie die
-  Kalender-Woche:** die Seite ist gedeckelt, jeder Reiter scrollt in seinem eigenen Port
-  (`.schedule-content.page-scrollport`, das Raster in `#schedule-week-scroll` wie `#week-scroll`),
-  die Tageskoepfe stehen ueber dem Port, und der Kopf klappt beim Scrollen per Klasse ein
-  (Architektur "innere Liste", `--period`). Zeitraum, Woche/Tag und Personen stehen im
-  Center-Slot des Kopfs (`.schedule-nav`, `--period-inline`): ab 768px in der Titelzeile wie
-  im Budget, am Telefon als letzte Kopfzeile UNTER den Reitern - neben dem Large Title blieben
-  dem Namen 125 von 184px („Schicht..."), und ueber den Reitern sprangen diese beim Wechsel auf
-  einen Reiter ohne Werkzeuge um eine Zeile; auf den anderen Reitern ist der Slot leer und
-  oeffnet keine Zeile. Gemessen 390px: Kopf 169 offen / 117 eingeklappt (vorher 117 + 56
-  Werkzeugzeile, angedockt 65 + 56), 820px 129 / 73, Desktop 117 ohne die 56px-Zeile darunter
-  (Raster ab y 186 statt 242). Bis R24 (R22 D6) scrollte die SEITE: der Kopf dockte mit
-  negativem `top`, Werkzeugzeile und Tageskoepfe klebten darunter (`.schedule-overview__dock`).
-  Waagerecht rollt derselbe Port, die Kopfzeile folgt (`wireOverviewScroll`). Je Tag eine
-  Spur je Person (Mindestbreite `--schedule-lane-min`), Kopf der Spur ohne den geteilten
-  Nachnamen; Eintraege ohne Uhrzeit stehen in der Ganztagszone unter dem Tageskopf. Gemessen
-  390px: Raster ab y 315 -> 198, Inhalt 53 -> 77 %. Guard `test:schedule` (R22 D6),
-  `test:calendar`. **Der Titel einer Schicht steht an der SICHTBAREN Oberkante ihres Blocks**
-  wie im Kalender: `position: sticky` im Port, die Zeit eine Zeile darunter (seit R24 S7b; bis
-  dahin gerechnet - `pinOverviewTitles()`, `--title-shift` -, weil der waagerechte Scroller
-  senkrecht nie rollte; R22-F, `test:schedule` "R22-F"). **Eine Blocksprache mit dem Kalender** (R23): der Block auf der
-  Achse traegt das Rezept von `.week-event` - Vollton-Kante `--cal-event-edge` in der
-  Schichtfarbe, Tinte 35 %, Titel halbfett; den Punkt tragen nur Eintraege ohne Stunde
-  (Ganztagszone, Feiertag), wie die Schicht-Chips des Kalenders. **Tage rasten an der Achse
-  ein** (`scroll-snap`, Polster = Achsenbreite), und am Telefon ist ein Tag so breit, dass
-  ganze Tage ins Bild passen (drei bei einer Person, sonst einer; vorher 2,8 und der erste
-  halb unter der Achse). Neben der Seitenleiste ebenso **ganze Tage**: so viele, wie das
-  Mindestmass (7rem je Spur) erlaubt, gemessen am Abschnitt (`container-type`, `cqi`) - bei
-  1024px sechs Tage zu 113px statt sieben zu 112px mit einem 4px-Streifen des ersten neben der
-  Achse (R23 S11b). **Die Ausrichtung auf jetzt ist EIN Weg mit dem Kalender**
-  (`scrollGridToNow`, utils/time-grid.ts, R24 S7b): morgens ab 07:00 bzw. ab dem ersten
-  frueheren Block, die laufende Stunde ganz im Bild - ohne die Flaeche hinter der Tab-Leiste
-  (`scroll-padding-block-end` des Ports; im Kalender stand 18 Uhr mobil bis dahin hinter dem
-  Glas). Sie rollt nur den Port, der Kopf bleibt offen; eingeklappt wird er nur von einem
-  Nutzer-Scroll (Critique G1-Schichtplan-P2-1 - in S7 noch per gehaltenem Kopf geloest). **Ein
-  Reiterwechsel** beginnt im neuen Port oben, die Uebersicht wieder auf der laufenden Stunde,
-  derselbe Reiter neu gezeichnet behaelt seinen Stand in beiden Achsen; `update()` meldet
-  `'own-scroll'`. Den Nachlauf fuer kurze Reiter (`--schedule-tail`, R23 S10) braucht es nicht
-  mehr: der Kopf liegt ausserhalb jedes Ports.
-  **Der FAB nennt den Plan** (R23 D14): „+ Schichtplan" in Planung UND Uebersicht (derselbe
-  Dialog; vorher „Eintrag" und auf der Uebersicht kein Anlegeweg), nur die Auswertung bleibt
-  ohne. Freie Tage sind dort kein Balken unter den Schichtarten, sondern stehen in der Notiz der
-  Kennzahl („Schichten · Freie Tage: 9").
-- **Schichtplan: der Plan zuerst (R17, E1).** "Vergleich" ist erster Reiter und Startreiter,
-  die eigene Person vorgewaehlt; ohne Schichtart oder Plan traegt er den Leerzustand, der das
-  Fehlende anlegt, statt Personenwahl und Stepper ueber einem leeren Raster. "Heute" steht seit
-  R24 IM RASTER der Uebersicht (Tageskopf im Akzentkreis, Jetzt-Linie, die Bloecke), nicht mehr
-  als Zeile aus Marken ueber jedem Reiter (`.schedule-today`, R17 bis R24): auf den
-  Konfigurations-Reitern klebte sie ohne Abstand unter der Reiterlinie, auf der Uebersicht lag
-  sie ueber dem Bild (Critique G1-Schichtplan-P2-2). Der Slot ueber den Reitern traegt nur die
-  Ueberschneidungs-Warnung. Schichtart und Plan sind `.list-row` mit "Bearbeiten"/"Loeschen"
-  wie Ausnahmen und Zusatzschichten; deren Zeilentitel ist die SCHICHT („U · Urlaub"), Datum
-  und Person stehen in der Meta (R24, vorher das Datum als Titel). Bearbeiten oeffnet den
-  Dialog des Anlegens mit EINEM "Speichern" (Plan samt Zyklustagen) - kein `<details>` mit
-  Formular in der Flaeche. Die Vorlagen unter den Schichtarten sind kleine Sekundaerknoepfe
-  hinter einem Satz, der sagt, was sie tun („Typische Schichtarten anlegen:"); die Gruppen
-  „Mit Uhrzeit"/„Ganztaegig" sind Gruppenlabel (12/600), keine zweite Abschnittsstufe.
+- **Schichtplan: ein Schalter Tag | Woche | Monat.** Alles andere (Monat ausfuellen, Plaene, Schichtarten und
+  Felder, Statistik) steht im ⋯-Menue; Statistik und Schichtarten sind Seiten mit Rueckweg. Am Telefon hat der Kopf
+  keine Titelzeile (die `h1` bleibt fuer Vorlesegeraete): Zeile 1 Ansicht und ⋯, Zeile 2 ‹ Zeitraum › und die
+  Personen - auch bei sechs Personen bei 320px EINE Zeile (ab fuenf ein gestapelter Knopf mit Namensliste). Ein Tipp
+  auf den Titel fuehrt zu heute. Breit (Container) steht alles in einer Zeile und der gewaehlte Tag samt Editoren in
+  der rechten Spalte, nicht im Modal (`pages/schedule/panel.ts`: dasselbe Markup in Blatt und Spalte).
+- **Schichtplan: Plaene sind Seiten, ihr Editor haelt einen Entwurf** (`sp-*` in `schedule-views.css`). Kopf
+  „Abbrechen | Name | Fertig"; Einstellungen als Zeilengruppe, Auswahl als Blatt bzw. rechte Spalte (`showPanel`).
+  Im Stundenraster ist jede Zelle ein Ziel: Fach und Raum, ein abweichender Raum unterstrichen und fett. Ein
+  Schultag liest sich in Woche und Monat als Wort mit Spanne, nie als Zahl. Ein Konflikt beim Speichern zeigt
+  beide Aenderungen und verwirft nichts ungefragt.
+- **Woerter statt Buchstaben.** Eine schmale Zelle zeigt den Namen, solange er gemessen passt (`wordHtml()` +
+  `fitWords()`; in der Wochenzelle auch auf zwei Zeilen), sonst den Kurzcode; nie nach Zeichenzahl gekuerzt. Neue
+  Schichtarten bekommen als Kurzcode ein Wort des Namens.
+- **Die Schichtfarbe (`.sv-shift`, `--shift-color`)** folgt dem Ereignisblock des Kalenders: Vollton-Kante
+  `--cal-event-edge`, `--tint-surface` auf `--color-surface-work`, Tinte 35 % der Nutzerfarbe, `--radius-xs`; aus dem
+  Rhythmus: gestrichelte Kante und Waschung, nie `opacity`. In der Monatszelle einer Person fuellt die Toenung die
+  Zelle, ohne Kante. `shiftUnitHtml` (`.schedule-shift`) zeichnet Statistik, Schichtarten und
+  Rotations-Editor.
+- **Die kompakte Zeit hat EINE Quelle: `shiftTimeShortText()` (utils/date-format.ts).** „6-14",
+  „22-6", „16-24" (ein Ende um Mitternacht ist das Ende des Tages, nie „16-0"), „24 h" fuer
+  einen 24-Stunden-Dienst, „ganztaegig" ohne Zeiten; sie folgt der 12-/24-Stunden-Einstellung und
+  den Ziffern der Sprache. Die Achse eines 0-24-h-Lineals beschriftet `hourAxisText()`, im Zeitstrahl wie in
+  der Tageskarte der Schichtarten. Nichts
+  im Schichtplan formatiert eine Uhrzeit oder einen Wochentag von Hand (Wochentage:
+  `weekdayShortByIndex()` bzw. `weekdayShort()`, nie ein Zeichenschnitt - „Mo" und „Mi"
+  kollidieren in pt/id/hu und zerreissen Hindi).
+- **24-Stunden-Dienste setzen sich fort.** Beginn gleich Ende zaehlt 24 Stunden, ist KEINE Nachtschicht (Nacht =
+  ueber Mitternacht HINAUS) und steht in dichten Zellen als „24 h". Am Folgetag zeigen Zelle („bis 08:00"), Zeile,
+  Zeitstrahl und Tagesblatt („Laeuft weiter von …") die Fortsetzung. Eine Ruhetag-Empfehlung gibt es nicht.
+- **Auswahlkarten im Dialog („Was moechtest du eintragen?", `.add-choice`).** Kommt eine Handlung in mehreren
+  Absichten vor, fragt der Dialog zuerst: jede Wahl ist EINE Karte aus Zeichen, Titel und einem Satz. Das „+" des
+  Schichtplans bietet: einen Tag aendern, Urlaub oder krank, Dienste fuer einen Monat, was sich wiederholt.
+- **Monat ausfuellen ist ein eigener Modus im Monat**, kein Dialog: Kopf „Abbrechen | Monat | Fertig", am Telefon
+  die Pinselleiste im Daumenbereich (ueber der Navigation), breit in der rechten Spalte. Tage ausserhalb des Monats
+  sind Orientierung ohne Schicht und Marke; Ungespeichertes traegt einen Akzentrahmen. Verlassen mit
+  Ungespeichertem fragt.
+- **Ein Tipp auf einen Tag oeffnet das Tagesblatt**: die Herkunft des Eintrags, eine Kachel je Schichtart, die mit
+  einem Tipp sofort schreibt und mit „Rueckgaengig" EXAKT zurueckgibt (samt Notiz und Feldwerten); wer nur lesen
+  darf, sieht es ohne Knoepfe.
+- **Zeitraster (Kalender, Woche/Tag).** Tageskopf, 24-Stunden-Achse in `--cal-hour-height`, Stundenlinien und
+  Jetzt-Linie kommen aus `utils/time-grid.ts` + `styles/time-grid.css`. Der Scroll zur laufenden Stunde
+  (`alignedHourScroll`, `scrollGridToNow`) beginnt morgens ab 07:00 bzw. ab dem ersten frueheren Block und haelt die
+  Stunde ueber der Tab-Leiste (`scroll-padding-block-end`); der Titel eines Termins klebt an der sichtbaren Blockkante.
 - **Kacheln werden mobil kompakte Karten.** Praemien: 358x218 -> rund 130px (Zeichen und Text
   nebeneinander, Preis und Aktion darunter). Ein Abschnittstitel, der den Reiter wiederholt,
   steht mobil nur im Baum.
@@ -4160,9 +4132,8 @@ trug bis dahin 73px, ihre Leiste die feste Kuechenhoehe), vorn steht der Inline-
 45 %, Ellipse), die Leiste nimmt den Rest und scrollt mit Fade, der gewaehlte Reiter bleibt im
 Bild; die Reiter gleiten per FLIP an ihre neue Stelle (`wireCollapsingHeader`, `--dock-tabs`).
 Am Desktop bleibt die Bar-Zeile eine eigene Zeile. Guard: `test:mobile-chrome`, `test:ux-utils`.
-Der erste Reiter des Schichtplans heisst seit R21 "Uebersicht" wie in Budget und Gesundheit
-(vorher "Vergleich") und fehlt, solange es keine Schichtart gibt - kein leerer Reiter vorn.
-Ein Abschnittstitel, der den aktiven Reiter wiederholt ("Schichtarten" unter "Schichtarten"),
+Kein Reiter des Schichtplans fehlt, solange es keine Schichtart gibt (jeder zeigt den
+Leerzustand, der sie anlegt). Ein Abschnittstitel, der den aktiven Reiter wiederholt ("Schichtarten" unter "Schichtarten"),
 steht nur im Baum (`test:schedule`).
 Was hier NICHT umgezogen ist und warum, steht in der Messmatrix der Umsetzung: Vorrat (die
 Kuechen-Leiste hat keine Titelzeile, die Werkzeugzeile faltet beim Scrollen), Rezepte

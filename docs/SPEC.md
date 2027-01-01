@@ -6004,7 +6004,7 @@ patterns. Any member may add one; renaming or deleting one is the creator's call
 |--------|------|-----------|
 | name | TEXT | NOT NULL |
 | short_code | TEXT | optional, max 12 chars — the compact calendar strip shows this |
-| start_time / end_time | TEXT | HH:MM, both or neither (`CHECK`). `end <= start` means the shift crosses midnight; it stays on its start day |
+| start_time / end_time | TEXT | HH:MM, both or neither (`CHECK`). `end < start` means the shift crosses midnight and stays on its start day; `end == start` is a 24-hour duty (see "Night rule and 24-hour rule" under Schedule) |
 | color | TEXT | NOT NULL (default `#6C3AED`) |
 | icon | TEXT | optional Lucide icon name (migration 182), validated for form only (lowercase/digits/hyphens, ≤48 chars) — the same rule quick-links applies to its icon field, since the vocabulary itself lives client-side (`window.lucide`) and isn't reachable from the server |
 | created_by | INTEGER | FK → Users (SET NULL) — decides who may change it |
@@ -6060,6 +6060,13 @@ reassignment) instead of one `PUT` per day. Its cap is a separate constant from 
 *writes* real rows, cutting against the "computed on read, never materialized" rule above if it
 were allowed to run for years at a time; the number is sized for an absence, not a shadow pattern.
 
+`PUT /overrides/bulk` (`user_id`, `days: [{ date_key, shift_type_id | null }]`, `clear: [date_key]`; `days` and `clear` are both required)
+is the write path of the month editor: one transaction and one reminder resync for the whole call. `days` upserts (NULL is an explicit day off); an existing override keeps its `note`, and its
+custom field values stay while the shift type is unchanged and are cleared when it changes (fields
+belong to a type). `clear` deletes overrides with their field values and skips days that have none.
+`days` and `clear` together name at most 366 dates (`MAX_BULK_OVERRIDE_DAYS`), no date twice. It
+answers `{ data: { written, cleared } }`; any refusal or error writes nothing.
+
 #### Schedule Extra Shifts (Schedule v3, migration 186)
 
 Additive to whatever the primary pattern/override slot resolves for a day - never a replacement
@@ -6109,14 +6116,10 @@ computing its own qualifying set — otherwise a same-day extra would collide wi
 anchor slot, which is keyed by `date_key` and `pattern_day_id` (migration 188 allows several
 pattern-day rows on one day).
 
-**Frontend:** a separate "Extra shifts" list on the Schedule page's Patterns tab (not folded into
-the grouped override editor, whose merge key assumes at most one row per `(user_id, date_key)` and
-has no per-day disambiguator), each row shown with a small distinguishing badge (also applied to the
-dashboard "who's working today" widget and the Calendar overlay) so an extra reads as *additional*
-rather than a second primary entry. There is no separate Overrides tab — the Patterns tab shows all
-three lists (patterns, overrides, extras), and one create modal reaches all three kinds via two
-toggles: **Recurring** (a pattern vs. a one-time entry) and, if one-time, **Replace** (an override,
-which may carry a free/no-shift value) vs. **Add** (an extra, which must always name a real shift).
+**Frontend:** an extra is added from the day sheet and edited or deleted on its card there, for the whole group of
+consecutive identical days; it must always name a real shift. It carries a small badge (also on the dashboard
+tile and the calendar overlay) so it reads as *additional* rather than as a second primary entry. A changed day is
+likewise entered and edited in the day sheet; there is no separate list of overrides.
 
 #### Schedule Custom Fields (migration 189)
 
@@ -6154,12 +6157,20 @@ the shift type, same rule as editing the type itself. `GET /shift-types` (and th
 single-resource responses) embed each type's `fields: [{id, name, position, show_in_overlay}]`,
 ordered by `position`.
 
-**Frontend:** a shift type's card gains a second, independently-saved "Custom fields" section
-(`shiftTypeFieldsEditor()`), collapsed via the shared `advancedSection()` disclosure component and
-only rendered at all when the household has defined at least one field — a shift type with nothing
-attached (the common work-shift case) stays exactly as compact as before. Attaching, detaching,
-reordering, and toggling "show on calendar" are all local DOM edits, same as the cycle-day editor;
-nothing is written until its own Save button is pressed. Reordering offers **both** a drag handle
+**Values of a field taken off a shift type stay stored** and are back when the field is attached again.
+While it is off they are no part of the entry: no read shows them in `field_values`, and a write that
+keeps the shift type leaves them (a rotation's days keep them where place and shift type stay). Another
+shift type removes them with the other values, and they go with the entry or with the field.
+`GET /overrides`, `GET /extras` and `previous` of `PUT /days/{dateKey}` name them as
+`detached_field_values` (only when there are any); `PUT /overrides/bulk`, `PUT /days/{dateKey}`,
+`POST /extras` and `POST /extras/fill` take that back, so an undo or a rewritten extra shift keeps them.
+
+**Frontend:** the shift type dialog (`type-dialog.ts`) carries a "Custom fields" section
+(`shiftTypeFieldsEditor()`), only rendered when the household has defined at least one field — a
+shift type with nothing attached (the common work-shift case) stays exactly as compact as before.
+Attaching, detaching, reordering, and toggling "show in schedule and calendar" (the flag also names a unit in the schedule views, e.g. the subject or room, see "Timetables") are local DOM edits; they are
+written with the dialog's one "Save" (the type first, then its fields). Custom fields themselves
+are listed in Setup, with the shift types that carry them. Reordering offers **both** a drag handle
 (`public/utils/sortable.ts`'s `makeSortable()`) **and** keyboard-operable up/down buttons side by
 side — the wrapper's own rule is that drag is never the only path, and a structural guard
 (`test-frontend-audit.js`) enforces it for every `makeSortable()` caller in the codebase.
@@ -6175,7 +6186,7 @@ staleness window, since capture and id assignment happen in one request. `PUT /o
 and `POST /overrides/fill` (and their extra-shift equivalents) follow the same sharing rule
 `note` already established: a fill applies one set of values to every day in the range, not a value
 per day. Every read endpoint (`GET /patterns/{id}/days`, `GET /overrides`, `GET /extras`) embeds
-`field_values` per row; every delete path (`DELETE /overrides/{dateKey}`, `DELETE /overrides`,
+`field_values` per row; every delete path (`DELETE /overrides/{dateKey}`, `DELETE /overrides`, `PUT /overrides/bulk` (on `clear`),
 `DELETE /extras/{id}`, `DELETE /patterns/{id}` — whose pattern days only cascade at the FK level —
 and the user-deletion transaction, which cascades away all three entry kinds at once) explicitly
 deletes the matching `schedule_custom_field_values` rows first, since `entry_id` carries no real
@@ -6183,15 +6194,13 @@ foreign key for a cascade to ride on. Omitting `field_values` from a `PUT` leave
 untouched on both the override and the extra route; only an explicitly sent object (including `{}`)
 replaces them.
 
-**Frontend (capture):** the cycle-day editor, the override create/edit modals, and the extra-shift
-create/edit modals all render a field-input block right after their shift-type selector, sourced from
-that type's attached fields (`dayRowFieldsHtml()`, one function shared by all three editors) and
+**Frontend (capture):** the day sheet offers each attached field as chips of the values used before. The
+rotation editor's day panel and the extra-shift create and edit modals render a field-input block right after their shift-type selector, sourced from
+that type's attached fields (`dayRowFieldsHtml()`, one function shared by them) and
 rebuilt whenever the selected shift type changes — a type with no fields shows no block at all. The
-cycle-day editor reacts through `renderShell()`'s existing delegate; the three modals live outside
+rotation editor re-renders its day panel on a type change; the modals live outside
 `root` (`document.body`) and wire their own `change` listener per shift-type select
-(`wireOccurrenceFieldReactivity()`) the same way `pick-shift-icon` already has to. `overrideGroups()`/
-`extraGroups()` (the client-side "collapse consecutive identical days into one row" summarizers) now
-also require matching `field_values` to merge two days into the same group, the same rule they already
+(`wireOccurrenceFieldReactivity()`) the same way `pick-shift-icon` already has to. `extraGroups()` (the client-side "collapse consecutive identical days into one group" summarizer for the extra shift's Edit/Delete) also requires matching `field_values` to merge two days into the same group, the same rule they already
 apply to `note` — two adjacent days with different values are never one range, even if their shift
 type and note happen to match.
 
@@ -6204,16 +6213,17 @@ than N+1 per entry. `resolveEntries()` itself (`server/services/schedule.js`) st
 already doesn't know about extras or shift-type embedding either; both are merged in by the caller,
 same as before.
 
+The shift-type dialog says under "Custom fields" where the values are typed (per day: rotation editor on the day, or the day sheet's "Note & fields" action, which carries that name only when the day's type has fields and opens the form with the fields before the note); the day sheet's entry cards list every attached field, "Room: –" without a value. The "Show in schedule and calendar" switch row keeps the field name whole: on a narrow dialog the name has its own line, the switch and tools sit below it.
+
 A field only reaches a display surface when its `show_in_overlay` flag is set - filling one in
 without the flag keeps it purely informational, visible in the editors but nowhere else. Three
 surfaces read it, each via its own small `overlayMeta()`/`scheduleOverlayMeta()` (the exact same
 computation — note, then every overlay-visible field with a value, `· `-joined — reimplemented
 independently in each context rather than shared, matching this module's existing convention: every
 schedule-entry rendering helper already has its own copy per context, e.g. `clockLabel()` in
-`public/pages/schedule/model.ts` versus `scheduleTimeLabel()` in `public/pages/calendar/overlays.ts`,
+`public/pages/schedule/shared.ts` versus `scheduleTimeLabel()` in `public/pages/calendar/overlays.ts`,
 since the two pages have never imported from each other):
-- The blocks of the Schedule page's Overview tab (`public/pages/schedule/views/overview.ts`,
-  `overlayMeta()` from `model.ts`).
+- The entries of the Schedule page (`overlayLabel()` in `public/utils/schedule-today.ts`).
 - The Calendar module's overlay tooltip (`scheduleEntryTitle()` in `public/pages/calendar/overlays.ts`) — the
   chip/block label itself stays compact; only the hover title grows, matching how `note` already only
   ever showed there and not on the chip.
@@ -6225,7 +6235,7 @@ The dashboard "who's working today" widget deliberately does **not** show this �
 single compact line (avatar, name, shift) with no existing meta slot, and adding one would be a
 bigger layout change than the value justifies for a glanceable tile.
 
-**Overtime flag + print (Schedule v3):** the Statistics tab checks every rolling 7-day window
+**Overtime flag + print (Schedule v3):** Statistics checks every rolling 7-day window
 within the selected range against a per-user weekly-hours target (`schedule_weekly_hours`, see
 Personal preferences below; 40 by default) and, if any window's worked-hours total exceeds it, adds
 a third, warning-styled metric card showing the worst window's excess. Deliberately a rolling window,
@@ -6281,7 +6291,7 @@ holds three per-user settings (any field may be omitted from a `PUT` to leave it
   (see [Reminders](#reminders)) - the sync rebuilds it every pass, so it cannot be hand-set through the
   generic reminders API.
 - **Weekly-hours target (`schedule_weekly_hours`, migration v185):** the personal full-time figure
-  the Statistics tab's overtime flag scales against (see "Overtime flag + print" above), `null`
+  the statistics' overtime flag scales against (see "Overtime flag + print" above), `null`
   falling back to 40h/week. Per-user rather than a household field, since a part-time and a full-time
   member of the same household have different targets and the overtime card evaluates each member's
   own range. Always an integer 1-168 (168 = hours in a week) — 0 is rejected, not reinterpreted as
@@ -6293,33 +6303,97 @@ holds three per-user settings (any field may be omitted from a `PUT` to leave it
   for it to affect. A deliberate, separate switch rather than letting `weeklyHours: 0` mean "off" —
   0 keeps its ordinary meaning (an invalid target) either way.
 
-**Overview tab (Schedule v3):** the first of the four tabs (Overview, Shift types, Planning,
-Statistics) compares several household members' resolved schedules
-side by side, one lane per person, for a whole week or a single day (`GET /schedule/entries`, no new
-endpoint — the same call every other view already makes, just fetched for the selected people at
-once). Answers the "several fixed timetables, one glance" request from a proposed separate
-Timetables module/feature (#1018) without a second data model, since every resolved entry already
-carries a `user_id`.
+**Several people at once (Day and Week).** Both views compare household members side by side from
+`GET /schedule/entries`, without an endpoint of their own. This answers the "several fixed timetables, one glance"
+request (#1018) without a second data model, since every resolved entry carries a `user_id`.
 
-- **Person picker:** a real multi-select (unlike the Statistics tab's single-select picker), offering
-  only actual household members - filtered through the strict form of `householdMemberSql()`
-  (`server/services/household-members.js`), the one shared predicate, which excludes housekeeping
-  workers and split-expense guests. Selection persists per
-  browser (`localStorage`); a stale id for someone since removed or demoted is silently dropped on
-  load rather than left dangling.
-- **Fixed lane order:** lanes stay in the order the picker returns them, never re-sorted by who has
-  entries that day — the point of the view is that "the second child's column" is always in the same
-  place, so a lane still renders (empty) for a person with nothing on a given day rather than
-  collapsing and shifting every later lane.
-- **Overnight continuation:** a shift that crosses midnight continues into the next visible day as a
-  synthetic entry, the same "vanishing at midnight" problem the calendar overlay already solves for a
-  single person. The fetch window reaches one day earlier than the visible range specifically so a
-  shift starting on the last day of the previous week still has something to continue from on the
-  first visible day of the new one.
-- **Holidays:** the household's school/public holidays render as a banner above the grid, not inside
-  any one lane — a holiday has no `user_id`, so it belongs to the whole view rather than one column.
-- **Frontend only:** `public/pages/schedule/` (`buildOverviewLanes()` in
-  `views/overview.ts`) on the calendar's time grid; no new migration, no new route.
+- **People:** only household members, filtered through the strict form of `householdMemberSql()`
+  (`server/services/household-members.js`), which excludes housekeeping workers and split-expense guests
+  (`GET /schedule/household-members`, in household order). The choice persists per account in `localStorage`; a stale
+  id is dropped on load.
+- **Fixed order:** columns and rows stay in household order, never re-sorted by who has entries that day.
+- **Overnight continuation (Day timeline):** a shift that crosses midnight (night or 24-hour duty) continues into the
+  next day as a bar "until 08:00"; the week grid draws only the shift on its start day, and its "Off" line still counts
+  the continuation (see the night rule under Schedule). The fetched range starts one day earlier than the visible one,
+  so a shift of the previous week's last day still continues into the first.
+- **Holidays:** school and public holidays stand with their name in the day head; a holiday has no `user_id`, so it
+  belongs to the whole day.
+
+#### Plans, subjects and single-entry changes
+
+A second source of entries beside rotations: a **plan** is a dated timetable or set of fixed times of
+one person (school, university, vocational school, work, self-employment, club, other). Rotations,
+overrides and extra shifts keep their tables and their behaviour; a household without any of the data
+below gets the same answers as before. The screens are the plan pages under the ⋯ menu and the day sheet (see
+"Schedule" below); the API (and therefore MCP) offers the same.
+
+**Tables** (migration 336). `schedule_subjects`, `schedule_plans`, `schedule_plan_blocks`,
+`schedule_plan_periods`, `schedule_plan_items`, `schedule_day_changes`, `schedule_entry_times`. A
+person's subjects and plans go with their account, and blocks, periods, items and day changes with
+their plan. Own times go with their override or extra shift, and another shift type on that row drops
+them (a trigger on each of the two shift tables). A later migration that rebuilds one of those tables
+needs `foreignKeysOff`, or the cascade deletes the own times, and has to create the trigger again.
+
+| Table | Holds |
+|---|---|
+| `schedule_subjects` | per person: name (unique per person), short name, usual room, teacher, colour |
+| `schedule_plans` | person, `series_id`, name, category, kind (`timetable`/`times`), `weeks` 1-8, anchor Monday, `valid_from`/`valid_until`, `active`, `only_without_others`, `pause_school_holidays`, `pause_public_holidays`, `counts_as_work`, `revision`, `source_pattern_id` |
+| `schedule_plan_blocks` | date ranges; a plan with blocks applies only inside them |
+| `schedule_plan_periods` | lesson number, start, end |
+| `schedule_plan_items` | a week of the rotation (or every week) and a weekday, or one date; a period or own times; subject or title; label, room, teacher, colour |
+| `schedule_day_changes` | one per lesson and date: cancelled, or other subject, title, room, teacher, times; plus a note (and what a deleted substitute subject showed) |
+| `schedule_entry_times` | own start and end of one override or one extra shift; `keep_lessons` of an override |
+
+**Resolution** (`scheduleData()`): a day override replaces the whole day, lessons included; one with
+`keep_lessons` replaces the rotation only and the lessons stay. Otherwise
+rotation, plus every active plan that applies on that day, plus extra shifts. A plan applies inside its
+validity and blocks, unless a holiday pauses it, and, with `only_without_others`, only when the person
+has no lesson or shift that day from a rotation or a plan without that switch (a cancelled lesson
+counts, an extra shift does not). A rotation's free marker is left out on a day with lessons. Pauses
+follow the primary holiday region and only work while that holiday layer is switched on. The week of a
+plan is counted in weeks from its anchor, so it runs on across a year change.
+
+A lesson is an entry with `source: "plan"`, `plan_id`, `plan_item_id`, `cancelled`, `change`,
+`counts_as_work`, a `lesson` object with the effective subject, room and teacher, and a `shift_type`
+shaped object with `id: null`.
+
+**Changing a plan** with `effective_from` (a Monday) ends it the day before and starts a copy with the
+changes, sharing `series_id`; day changes from that Monday move along. Without it all weeks change.
+Item ids are stable, so a day change stays with its lesson. `PUT /day-changes` writes and clears many
+in one transaction and returns what was there, for undo.
+
+**Saving over an older copy.** Every plan has a `revision`, raised by each write to it, and `PUT` and
+`DELETE` name the one they read. Another value writes nothing and answers 409 `schedule_plan_changed`
+with the plan and all parts of its series. Parts of a series never overlap. A one-off item that is added
+or moved must lie inside the validity and blocks, and before `effective_from` it is refused rather than
+dropped. The answer of a save counts the day changes it removed (`dropped_day_changes`).
+
+**Converting** a rotation used as a timetable (`POST /patterns/{id}/convert`, with `dry_run`) builds a
+plan from its rows, creates the missing subjects and switches the rotation off without deleting it. The
+cycle must be a multiple of seven days, at most eight weeks, and at most 400 lessons. The preview names
+older rotations that apply again (`revealed_pattern_ids`) and newer ones beside which the lessons will
+show (`overlapping_pattern_ids`). While the plan exists, its rotation is not converted again.
+
+**Own times** (leaving early, half a day of holiday) are `start_time`/`end_time` on the override and extra
+routes and in their lists; left out keeps them, `null` removes them, and a change of shift type drops them.
+The entry then carries `own_times: true`, the type's `type_times` and `absence`. **A type without clock
+times is an absence:** it never counts as working time, a shift or a night, also with own times, and gets
+no start reminder. An override that gets own times keeps the day's lessons unless `keep_lessons` says
+otherwise; `POST /overrides/fill` writes whole days and removes both.
+
+**One day in one write:** `PUT /days/{dateKey}` sets or removes the override and adds, changes and removes
+extra shifts in one transaction. It answers the day and `previous`, a body for the same route that undoes
+it, and takes an `Idempotency-Key` (the one `PUT` that does, because it adds rows).
+
+**Rights** are those of patterns: `read` sees every plan and subject, writing needs `write` and is the
+person's own data, admins anyone's. Deleting a person removes their plans and subjects; deleting a
+subject writes its name, room, teacher and colour into the lessons that used it.
+
+**Other readers.** The ICS feed writes lessons with a stable UID per item and date, room as location,
+and leaves cancelled ones out; own times apply there, to shift-start reminders and to the time the push
+message names. **Lessons get no reminders.** The dashboard overview lists lessons with `source: "plan"` and a negative
+`shift_type.id`, cancelled ones left out. In the calendar the lessons of one plan on one day are **one** entry with
+their span that lists them when opened (`pages/calendar/lesson-days.ts`), as are several rotation entries of a day.
 
 ### Member Availability (migration v287, #1591)
 
@@ -6629,7 +6703,7 @@ and the footer share one line. Wall mode keeps its own cap.
 - Rewards (v0.96.0, reworked after the 2026-09-23 critique): **progress, not a leaderboard** - no ranks, no highlighted leader. The view follows the role the module itself asks for approving (`isAdminRequest`), not `family_role`, and the server sends it as `rewards.view`: **self** (participates, cannot approve) gets only the own row - balance, a quiet bar toward the next reward (`public/utils/reward-goal.ts`, the same rule as the module's overview), the last three earned or bonus points and the own pending requests; the siblings are not in the payload at all. **approver** sees every participant side by side, ordered by name, each with balance and goal, plus "N to approve" linking to `/rewards`. **family** (display tablet, members who neither collect nor approve) sees the same without pending requests. A single participant who is the viewer gets the self view. The metric tile shows the own balance and goal, or pending approvals for an approver, never a leader
 - Health (v0.96.0): today's medication doses as a "taken/total" progress bar with the next open dose and a low-stock reorder chip. **Personal scope (v1.50.1 · #592):** only the signed-in user's **own** medications are aggregated (private *and* family-visible ones); another member's medication never surfaces here, not even with `visibility = 'family'`. Shared medications stay on the Health page, which keeps its family-visible read scope
 - Housekeeping (v0.96.0): compact status — currently-present indicator (worker + since-time) or last visit + this-month visit count, plus an outstanding-amount chip
-- Schedule (Schedule v2): who is on shift or free today, one row per member with a resolved entry (the widget reuses `resolveEntries()`'s own rule — a member with neither a pattern nor an override for today has no row at all, the same as the module's own "today" card). Like Cycle, its own slice: `/dashboard` never carries it, the tile fetches `GET /schedule/entries` (household-wide, no owner scoping needed) plus the shift-type list client-side, and only when the tile is enabled. Default-hidden, offered as an opt-in in Customize; hidden when the Schedule module is disabled
+- Schedule: who is on shift or free today, one row per member with a resolved entry (the widget reuses `resolveEntries()`'s own rule — a member with neither a plan nor a rotation nor an override for today has no row at all), with what runs now and what comes next. A night shift from yesterday counts as running until it ends. Like Cycle, its own slice: `/dashboard` never carries it, the tile fetches `GET /schedule/entries` (household-wide, no owner scoping needed) plus the shift-type list client-side, and only when the tile is enabled. Default-hidden, offered as an opt-in in Customize; hidden when the Schedule module is disabled
 - Waste (#1063): the next pickup per active waste type, soonest first (`GET /waste/occurrences/next`), with the "needs a refresh" flag from `GET /waste/sources`. Like Schedule and Cycle its own slice: `/dashboard` never carries it, the tile fetches it client-side and only while it is visible. The widget option `types` limits it to chosen types; no selection means all. Default-hidden (`DEFAULT_HIDDEN_WIDGETS` in `public/utils/dashboard-widgets.ts`), like the module itself **Every row leads to its waste type (#1821):** a type with a next pickup deep-links to the occurrence as before, a type without one to `/waste?type=<id>`, where the page highlights its card.
 - Pantry "Expiring soon" (`pantry`): pantry batches whose best-before date has passed or falls within `EXPIRY_SOON_DAYS` (7, the same threshold as the pantry's own "expiring soon" chip), expired first, then by days left. One row per batch (`pantry_items` row) - no grouping by product until #1448. Batches with quantity 0 are left out. Served in the `/dashboard` payload as `pantryExpiring: { items, todayItems, total, expiredCount, todayCount }` (`server/services/pantry-expiring.js`); `items` is capped at 5 and carries `days_left` computed from the household day, the counts are uncapped, and `todayItems` lists what expires today on its own because those rows can fall behind expired ones in the capped list. Module `pantry`: `none` or a token without a pantry scope gets the empty shape; a failed query gives `null` and the tile's retry state. Display only; rows open `/pantry?filter=expired|soon`, which the pantry page reads as its filter chip. Default-hidden. What expires **today** also speaks in the today sheet while the tile is not visible (see the today sheet above)
 - Cycle (v0.98.0): **owner-only, opt-in** prediction glance — current phase, cycle day in a mini progress ring, and the next period as a countdown + date. Unlike the family-visible widgets, cycle data is **never aggregated into the shared `/dashboard` payload**: the tile fetches the signed-in user's own `/health/cycle` data client-side, and only when the tile is enabled. Default-hidden, offered as an opt-in in Customize; hidden when the Health module is disabled
@@ -7253,33 +7327,75 @@ One page module with nine deep-link routes (pattern like Settings, not like the 
 
 ### Schedule (`/schedule`)
 
-Off by default. Four tabs - Compare (the side-by-side weekly view, formerly labelled "Overview"),
-Shift types, Planning (patterns, overrides and extra shifts together) and Statistics - plus a
-one-line "today" strip above them. Each tab is its own route (`/schedule/overview`,
-`/schedule/shifts`, `/schedule/patterns`, `/schedule/statistics`; the routes themselves keep the
-`overview` path segment even though the tab label reads "Compare") registered like Health's sub-tabs
-(one exact route per tab, `public/utils/schedule-tabs.ts`, soft-navigated via the page module's
-`update()` export) - a reload or a shared/deep link lands on the right tab, and the browser Back
-button walks between tabs instead of leaving the page. **Compare is the first tab and the one the
-bare `/schedule` opens on**, with the member's own lane preselected until they choose themselves
-(a deliberately cleared selection stays empty). A household without shift types sees there the
-empty state that adds one (templates and "Add shift type"), one with shift types but no plan the
-empty state that adds a plan; the person picker and week stepper appear once there is something
-to compare. Shift types and plans are list rows; **editing one opens the same dialog as creating
-it**, with one "Save" - for a plan that dialog also carries the cycle days, and changing the cycle
-length adds or drops day groups in place. Clicking a schedule entry anywhere it renders (the
-"today" strip, the Compare grid, a week/day calendar block) opens a small read-only detail view
-(shift type, times, owner, note, custom field values, and its origin pattern/override/extra) -
-month-view calendar chips keep navigating to that day instead.
+Off by default. One switch with three views, **Day | Week | Month** (`/schedule/day`, `/schedule/week`,
+`/schedule/month`), and a **⋯ menu** for everything else: fill in a month, plans, shift types and custom fields,
+statistics. Statistics (`/schedule/statistics`), shift types/rotations (`/schedule/setup`), plans (`/schedule/plans`)
+and subjects (`/schedule/subjects`) are pages with a way back; the plan editor (`/schedule/plan`) holds a draft.
+Every address is its own route (`public/utils/schedule-tabs.ts`), soft-navigated through the page module's `update()`.
+
+**Start view.** The bare `/schedule` opens the view last used by this account; without one, the day. List or
+timeline and the people filter are kept per account too. **Former addresses redirect** (history is replaced):
+`overview` to the week, `patterns` to the month, `shifts` to `setup`. The dashboard tile, the calendar and reminder and
+notification links open `/schedule/day` for that visit only (`?visit=1`), without changing the remembered view. Without
+a shift type and without any plan every view shows the empty state that leads to the shift types (and offers a plan).
+
+**Header.** ‹ title ›; a tap on the title returns to today (the subtitle says "today" when away). People: up to four
+avatars - a tap shows only that person, a second tap everyone - and from five people one stacked button that opens a
+list with names. The same filter holds in all views; the month starts with the signed-in person. On a phone the
+header has no page title (the `h1` stays for screen readers) and the people share one row with the period.
+
+- **Day:** a week strip with a mark per person, **"Everyone free from …"** (the longest common window of at least an hour,
+  from now for today; all-day entries block nothing; hidden with one person), then **List** (word, person, time,
+  state running / in x h / done, time bar, the lines of a multi-entry day, extras on their own line, the following
+  three days) or **Timeline** (hours down, a column per person, now line, night and 24-hour continuation). On a
+  wide page the timeline and the list stand side by side.
+- **Week:** phone - days down, people across, sideways scrolling with a sticky day column when they do not fit; wide -
+  people down, days across. Holiday chips stand in the day heads. A cell opens that person's day.
+- **Month:** the calendar and the chosen day for everyone shown. One person: tinted cells with a word. Several: a bar
+  per person on a phone, every entry named on a wide page.
+- **Words, not letters.** A narrow box shows the name while it fits (measured; a week cell may take two lines), else
+  the short code; nothing is cut by a character count. The shift-type dialog suggests a word of the name as the short
+  code of a new type and previews the narrow box. Stored codes are not changed.
+- **Day sheet** (a sheet on a phone, the right-hand column on a wide page): a tile per shift type, one tap saves at
+  once with an exact **Undo** (note and custom field values come back), custom fields as chips of the values used
+  before, the note, "several days at once" and an extra shift. Members without write access see it read-only.
+- **"+"** asks what to enter: change a day, **vacation or sick** (person, an all-day type or free, first and last day
+  in a small calendar; says how many entries it replaces, asks before field values are dropped, one bulk request),
+  **shifts for a month**, or what repeats (rotation editor).
+- **Filling a month** happens in place in Month: a brush bar (*paint* or *in order*; digits 1-9, 0 free, Backspace
+  clears, Ctrl/Cmd+Z undoes), live counts, undo per step, a question before unsaved days are discarded or notes and
+  field values would be lost, one bulk request per person on save.
+- **Timetables.** An entry's visible name is its **overlay label** (the first filled value of an attached field with
+  `show_in_overlay`) on a day with two or more rotation entries; such a day is one block named after the rotation
+  with its span, and a one-tap change on it asks first, naming how many entries it replaces.
+- **Plans** (`plans.ts`, `plan-editor.ts`, `subjects.ts`): per person, each plan and rotation with its switch; the
+  templates (school, university, vocational school, fixed hours, shift work = rotation editor, self-employed, club,
+  empty). A new plan is a draft until "Done". *Lesson grid:* a cell opens the subjects of that person; another subject
+  takes its usual room, a room set for one lesson is underlined; one to eight weeks, lesson times, Saturday and
+  Sunday on demand. *Own times:* appointments on weekdays, in one week of the rotation or on single dates. Validity
+  and blocks, the holiday pauses (with a note and a link when the household has no holidays set up), counts as work,
+  only on otherwise empty days. Leaving with changes asks. A change of lessons in a running plan asks from which
+  Monday; a split's undo and a deletion's undo say that changes of single days do not come back. On
+  `schedule_plan_changed` a sheet lists what the others and this draft changed; applying merges the draft onto theirs
+  (`plan-merge.ts`, this draft wins only where both changed the same thing), nothing is dropped unasked. A rotation
+  used as a timetable offers the conversion with preview, field mapping and warnings.
+- **Statistics:** *Month* (hours, shifts, nights, 24-hour duties, weekends per shift type, a day strip, weekly target
+  and overtime), *Trend* and *Range* for one person or - for admins - **All** for the household.
+- **Shift types** (`setup`): the shift types on a 0-24 h day map with their use this month, and the custom fields.
+  The type dialog previews the type as the week, the calendar and today's chip show it. Taking a custom field off
+  a shift type hides the values recorded with it until the field is back.
+- **Rotation editor** (opened from Plans and "+"): a cycle grid with templates built from the household's shift
+  types, several entries per day, "Copy to..."; a weekday template stays on its weekdays when the start date changes.
+  Saving is guarded against double submission.
 
 - **Scoping:** every household member may *read* the whole overlay — the family mostly needs to know
   that one person is unavailable on Tuesday evening. A member writes only their own schedule; an
   admin writes for anyone. Shift types are the exception, because they are shared: anyone may add
-  one, only the creator or an admin may change or remove it. The Statistics tab's owner picker is
+  one, only the creator or an admin may change or remove it. The statistics owner picker is
   narrower than this read scope on purpose: a non-admin sees only themselves there, an admin sees
   everyone. This is a client-side convenience restriction, not a data boundary — `GET
   /schedule/entries` itself stays queryable by any `user_id` for any member with module read access,
-  because the "today" card, Compare, the calendar overlay and the dashboard widget all depend on
+  because the schedule views, the calendar overlay and the dashboard widget all depend on
   that being household-wide by design; Statistics just stops making it as convenient to pull up
   someone else's hour totals as it is to look at their shifts directly.
 - **Calendar overlay:** a separate, explicitly toggleable, **read-only** layer — never ordinary
@@ -7287,10 +7403,19 @@ month-view calendar chips keep navigating to that day instead.
   per browser. Its colour comes from `--module-schedule` in `tokens.css`, not from the markup: the
   holiday layers next to it carry an inline value because theirs is a *user setting*, and this one
   is not.
-- **Overnight shifts** stay on their start day, so a night shift does not smear across two calendar
-  days. `end_time <= start_time` is what marks one; `end == start` is a 24-hour shift.
-- **Quick-start templates:** the Shift Types tab offers a one-click "quick start" in three
-  templates, work, school and university (`QUICKSTART_TEMPLATES` in `public/pages/schedule/presets.ts`),
+- **Night rule and 24-hour rule.** A shift whose `end_time` is before its `start_time` crosses
+  midnight and **stays on its start day**, so it does not smear across two calendar days; it is a
+  *night shift* (counted as such in the statistics) when it crosses midnight **and ends after
+  00:00** - a shift ending exactly at 00:00 ("16-24") is a late shift, not a night. `end == start`
+  is a **24-hour duty** (start equals end): it counts 24 hours, is **never** a night shift, shows
+  "24 h" in dense cells and continues on the next day ("until 08:00") in the month, the timeline and
+  the day sheet. The compact time text
+  of dense grids comes from `shiftTimeShortText()` in `public/utils/date-format.ts` ("6-14",
+  "22-6", "16-24", "24 h", "all day"), the axis labels of the 0-24 h ruler (the timeline and the day map of the shift types) from
+  `hourAxisText()` - both follow the 12-/24-hour setting. A rest-day suggestion after a 24-hour duty is deliberately
+  **not** part of the module: the day after stays display-only.
+- **Quick-start templates:** Setup offers a one-click "quick start" in three
+  templates, work, school and university (`PRESET_TEMPLATES` in `public/pages/schedule/setup.ts`),
   each creating its preset shift types client-side, sequentially, against the existing
   unrestricted `POST /shift-types` — reusing the same preset
   values that already prefill the create-shift-type form, rather than a dedicated bulk-create
@@ -7305,24 +7430,22 @@ month-view calendar chips keep navigating to that day instead.
   call (e.g. a vacation), instead of one `PUT` per day — see Schedule Overrides above for its cap.
   The client always confirms before submitting, since it silently overwrites any existing overrides
   in range the way the single-date `PUT` already does, just at a larger blast radius.
-- **Grouped display and range editing:** the Overrides section (Patterns tab) groups consecutive days for the same
-  member with the same shift type (or free day) and note into a single row — display and
-  bulk-action only, the table stays exactly one row per day. Editing a group shows its current
-  From/To as editable fields; saving reconciles automatically (`POST /overrides/fill` for the new
-  span, `DELETE /overrides` for whatever fell outside it) rather than requiring a manual
-  delete-then-refill. Deleting a group removes its whole span in one `DELETE /overrides` call and
-  always confirms first, unlike the original single-day delete (now just a group of size one).
-- **Dashboard widget:** an opt-in "who's working today" tile (off by default, like the module
-  itself), reusing `GET /entries?from=<today>&to=<today>` (no `user_id` → the whole household) —
-  the same query the page's own "today" card uses. It lists only members who have a resolved entry
-  today (a pattern or an override), matching `resolveEntries()`'s own rule that a member with
-  neither produces no entry at all; a household with shift types but nothing resolved today shows
-  its own "nothing today" state, distinct from "the module isn't set up yet."
+- **Extra shifts** are created, edited and deleted from the day sheet, for the whole group of consecutive identical
+  days: an edit creates the new rows before deleting the old ones, a delete confirms first.
+- **Dashboard tiles:** two opt-in tiles (off by default, like the module itself), both from
+  `GET /entries` for today without `user_id`. The **Schedule** tile has one row per member with a resolved entry, with
+  what runs now and what comes next; a household with shift types but nothing today shows "nothing today", distinct
+  from "not set up yet". **Today at school** lists each person's lessons (of a lesson plan, or of a rotation day with
+  several entries) with the running and the next one and what is cancelled or different; a taller tile shows more
+  lines. "Today at a glance" shows one row per school day, not one per lesson.
 - **API:** `GET /api/v1/schedule/entries?from=&to=&user_id=`, `GET/POST/PUT/DELETE
   /api/v1/schedule/shift-types[/:id]`, `GET/POST/PUT/DELETE /api/v1/schedule/patterns[/:id]`,
   `GET/PUT /api/v1/schedule/patterns/:id/days[/:position]`, `GET /api/v1/schedule/overrides`,
-  `POST /api/v1/schedule/overrides/fill`, `DELETE /api/v1/schedule/overrides` (a date range, for a
-  grouped row), `PUT/DELETE /api/v1/schedule/overrides/:dateKey`.
+  `POST /api/v1/schedule/overrides/fill`, `PUT /api/v1/schedule/overrides/bulk` (the write path of
+  the month fill and the range entry), `DELETE /api/v1/schedule/overrides` (a date range),
+  `PUT/DELETE /api/v1/schedule/overrides/:dateKey`, `GET/POST/PUT/DELETE /api/v1/schedule/extras[/:id]`,
+  `GET/POST/PUT/DELETE /api/v1/schedule/subjects[/:id]` and `/plans[/:id]`, `PUT /api/v1/schedule/day-changes`,
+  `POST /api/v1/schedule/patterns/:id/convert`, `PUT /api/v1/schedule/days/:dateKey` (the write path of the day sheet).
 
 ### Rewards (`/rewards`)
 

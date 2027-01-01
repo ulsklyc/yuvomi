@@ -3,13 +3,12 @@ import { daysBetweenDateKeys, shiftDateKey } from '../utils/timezone.js';
 import { activeAccountSql } from './account-state.js';
 import { memberOrderSql } from './household-members.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { planEntries } from './schedule-plans.ts';
+import { entryTimesOf } from './schedule-entry-times.ts';
+import { cyclePosition } from './schedule-cycle.ts';
 
-export function cyclePosition(anchorDate, cycleLength, dateKey) {
-  const days = daysBetweenDateKeys(anchorDate, dateKey);
-  const length = Number(cycleLength);
-  if (days === null || !Number.isInteger(length) || length < 1) return null;
-  return ((days % length) + length) % length;
-}
+export { cyclePosition };
+
 
 export function dateKeysInRange(from, to) {
   const count = daysBetweenDateKeys(from, to);
@@ -86,21 +85,50 @@ export function fieldsForShiftTypes(db, typeIds) {
   return map;
 }
 
+/** The table of each kind of entry that carries custom field values. @type {Record<string, string>} */
+const VALUE_TABLES = { pattern_day: 'schedule_pattern_days', override: 'schedule_overrides', extra_shift: 'schedule_extra_shifts' };
+
+/** Whether the field of value row `v` is attached to the shift type of entry row `e`. */
+const ATTACHED = 'EXISTS (SELECT 1 FROM schedule_shift_type_fields f WHERE f.shift_type_id = e.shift_type_id AND f.custom_field_id = v.custom_field_id)';
+
 /**
  * Batch-Nachschlag ueber mehrere Vorkommen derselben Art, ohne N+1.
+ *
+ * A value whose field is not (or no longer) attached to the entry's shift type stays stored, so that attaching the
+ * field again brings it back, but it is not part of the entry: nothing shows it and no write would accept it.
+ * `detached` reads exactly those, for the undo of a removed entry.
  * @param {ReturnType<typeof import('../db.js').get>} db  die Verbindung des Aufrufers
  */
-export function fieldValuesFor(db, entryType, entryIds) {
+export function fieldValuesFor(db, entryType, entryIds, { detached = false } = {}) {
   const map = new Map();
   if (!entryIds.length) return map;
   // Die Liste geht als ein JSON-Parameter ein, ein Variablenlimit gibt es nicht.
   const entryIdList = sqlInList(entryIds);
-  const rows = db.prepare(`SELECT entry_id, custom_field_id, value FROM schedule_custom_field_values WHERE entry_type = ? AND entry_id IN (${entryIdList.sql})`).all(entryType, entryIdList.param);
+  const rows = db.prepare(`SELECT v.entry_id, v.custom_field_id, v.value FROM schedule_custom_field_values v JOIN ${VALUE_TABLES[entryType]} e ON e.id = v.entry_id
+    WHERE v.entry_type = ? AND v.entry_id IN (${entryIdList.sql}) AND ${detached ? 'NOT ' : ''}${ATTACHED}`).all(entryType, entryIdList.param);
   for (const row of rows) {
     if (!map.has(row.entry_id)) map.set(row.entry_id, {});
     map.get(row.entry_id)[row.custom_field_id] = row.value;
   }
   return map;
+}
+
+/**
+ * Removes the values the entry shows with its current shift type; detached ones stay. For a write that keeps the
+ * shift type (replaceFieldValues()).
+ */
+export function dropShownValues(db, entryType, entryId) {
+  db.prepare(`DELETE FROM schedule_custom_field_values AS v WHERE v.entry_type = ? AND v.entry_id = ?
+    AND EXISTS (SELECT 1 FROM ${VALUE_TABLES[entryType]} e WHERE e.id = v.entry_id AND ${ATTACHED})`).run(entryType, entryId);
+}
+
+/**
+ * Removes every value of the entry, detached ones too: for a change of shift type. A value left behind would show on
+ * the new type, or come back after a later change, although nobody entered it there.
+ * @param {any} db @param {string} entryType @param {number|bigint} entryId
+ */
+export function dropAllValues(db, entryType, entryId) {
+  db.prepare('DELETE FROM schedule_custom_field_values WHERE entry_type = ? AND entry_id = ?').run(entryType, entryId);
 }
 
 /**
@@ -112,7 +140,7 @@ export function fieldValuesFor(db, entryType, entryIds) {
  * Kopfkommentar seit jeher vermeidet. Die Verbindung kommt vom Aufrufer.
  * @param {ReturnType<typeof import('../db.js').get>} db  die Verbindung des Aufrufers
  */
-export function scheduleData(db, from, to, userId) {
+export function scheduleData(db, from, to, userId, { hiddenDays = false } = {}) {
   const condition = userId ? 'AND user_id = ?' : '';
   const patterns = db.prepare(`SELECT * FROM schedule_patterns WHERE is_active = 1
     AND (valid_from IS NULL OR valid_from <= ?) AND (valid_until IS NULL OR valid_until >= ?) ${condition}
@@ -133,10 +161,40 @@ export function scheduleData(db, from, to, userId) {
   // Der Plan aller zeigt keine Ehemaligen (#1381); ihre Eintraege bleiben gespeichert.
   const users = userId ? [userId] : db.prepare(`SELECT id FROM users WHERE ${activeAccountSql('users')} ORDER BY ${memberOrderSql('users')}`).all().map((row) => row.id);
   const entries = []; const warnings = [];
+  const resolvedByMember = [];
   for (const memberId of users) {
     const overrides = db.prepare('SELECT * FROM schedule_overrides WHERE user_id = ? AND date_key BETWEEN ? AND ?').all(memberId, from, to);
     const resolved = resolveEntries({ from, to, userId: memberId, patterns: patterns.filter((p) => p.user_id === memberId), patternDays, overrides });
-    entries.push(...resolved.entries); warnings.push(...resolved.warnings);
+    warnings.push(...resolved.warnings);
+    resolvedByMember.push({ memberId, resolved: resolved.entries });
+  }
+  // What a day already holds, for the plans: an override replaces the whole day
+  // unless it keeps the lessons; a shift keeps a fill-in plan away.
+  const overrideTimes = entryTimesOf(db, 'override_id', resolvedByMember.flatMap(({ resolved }) => resolved.filter((e) => e.source === 'override').map((e) => e.override_id)));
+  const held = new Map();
+  for (const { memberId, resolved } of resolvedByMember) {
+    for (const entry of resolved) {
+      if (entry.source === 'override' && !overrideTimes.get(entry.override_id)?.keep_lessons) held.set(`${memberId}:${entry.date_key}`, 'override');
+      else if (!entry.is_free) held.set(`${memberId}:${entry.date_key}`, 'shift');
+    }
+  }
+  // Where an override alone keeps a plan's entry away (the plans page asks).
+  let hidden;
+  if (hiddenDays) {
+    const shifts = new Set(users.flatMap((/** @type {number} */ memberId) => resolveEntries({ from, to, userId: memberId, patterns: patterns.filter((/** @type {any} */ p) => p.user_id === memberId), patternDays, overrides: [] })
+      .entries.filter((/** @type {any} */ entry) => !entry.is_free).map((/** @type {any} */ entry) => `${memberId}:${entry.date_key}`)));
+    hidden = { below: (/** @type {number} */ memberId, /** @type {string} */ dateKey) => shifts.has(`${memberId}:${dateKey}`), days: [] };
+  }
+  /** @type {Map<number, any[]>} */
+  const lessons = planEntries(db, from, to, users, dateKeysInRange(from, to), (memberId, dateKey) => held.get(`${memberId}:${dateKey}`) ?? null, hidden);
+  for (const { memberId, resolved } of resolvedByMember) {
+    const own = lessons.get(memberId) ?? [];
+    // A rotation's free marker must not stand beside lessons: the day is not free.
+    const lessonDays = new Set(own.map((/** @type {any} */ entry) => entry.date_key));
+    const kept = resolved.filter((/** @type {any} */ entry) => !(entry.source === 'pattern' && entry.is_free && lessonDays.has(entry.date_key)));
+    // By date, a day's shifts before its lessons (the sort is stable).
+    // One by one: thousands of entries as arguments of one call overflow the stack.
+    for (const entry of own.length ? [...kept, ...own].sort((/** @type {any} */ a, /** @type {any} */ b) => a.date_key.localeCompare(b.date_key)) : kept) entries.push(entry);
     // Additiv zum Ergebnis von resolveEntries(), nie ein Ersatz dafuer: ein
     // Extra (Bereitschaft neben einer regulaeren Schicht) zaehlt unabhaengig
     // davon, ob der Tag ueberhaupt eine primaere Schicht hat. Deshalb kein
@@ -164,6 +222,7 @@ export function scheduleData(db, from, to, userId) {
   const patternDayValues = fieldValuesFor(db, 'pattern_day', entries.filter((e) => e.source === 'pattern' && e.pattern_day_id != null).map((e) => e.pattern_day_id));
   const overrideValues = fieldValuesFor(db, 'override', entries.filter((e) => e.source === 'override').map((e) => e.override_id));
   const extraValues = fieldValuesFor(db, 'extra_shift', entries.filter((e) => e.source === 'extra').map((e) => e.extra_id));
+  const extraTimes = entryTimesOf(db, 'extra_id', entries.filter((e) => e.source === 'extra').map((e) => e.extra_id));
   const fieldValuesForEntry = (entry) => {
     if (entry.source === 'pattern') return patternDayValues.get(entry.pattern_day_id) ?? {};
     if (entry.source === 'override') return overrideValues.get(entry.override_id) ?? {};
@@ -171,14 +230,23 @@ export function scheduleData(db, from, to, userId) {
   };
   return {
     entries: entries.map((entry) => {
-      const type = entry.shift_type_id ? types.get(entry.shift_type_id) : null;
+      // A lesson arrives complete from the plan.
+      if (entry.source === 'plan') return entry;
+      const stored = entry.shift_type_id ? types.get(entry.shift_type_id) : null;
+      const row = entry.source === 'override' ? overrideTimes.get(entry.override_id)
+        : entry.source === 'extra' ? extraTimes.get(entry.extra_id) : null;
+      const own = row?.start_time ? row : null;
+      const type = stored && own ? { ...stored, start_time: own.start_time, end_time: own.end_time } : stored;
       return {
         ...entry,
+        // A type without clock times is an absence: never working time, a shift or a night.
+        ...(stored && own ? { own_times: true, absence: !(stored.start_time && stored.end_time), type_times: { start_time: stored.start_time, end_time: stored.end_time } } : {}),
         shift_type: type ? { ...type, fields: typeFields.get(type.id) ?? [] } : null,
         crosses_midnight: Boolean(type?.start_time && type?.end_time && type.end_time <= type.start_time),
         field_values: fieldValuesForEntry(entry),
       };
     }),
     warnings,
+    ...(hiddenDays ? { hidden_days: hidden?.days ?? [] } : {}),
   };
 }

@@ -120,11 +120,63 @@ test(`TZ=${ZONE}: Schichtspanne folgt der 12-Stunden-Einstellung (vorher roh "22
   await as({ locale: 'de' }, () => {
     assert.equal(fmt.shiftTimeText({ start_time: '06:00', end_time: '14:00' }), '06:00 - 14:00');
     assert.equal(fmt.shiftTimeText({ start_time: '22:00', end_time: '06:00' }), '22:00 - 06:00 +1');
-    assert.equal(fmt.shiftTimeText({ start_time: '07:00', end_time: '07:00' }), '07:00 - 07:00 +1 · 24 h');
+    assert.equal(plain(fmt.shiftTimeText({ start_time: '07:00', end_time: '07:00' })), '07:00 - 07:00 +1 · 24 h');
     assert.equal(fmt.shiftTimeText({ start_time: null, end_time: null }), '');
   });
   await as({ locale: 'en', time: '12h' }, () => {
     assert.equal(fmt.shiftTimeText({ start_time: '22:00', end_time: '06:00' }), '10:00 PM - 6:00 AM +1');
+  });
+});
+
+test(`TZ=${ZONE}: Schichtspanne fuer dichte Raster ohne Nullen, Zeitwort und +1 (shiftTimeShortText)`, async () => {
+  await as({ locale: 'de' }, () => {
+    assert.equal(fmt.shiftTimeShortText({ start_time: '06:00', end_time: '14:00' }), '6\u201314');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '22:00', end_time: '06:00' }), '22\u20136', 'ueber Mitternacht ohne +1');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '08:00', end_time: '16:30' }), '8\u201316:30', 'Minuten bleiben');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '00:00', end_time: '09:15' }), '0\u20139:15');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '16:00', end_time: '00:00' }), '16\u201324', 'ein Ende um Mitternacht ist das Ende des Tages, nicht "0"');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '16:00', end_time: '00:00:00' }), '16\u201324', 'auch mit Sekunden');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '20:00', end_time: '00:30' }), '20\u20130:30', 'nur volle Mitternacht wird 24');
+    assert.equal(plain(fmt.shiftTimeShortText({ start_time: '08:00', end_time: '08:00' })), '24 h', 'Beginn = Ende: rund um die Uhr');
+    assert.equal(fmt.shiftTimeShortText({ start_time: null, end_time: null }), 'Ganzt\u00e4gig', 'ohne Zeiten das Wort der Seite');
+    assert.equal(fmt.shiftTimeShortText(null), 'Ganzt\u00e4gig');
+  });
+  await as({ locale: 'en', time: '12h' }, () => {
+    assert.equal(fmt.shiftTimeShortText({ start_time: '06:00', end_time: '14:00' }), '6 AM\u20132 PM');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '09:00', end_time: '11:30' }), '9\u201311:30 AM', 'dieselbe Haelfte nennt sie einmal');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '22:00', end_time: '06:00' }), '10 PM\u20136 AM');
+    assert.equal(fmt.shiftTimeShortText({ start_time: '16:00', end_time: '00:00' }), '4 PM\u201312 AM', '12 Stunden: Mitternacht ist 12 AM');
+    assert.equal(plain(fmt.shiftTimeShortText({ start_time: '07:00', end_time: '07:00' })), '24 h');
+    assert.equal(fmt.shiftTimeShortText({ start_time: null, end_time: null }), 'All day');
+  });
+  await as({ locale: 'ar' }, () => {
+    const range = fmt.shiftTimeShortText({ start_time: '22:00', end_time: '06:00' });
+    assert.ok(range.startsWith('\u2066') && range.endsWith('\u2069'), 'ar: "22-6" darf nicht als "6-22" gelesen werden');
+  });
+  await as({ locale: 'de' }, () => {
+    assert.doesNotMatch(fmt.shiftTimeShortText({ start_time: '22:00', end_time: '06:00' }), /[\u2066\u2069]/, 'links-nach-rechts bleibt unveraendert');
+    assert.equal(fmt.dayNumberText(14), '14');
+  });
+  await as({ locale: 'fa' }, () => {
+    // Die 24 des Rund-um-die-Uhr-Dienstes steht in den Ziffern und der Einheit der Sprache, nicht lateinisch.
+    const full = fmt.shiftTimeShortText({ start_time: '08:00', end_time: '08:00' });
+    assert.match(full, /\u06F2\u06F4/, 'persische Ziffern');
+    assert.doesNotMatch(full, /24/);
+    // Ziffern der Sprache, nicht ASCII; die fuehrende Null faellt auch dort.
+    assert.equal(fmt.shiftTimeShortText({ start_time: '06:30', end_time: '14:00' }), `\u2066${fmt.clockText('06:30', { suffix: false }).slice(1)}\u2013${new Intl.NumberFormat('fa', { useGrouping: false }).format(14)}\u2069`, 'der Bereich ist isoliert (m2)');
+    assert.equal(fmt.dayNumberText(14), new Intl.NumberFormat('fa', { useGrouping: false }).format(14), 'Tageszahlen in den Ziffern der Sprache');
+  });
+});
+
+test(`TZ=${ZONE}: Achsenbeschriftung eines Tageslineals folgt der Zeiteinstellung (hourAxisText)`, async () => {
+  await as({ locale: 'de' }, () => {
+    assert.deepEqual([0, 3, 12, 21, 24].map(fmt.hourAxisText), ['0', '3', '12', '21', '24']);
+  });
+  await as({ locale: 'en', time: '12h' }, () => {
+    assert.deepEqual([0, 3, 12, 15, 24].map(fmt.hourAxisText), ['12 AM', '3 AM', '12 PM', '3 PM', '12 AM'], '12 Stunden: nie die rohe 24-Stunden-Zahl');
+  });
+  await as({ locale: 'fa' }, () => {
+    assert.match(fmt.hourAxisText(24), /\u06F2\u06F4/, 'Ziffern der Sprache');
   });
 });
 

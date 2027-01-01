@@ -90,6 +90,9 @@ function makeDb() {
     -- CASE-Zweige in processDueNotifications() und den Schichtplan-Sync.
     CREATE TABLE schedule_shift_types (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
       start_time TEXT, end_time TEXT);
+    -- The own start time of a shift (migration 336), read beside the shift type's.
+    CREATE TABLE schedule_overrides (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, date_key TEXT NOT NULL);
+    CREATE TABLE schedule_entry_times (override_id INTEGER, extra_id INTEGER, start_time TEXT);
     CREATE TABLE schedule_reminder_entries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

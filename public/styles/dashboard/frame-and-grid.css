@@ -541,6 +541,7 @@
 .widget--nutrition { --widget-accent: var(--module-health); }
 .widget--housekeeping { --widget-accent: var(--module-housekeeping); }
 .widget--schedule { --widget-accent: var(--module-schedule); }
+.widget--school   { --widget-accent: var(--module-schedule); }
 .widget--waste    { --widget-accent: var(--module-waste); }
 .widget--pantry   { --widget-accent: var(--module-pantry); }
 /* Wie das Wetter: eine Kachel, die keinem Modul gehoert, traegt den Ton der

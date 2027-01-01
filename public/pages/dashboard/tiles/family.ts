@@ -8,6 +8,8 @@ import { findSettingsLeaf } from '/settings/registry.ts';
 import { TILE_GEOMETRY } from '/utils/dashboard-widgets.ts';
 import { MODULE_ICON } from '/nav-icons.ts';
 import { shiftTypeLabel } from '/utils/shift-label.ts';
+import { planBlockName } from '/utils/schedule-plan.ts';
+import type { ScheduleEntry } from '/utils/schedule-types.ts';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
 import { TILE_PARTS, tileSpan } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
@@ -60,6 +62,11 @@ interface PersonAgenda {
 }
 
 interface ShiftEntry {
+  /** A lesson of a plan (source 'plan'): cancelled ones do not count. */
+  source?: string;
+  cancelled?: boolean;
+  plan?: ScheduleEntry['plan'];
+
   user_id: number;
   shift_type?: { color?: string | null; icon?: string | null; short_code?: string | null; name?: string | null } | null;
 }
@@ -236,8 +243,9 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
       parts.push(avail.note ? `${stateLabel}: ${avail.note}` : stateLabel);
     } else {
       if (mine.nextToday) parts.push(familyEventLabel(mine.nextToday, todayKey));
-      const myShift = scheduleEntriesToday.find((/** @type {{ user_id: number, shift_type?: string }} */ entry) => Number(entry.user_id) === Number(u.id) && entry.shift_type);
-      if (myShift) parts.push(shiftTypeLabel(myShift.shift_type));
+      const myShift = scheduleEntriesToday.find((entry) => Number(entry.user_id) === Number(u.id) && entry.shift_type && !entry.cancelled);
+      // A day of lessons reads as its word ("Schule"), not as the first subject.
+      if (myShift) parts.push(myShift.source === 'plan' ? planBlockName(myShift) : shiftTypeLabel(myShift.shift_type));
     }
     const open = openByUser.get(u.id) ?? 0;
     if (open > 0) parts.push(t('dashboard.memberOpenTasks', { count: open }));

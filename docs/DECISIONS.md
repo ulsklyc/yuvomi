@@ -373,7 +373,7 @@ stamps it on both the override and the pattern branch - so a lane per person is 
 rows already are. Holidays, events and tasks carry no person at all, and the calendar's week
 view puts all three into one all-day cell per day, with a single column count shared by three
 grid rows. Splitting a day column into person lanes would have meant answering "whose holiday
-is Christmas?", a question the schema does not ask. The overview became a Schedule tab.
+is Christmas?", a question the schema does not ask. The overview became a Schedule tab (today the Week view of Schedule).
 
 The calendar side of this had already been answered, from the other direction and for other
 data. #670 asks for a multi-column family calendar, one column per member, and the reply on 24
@@ -394,12 +394,37 @@ the decay tasks into the chores feature would have meant building each of those 
 Routines therefore become a kind of task, with their own tab in the tasks module; the decay
 tasks move into them, and Housekeeping keeps the helper side (#787). The first step is #1205.
 
+### Update: why timetable plans stand beside the rotation (migration 336)
+
+A "Week A / Week B" timetable is still a cycle, and a household that needs no more than that can still build it as a
+rotation. What a real school, university or club week asks for does not fit on a cycle day: several timetables for one
+person at the same time (school and sports club), a validity from and until a date with a new version from a date on,
+block weeks, pauses in the holidays, one single lesson changed or cancelled on one day, and a subject and a room of its
+own for each lesson. Carried by `schedule_pattern_days`, each of these would need either a rotation rewritten by hand
+or columns on the rota that mean nothing to it. So migration 336 adds plans (`schedule_plans` with `weeks` and
+`anchor_date`, `schedule_plan_items` with `week_index`) next to `schedule_patterns`.
+
+The line between the two: a **rotation** is a cycle of any length that says which shift type a day has; a **plan** is a
+list of lessons on weekdays or dates, with a validity and pauses.
+
+What still holds: one module and no second one; nothing is materialised, plans are computed on read; one place resolves
+a day (`scheduleData()` in `server/services/schedule.js`, which the entries, the calendar, the feed, the reminders and
+the overview all go through); the server computes the position in a cycle with `cyclePosition()` alone, which the week letter of
+a plan uses too. The anchor answers which week is which, the gap #1018 left open.
+
+What changes against the text above: a `week_index` column and an anchored week cycle exist, on plans, and a second
+source of entries stands beside the Schedule pattern. The plan editor repeats the week letter in the browser
+(`weekIndexOf()` in `public/pages/schedule/plan-model.ts`) to show it before anything is saved, and the
+rotation editor the cycle position (`cyclePositionOf()` in `public/pages/schedule/rotation.ts`);
+`npm run test:schedule-plan-editor` holds it to the server's answer.
+
 ### Where the rule lives
 
 - **The model:** migration 165 (`server/migrations/0165.ts`) - `schedule_patterns` with `anchor_date` and
   `cycle_length`, `schedule_pattern_days` for the ordered cycle, `schedule_overrides` for a
   single day. Described under "Schedule" in [SPEC.md](SPEC.md).
-- **The arithmetic, once:** `cyclePosition()` and `resolveEntries()` in
+- **Plans:** migration 336, `server/services/schedule-plans.ts`, covered by `npm run test:schedule-plans`.
+- **The arithmetic, once:** `cyclePosition()` in `server/services/schedule-cycle.ts` and `resolveEntries()` in
   `server/services/schedule.js`, covered by `npm run test:schedule`. There is exactly one
   implementation of cycle-position-from-anchor-date in the tree.
 - **Computed on read, never materialised:** `GET /schedule/entries` resolves patterns and
@@ -411,9 +436,9 @@ tasks move into them, and Housekeeping keeps the helper side (#787). The first s
 
 ### What counts as undoing it
 
-A module that stores its own weekly or rotating pattern instead of a Schedule pattern. A
-`week_type`, `week_parity` or similar column anywhere: it is a cycle length under another name,
-and without an anchor it cannot say which week is which. Materialising a pattern into rows,
+A module that stores its own weekly or rotating pattern instead of a Schedule pattern or plan. A
+`week_type`, `week_parity` or similar column without an anchor, anywhere: it cannot say which week
+is which. Materialising a pattern into rows,
 which trades one pattern row plus its overrides for roughly seven hundred rows per person per
 two years, and makes every edit a reconciliation. And placing an editor or a comparison view
 for schedule data inside the calendar because that is where people look first: the calendar
@@ -1156,10 +1181,10 @@ mechanism beside the one all lists share.
 
 ## 17. The two week grids share one build: own port, head that folds
 
-**The week of the calendar and the overview of the shift schedule are one time grid and are
-built the same way: the page is capped, the grid scrolls in its own port under the day heads,
-the period stepper and the view switch stand in the module head, and the head folds by class
-while the grid scrolls. Neither module lets the page itself scroll through the hours** (R24
+**The calendar and the shift schedule are built the same way: the page is capped, the view
+scrolls in its own port, the period stepper and the view switch stand in the module head, and the
+head folds by class while the view scrolls. Neither module lets the page itself scroll** (decided
+for what was then one time grid in both modules, see the update below: R24
 S7-F1, decided by Ulas on 2026-10-28; this takes back R22 D6 "the page scrolls, not a box in
 it" for the shift schedule).
 
@@ -1179,19 +1204,21 @@ grids, and the problem D6 solved - a head that never moved - is solved by the he
 
 ### Where the rule lives
 
-- `public/pages/schedule/`: the head carries `page-toolbar--period page-toolbar--period-inline`
-  and an empty center slot `.schedule-nav` that `renderOverviewNav()` fills on the overview;
-  `renderOverview()` puts the grid in `#schedule-week-scroll` (`.page-scrollport`), every other
-  tab scrolls in `.schedule-content.page-scrollport`. `public/styles/schedule.css` caps
-  `.schedule-page` (`overflow: hidden`), so the shell's collapsing head runs in its "inner list"
-  architecture (`public/utils/collapsing-header.ts`). On a phone the tools are the last head row, under the tabs:
-  next to the large title the name kept 125 of 184px, and above the tabs they would have moved the
-  tabs on every switch to a tab without tools.
-- `scrollGridToNow()` in `public/utils/time-grid.ts` aligns both grids to the current hour, from
-  the earliest block in the morning, without counting the area behind the tab bar; the calendar's
-  week and day and the shift overview call it.
-- `npm run test:schedule` ("Compare/Overview tab", "R22 D6", "R22-F", "R24 S7b") and
-  `npm run test:calendar` ("R24 G1 P1-1").
+- `public/styles/schedule.css` caps `.schedule-page` (`overflow: hidden`); the schedule's head is the module toolbar
+  `.sv-head` (`public/pages/schedule/index.ts`, `headHtml()`) with the view switch, the period stepper, the people and
+  the menu, and every view scrolls in `.schedule-content.page-scrollport`.
+- `scrollGridToNow()` in `public/utils/time-grid.ts` aligns the calendar's grid to the current hour, from the earliest
+  block in the morning, without counting the area behind the tab bar.
+- `npm run test:schedule` ("Kopf: Personenwahl kompakt", "R24 S7b: scrollGridToNow rechnet ohne die verdeckte
+  Tab-Leiste", "R24 S7b: ein kurzer Reiter braucht keinen Nachlauf") and `npm run test:calendar` ("R24 G1 P1-1").
+
+### Update: the schedule's week is no longer a time grid
+
+The schedule's Week view is a roster (people by days) and only its Day view offers a timeline, with its own hour labels
+(`hourAxisText()`) and one day at a time; there is nothing to align to the current hour, so `scrollGridToNow` is now
+the calendar's alone, and the schedule takes only the day head from `public/utils/time-grid.ts`. What this decision
+settled about the **head** is unchanged for both modules: the page is capped, the view scrolls in its own port, and
+the period stepper and view switch stand in the module head, never in a sticky row of the content.
 
 ### What counts as undoing it
 

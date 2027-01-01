@@ -32,9 +32,24 @@ export const MAX_CYCLE_LENGTH = 366;
 /** Zeilen eines Zyklus (PUT /patterns/{id}/days). */
 export const MAX_PATTERN_DAY_ROWS = 500;
 
+/** Tage eines Sammel-Schreibens (PUT /overrides/bulk): `days` und `clear` zusammen, ein Jahr samt Schalttag. */
+export const MAX_BULK_OVERRIDE_DAYS = 366;
+
 /** Vorlauf einer Schicht-Erinnerung in Minuten (eigene Einstellung und Zusatzschicht). */
 export const MAX_REMINDER_OFFSET_MINUTES = 24 * 60;
 
 /** Wochenstunden-Ziel. */
 export const MIN_WEEKLY_HOURS = 1;
 export const MAX_WEEKLY_HOURS = 168;
+
+/** Plans, subjects and day changes (server/routes/schedule-plans.ts). */
+export const MAX_PLAN_TEXT = 100;
+export const MAX_PLAN_WEEKS = 8;
+export const MAX_PLAN_ITEMS = 400;
+export const MAX_PLAN_PERIODS = 30;
+export const MAX_PLAN_BLOCKS = 60;
+export const MAX_PLANS_PER_PERSON = 50;
+export const MAX_DAY_CHANGES = 200;
+export const PLAN_CATEGORIES = Object.freeze(['school', 'university', 'vocational', 'work', 'self_employed', 'club', 'other']);
+/** Extra shifts one PUT /days may add, change or remove, each. */
+export const MAX_DAY_EXTRAS = 20;

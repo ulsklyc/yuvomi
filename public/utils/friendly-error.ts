@@ -416,6 +416,8 @@ export const CASE_MESSAGES: ReasonMap<string> = new Map<string, string>([
   ['schedule_shift_type_in_use', 'schedule.typeInUse'],
   ['schedule_cycle_length_conflict', 'schedule.cycleLengthConflictGeneric'],
   ['schedule_shift_type_required', 'schedule.shiftTypeRequiredError'],
+  ['schedule_bulk_too_many_days', 'schedule.bulkErrorTooManyDays'],
+  ['schedule_bulk_duplicate_day', 'schedule.bulkErrorDuplicateDay'],
   // Aelter als die Regel (#1777) und schon Teil der API: nur der Dienstplan
   // schickt ihn.
   ['range_reversed', 'schedule.rangeOrderError'],

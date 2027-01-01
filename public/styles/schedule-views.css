@@ -1,0 +1,9 @@
+/* Schedule - Tag, Woche, Monat: the header row, the three views, the right-hand column and the month fill.
+ * Included by schedule.css (@import). Tokens only; widths are measured by containers, not by new breakpoints. */
+
+/* THE LIST OF THE PARTS of this sheet (styles/schedule-views/), in cascade order. The build joins them into one
+   file (scripts/build/css-parts.ts). No rule goes here: put it into the part it belongs to. */
+@import url('/styles/schedule-views/views.css');
+@import url('/styles/schedule-views/week-close.css');
+@import url('/styles/schedule-views/free-and-weeks.css');
+@import url('/styles/schedule-views/plans.css');

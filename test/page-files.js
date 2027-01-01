@@ -7,6 +7,7 @@
  * drop out of its guard without an error. `pageSourceFiles()` lists both forms, recursively,
  * and test:page-folders keeps every suite on it.
  */
+import { scheduleSource } from './schedule-source.js';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -118,7 +119,7 @@ export function overviewSyncPart() {
  */
 export const CALENDAR_PART_ORDER = [
   'constants.ts', 'icon-picker.ts', 'colors.ts', 'state.ts', 'dates.ts', 'filters-model.ts', 'time-text.ts', 'bands.ts',
-  'day-items.ts', 'data.ts', 'index.ts', 'toolbar.ts', 'period-title.ts', 'navigation.ts', 'views/dispatch.ts',
+  'day-items.ts', 'lesson-days.ts', 'data.ts', 'index.ts', 'toolbar.ts', 'period-title.ts', 'navigation.ts', 'views/dispatch.ts',
   'views/month-fit.ts', 'views/period-swipe.ts', 'views/month.ts', 'views/month-keys.ts', 'views/month-list.ts',
   'page-listeners.ts', 'overlays.ts', 'views/week.ts', 'views/time-grid.ts', 'views/day.ts', 'views/blocks.ts', 'views/people.ts', 'sidebar.ts',
   'views/agenda.ts', 'filters-sheet.ts', 'local-calendars.ts', 'search.ts', 'test-hooks.ts', 'detail.ts',
@@ -281,7 +282,7 @@ const HEALTH_PART_ORDER = [
 ];
 
 /**
- * TRANSITIONAL (goes with pantrySource and scheduleSource): a part split into its head (the leading comment, the
+ * TRANSITIONAL (goes with pantrySource): a part split into its head (the leading comment, the
  * imports and re-exports) and the code after it.
  * @param {string} src
  * @returns {{ head: string, body: string }}
@@ -352,50 +353,6 @@ export function pantrySource() {
     // The fields of pantryMod were the module lets of pantry.js.
     .replace(/^const pantryMod(?:: [\w<>]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
       .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
-      .replace(/^ {2}/gm, ''));
-}
-
-/**
- * The parts of the schedule page in the order their code first stood in schedule.js before the
- * cut (phase 4 C, schedule PR 2): a reader that slices between two neighbouring functions still
- * finds them in this order. A part that is missing here throws in scheduleSource().
- */
-export const SCHEDULE_PART_ORDER = [
-  'state.ts', 'types.ts', 'presets.ts', 'form-values.ts', 'access.ts', 'model.ts', 'errors.ts', 'range-fields.ts', 'data.ts',
-  'form-fields.ts', 'views/statistics.ts', 'views/shell.ts', 'views/shift-types.ts', 'views/patterns.ts',
-  'views/occurrences.ts', 'views/planning.ts', 'entry-detail.ts', 'views/overview.ts', 'index.ts', 'dialogs/editor.ts',
-  'dialogs/occurrence-edit.ts', 'dialogs/create.ts', 'dialogs/custom-field.ts', 'dialogs/shift-type.ts',
-  'dialogs/pattern.ts', 'forms.ts', 'actions.ts', 'test-hooks.ts',
-];
-
-/**
- * TRANSITIONAL: the schedule page as the suites that read schedule.js as text knew it, before it
- * was cut into public/pages/schedule/ (phase 4 C, schedule PR 2). The parts in
- * SCHEDULE_PART_ORDER, the heads of all parts (comment, imports) first, typed code with the room
- * of the types closed up, the module lets read through `scheduleMod.` and the calls up through
- * `scheduleHooks.` written bare again, the fields of scheduleMod written as the lets they were,
- * and the `export ` the cut put before a shared name dropped. Goes with the schedule text readers
- * (schedule PR 3).
- * @returns {string}
- */
-export function scheduleSource() {
-  const dir = join(PAGES_DIR, 'schedule');
-  const missing = pageSourceFiles(dir).filter((file) => !SCHEDULE_PART_ORDER.includes(file));
-  if (missing.length) throw new Error(`scheduleSource: parts without a place in SCHEDULE_PART_ORDER: ${missing.join(', ')}`);
-  const parts = SCHEDULE_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
-  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
-    .join('\n')
-    // The hooks object and its installation are the cut's own wiring.
-    .replace(/^export const scheduleHooks = \{\n[\s\S]*?^\};\n/m, '')
-    .replace(/^scheduleHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
-    // The door was the exported object itself before it got its loose type.
-    .replace(/^const testDoor = \{$/m, 'export const __test = {')
-    .replace(/^export const __test(?:: LooseDoor<typeof testDoor>)? = testDoor;\n/m, '')
-    .replace(/\bschedule(Mod|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function render\b|async function update\b|const __test\b)/gm, '')
-    // The fields of scheduleMod were the module lets of schedule.js.
-    .replace(/^const scheduleMod(?:: [A-Za-z]+)? = \{\n([\s\S]*?)^\};$/m, (block, body) => body
-      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( +\/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => init === 'undefined' ? `let ${name};${comment}` : `let ${name} = ${init};${comment}`)
       .replace(/^ {2}/gm, ''));
 }
 
