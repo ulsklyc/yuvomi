@@ -3957,6 +3957,7 @@
         "caldavSyncCalendarUnreadable": "Egy naptárt vagy listát nem sikerült beolvasni. A fiók többi része normálisan szinkronizálódott.",
         "caldavSyncNothingListed": "A szerver nem sorolt fel naptárt vagy listát, pedig van kiválasztva. Semmi sem szinkronizálódott.",
         "caldavErrorAccountChanged": "A fiókot épp máshol módosították. Mentse újra.",
+        "caldavSyncAccountChanged": "A fiók megváltozott a szinkronizálás futása közben. Szinkronizáljon újra.",
         "caldavErrorPasswordRequired": "Másik szerverhez vagy felhasználónévhez add meg újra a jelszót.",
         "caldavErrorAccountGone": "Ez a CalDAV-fiók már nem létezik.",
         "outlookErrorAccountGone": "Ez az Outlook-fiók már nem létezik.",

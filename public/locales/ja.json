@@ -3957,6 +3957,7 @@
         "caldavSyncCalendarUnreadable": "1つのカレンダーまたはリストを読み込めませんでした。アカウントの残りは通常どおり同期されました。",
         "caldavSyncNothingListed": "選択されているものがあるのに、サーバーはカレンダーもリストも返しませんでした。何も同期されていません。",
         "caldavErrorAccountChanged": "このアカウントは別の場所で変更されたばかりです。もう一度保存してください。",
+        "caldavSyncAccountChanged": "同期の実行中にアカウントが変更されました。もう一度同期してください。",
         "caldavErrorPasswordRequired": "別のサーバーまたはユーザー名にはパスワードを再入力してください。",
         "caldavErrorAccountGone": "この CalDAV アカウントはもう存在しません。",
         "outlookErrorAccountGone": "この Outlook アカウントはもう存在しません。",

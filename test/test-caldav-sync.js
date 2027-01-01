@@ -3069,7 +3069,7 @@ describe('CalDAV: how the last run ended stands at the account, per direction (#
         await updateAccount(d, 1, { password: 'new', createClient: answers() });
         return end();
       };
-      const failed = [{ id: 1, name: 'Radicale', reason: 'caldav_sync_failed' }];
+      const failed = [{ id: 1, name: 'Radicale', reason: 'caldav_account_changed_during_sync' }];
       assert.deepEqual((await sync({ createClient: old })).failedAccounts, failed);
       assert.deepEqual(events(d), [null, null]);
       d.prepare("UPDATE caldav_accounts SET password = 'p'").run();

@@ -3957,6 +3957,7 @@
         "caldavSyncCalendarUnreadable": "En kalender eller liste kunne ikke leses. Resten av kontoen ble synkronisert normalt.",
         "caldavSyncNothingListed": "Serveren oppga ingen kalendere eller lister, selv om noen er valgt. Ingenting ble synkronisert.",
         "caldavErrorAccountChanged": "Kontoen ble nettopp endret et annet sted. Lagre på nytt.",
+        "caldavSyncAccountChanged": "Kontoen ble endret mens synkroniseringen pågikk. Synkroniser på nytt.",
         "caldavErrorPasswordRequired": "En annen server eller et annet brukernavn krever passordet på nytt.",
         "caldavErrorAccountGone": "Denne CalDAV-kontoen finnes ikke lenger.",
         "outlookErrorAccountGone": "Denne Outlook-kontoen finnes ikke lenger.",

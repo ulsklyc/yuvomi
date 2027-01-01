@@ -181,6 +181,23 @@ test('reminders: syncing reads the accounts again, refreshing asks the remote se
   assert.equal((await sheet.see(refresh)).disabled, false);
 });
 
+test('reminders: an account changed while the sync waited for it gets its own toast, not the general one (#4136)', async () => {
+  await openReminders([ACCOUNT], [TODO]);
+  sheet.answer('POST /calendar/caldav/reminders/sync', { data: { success: true, failedAccounts: [{ id: 3, name: 'x', reason: 'caldav_account_changed_during_sync' }] } });
+  await sheet.click('#reminders-sync-btn');
+  assert.equal(await failedToast(), await sheet.t('settings.caldavSyncAccountChanged'));
+  await sheet.until('the account stands again', (sel) => document.querySelector(sel), `${REMINDERS} .caldav-reminder-item`);
+  // Two accounts, or any other reason, keep the general sentence (#3530): it names no one in particular.
+  sheet.answer('POST /calendar/caldav/reminders/sync', {
+    data: {
+      success: true,
+      failedAccounts: [{ id: 3, name: 'x', reason: 'caldav_account_changed_during_sync' }, { id: 4, name: 'y', reason: 'caldav_account_changed_during_sync' }],
+    },
+  });
+  await sheet.click('#reminders-sync-btn');
+  assert.equal(await failedToast(), await sheet.t('settings.reminderSyncFailed'));
+});
+
 test('reminders: the card shows how the reminder run ended, not the calendar run, and a failed sync is no success (#3530)', async () => {
   const card = `${REMINDERS} .caldav-account-item`;
   await openReminders([{ ...ACCOUNT, lastErrorReason: 'remote_auth_failed' }], [TODO], [{ id: 3 }]);

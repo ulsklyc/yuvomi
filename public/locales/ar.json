@@ -4312,6 +4312,7 @@
         "caldavSyncCalendarUnreadable": "تعذّرت قراءة تقويم أو قائمة واحدة. تمت مزامنة باقي الحساب بشكل طبيعي.",
         "caldavSyncNothingListed": "لم يذكر الخادم أي تقويمات أو قوائم رغم أن بعضها محدد. لم تتم مزامنة أي شيء.",
         "caldavErrorAccountChanged": "تغيّر الحساب للتو في مكان آخر. يُرجى الحفظ مرة أخرى.",
+        "caldavSyncAccountChanged": "تم تغيير الحساب أثناء تشغيل المزامنة. يُرجى المزامنة مرة أخرى.",
         "caldavErrorPasswordRequired": "يتطلب خادم أو اسم مستخدم مختلف إدخال كلمة المرور مرة أخرى.",
         "caldavErrorAccountGone": "حساب CalDAV هذا لم يعد موجودًا.",
         "outlookErrorAccountGone": "حساب Outlook هذا لم يعد موجودًا.",
