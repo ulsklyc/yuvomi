@@ -90,8 +90,7 @@ export async function startFakeDavServer() {
   // Ein Server, der kein getetag nennt: der Client kennt dann keinen Stand.
   let announceEtags = true;
   // Wie nennt ein Multiget einen fehlenden Namen? `false`: gar nicht.
-  let missingAs404 = false;
-  let converts = false;
+  let missingAs404 = false; let converts = false;
   // Was antwortet ein DELETE mit If-Match, dessen Objekt fehlt? 404, oder 412:
   // eine Vorbedingung an etwas, das es nicht gibt, ist nicht erfüllt (RFC 9110 13.1.1).
   let missingMatchAs412 = false;

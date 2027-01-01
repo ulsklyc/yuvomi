@@ -2795,6 +2795,7 @@ main#component-root
                                   font-size: 14px
                                   line-height: 20.58px
                                   overflow-wrap: anywhere
+                                  hyphens: auto
                               label.caldav-calendar-item
                                 display: flex
                                 box-sizing: border-box
@@ -2887,6 +2888,7 @@ main#component-root
                                   font-size: 14px
                                   line-height: 20.58px
                                   overflow-wrap: anywhere
+                                  hyphens: auto
                       div.caldav-account-actions
                         display: flex
                         box-sizing: border-box
