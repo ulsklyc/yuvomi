@@ -35,6 +35,9 @@ const IMAGE_PATHS = [
   '/api/v1/contacts/1/photo',
   // Dokumentenkacheln (#2061, Paperless und Google Drive).
   '/api/v1/documents/1/thumbnail',
+  // Der Verknuepfungs-Dialog durchsucht das DMS ungescoped und zeigt bis zu 20
+  // Treffer mit Vorschaubild (#4091): dieselbe Kachel wie oben, anderer Pfad.
+  '/api/v1/documents/dms/thumbnail?account_id=1&dms_document_id=1',
 ];
 
 /** `count` Abrufe in Wellen zu 50, Statuscodes in Reihenfolge. */
