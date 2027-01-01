@@ -2,6 +2,8 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html } from 'lit-html';
+import { api } from '/api.js';
 import { bindRRuleEvents, getRRuleValues } from '/rrule-ui.ts';
 import { openModal as openSharedModal, closeModal, dialogInitialFocus } from '/components/modal/index.ts';
 import { wireBlurValidation } from '/components/form-feedback.ts';
@@ -93,9 +95,13 @@ function wireRoutineSwitch(panel: HTMLElement) {
   const row = panel.querySelector<HTMLElement>('#task-routine-row');
   const toggle = panel.querySelector<HTMLInputElement>('#task-routine');
   const freq = panel.querySelector<HTMLSelectElement>('#task-rrule-freq');
+  const areaRow = panel.querySelector<HTMLElement>('#task-area-row');
+  const areaSelect = panel.querySelector<HTMLSelectElement>('#task-area');
+  if (areaSelect) refreshAreaOptions(areaSelect);
   if (!row || !toggle || !freq) return;
   const sync = () => {
     row.hidden = !freq.value;
+    if (areaRow) areaRow.hidden = row.hidden || !toggle.checked;
     const anchor = panel.querySelector<HTMLElement>('#task-rrule-fields .rrule-anchor');
     if (anchor) anchor.hidden = !row.hidden && toggle.checked;
     limitReminderLeads(panel, !row.hidden && toggle.checked ? getRRuleValues(document as any, 'task').recurrence_rule : null);
@@ -105,6 +111,24 @@ function wireRoutineSwitch(panel: HTMLElement) {
   for (const event of ['input', 'click']) panel.querySelector('#task-rrule-details')?.addEventListener(event, sync);
   toggle.addEventListener('change', sync);
   sync();
+}
+
+/**
+ * The areas as they are now: another member may have changed the list, and a
+ * dialog opened from the dashboard or calendar never had it. The save sends the
+ * field only after the person changed it, so a list that did not load changes nothing.
+ */
+function refreshAreaOptions(select: HTMLSelectElement) {
+  select.addEventListener('change', () => { select.dataset.changed = '1'; });
+  api.get('/tasks/routine-areas').then((res: any) => {
+    state.routineAreas = res?.data ?? [];
+    if (!select.isConnected) return;
+    const wanted = select.dataset.changed ? select.value : select.dataset.selected ?? '';
+    draw(select, html`
+      <option value="" ?selected=${wanted === ''}>${t('tasks.routineAreaNone')}</option>
+      ${state.routineAreas.map((area) =>
+        html`<option value="${area.id}" ?selected=${wanted === String(area.id)}>${area.name}</option>`)}`);
+  }).catch(() => {});
 }
 
 /**

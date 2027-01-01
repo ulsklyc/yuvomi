@@ -66,6 +66,10 @@ const NO_TASK = apiError('The task does not exist or is not visible to the calle
 
 const NO_TEMPLATE = apiError('The template does not exist or is not visible to the caller (reason `task_template_not_found`).');
 const TEMPLATE_GONE = '`task_template_not_found` (404, the template does not exist or is not visible to you - deleted)';
+const NO_AREA = apiError('The routine area does not exist (reason `routine_area_not_found`).');
+const AREA_EXISTS = '`routine_area_exists` (409, a routine area with this name already exists)';
+const AREA_UNKNOWN = '`routine_area_unknown` (400, `area_id` names no routine area)';
+const AREA_GONE = '`routine_area_not_found` (404, the routine area does not exist - deleted)';
 
 // GET /tasks/{id} liest nur Hauptaufgaben, PUT, DELETE und die PATCH-Routen nehmen auch
 // Unteraufgaben.
@@ -84,6 +88,23 @@ function templatePaths() {
     },
     '/api/v1/tasks/templates/{id}/tasks': {
       post: op({ summary: 'Create a task from a template', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskTemplateUseInput'), responses: answers(201, 'Task created', { 404: NO_TEMPLATE }), description: 'Creates an open task with the template\'s title and sub-steps, in one transaction, without due date or assignee; the task takes the household default points. From a `private` template the task is private whatever `visibility` says. The server applies no personal default: the app sends the caller\'s default reminder list as `sync_target`. Returns `{ data: { id } }`.' }),
+    },
+  };
+}
+
+/** Household routine areas (#2400). */
+function routineAreaPaths() {
+  return {
+    '/api/v1/tasks/routine-areas': {
+      get: op({ summary: 'List household routine areas', tag: 'Tasks', responses: typedResponses(200, 'Routine areas in display order', 'RoutineAreaListResponse') }),
+      post: op({ summary: 'Create a routine area', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/RoutineAreaNameInput'), responses: typedResponses(201, 'Routine area created', 'RoutineAreaResponse', { 409: apiError('A routine area with this name already exists (reason `routine_area_exists`).') }) }),
+    },
+    '/api/v1/tasks/routine-areas/reorder': {
+      patch: op({ summary: 'Reorder routine areas', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/RoutineAreaReorderInput'), responses: typedResponses(200, 'Routine areas in their new order', 'RoutineAreaListResponse') }),
+    },
+    '/api/v1/tasks/routine-areas/{id}': {
+      put: op({ summary: 'Rename a routine area', tag: 'Tasks', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/RoutineAreaNameInput'), responses: typedResponses(200, 'Routine area renamed', 'RoutineAreaResponse', { 404: NO_AREA, 409: apiError('A routine area with this name already exists (reason `routine_area_exists`).') }) }),
+      delete: op({ summary: 'Delete a routine area', tag: 'Tasks', params: [idParam()], stateChanging: true, responses: answers(204, NO_CONTENT.description, { 404: NO_AREA }), description: 'Deletes the area and clears `area_id` on tasks that belonged to it. Tasks are kept.' }),
     },
   };
 }
@@ -177,6 +198,7 @@ export function tasksPaths() {
       post: op({ summary: 'Move unfinished tasks from one point value to another', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskPointsRebaseInput'), responses: answers(200, 'Successful response', { 403: ADMIN_ONLY }), description: 'Admin only, refused before the body is checked. Applies a changed default point value to top-level tasks that still carry the previous default. Tasks in status done keep their value because the reward ledger already holds an earn entry for it.' }),
     },
     ...templatePaths(),
+    ...routineAreaPaths(),
     '/api/v1/tasks/categories': {
       get: op({ summary: 'List task categories', tag: 'Tasks' }),
       post: op({ summary: 'Create task category', tag: 'Tasks', stateChanging: true, requestBody: jsonBody('#/components/schemas/TaskCategoryNameInput'), responses: answers(201, 'Category created', { 409: apiError('A category with this name already exists (reason `category_exists`).') }) }),
@@ -317,10 +339,10 @@ const VISIT_PAYMENT = '`cross_module_access` (403, only for a connected AI app: 
 
 const CASE_REASONS = {
   '/api/v1/tasks/tags/{tag}': { put: TAG_GONE, delete: TAG_GONE },
-  '/api/v1/tasks': { post: PARENT_GONE },
+  '/api/v1/tasks': { post: `${PARENT_GONE}, ${AREA_UNKNOWN}` },
   '/api/v1/tasks/reorder': { patch: `${TASK_GONE}, ${REORDER_DENIED}` },
   '/api/v1/tasks/reorder/reset': { post: `${TASK_GONE}, ${REORDER_DENIED}` },
-  '/api/v1/tasks/{id}': { get: TASK_GONE, put: `${TASK_GONE}, ${FOREIGN_SERIES}, ${VISIT_PAYMENT}`, delete: TASK_GONE },
+  '/api/v1/tasks/{id}': { get: TASK_GONE, put: `${TASK_GONE}, ${FOREIGN_SERIES}, ${VISIT_PAYMENT}, ${AREA_UNKNOWN}`, delete: TASK_GONE },
   '/api/v1/tasks/{id}/status': { patch: `${TASK_GONE}, \`display_action\` (403, a paired display can only tick a task off), ${FOREIGN_SERIES}, ${VISIT_PAYMENT}` },
   '/api/v1/tasks/{id}/archive': { patch: TASK_GONE },
   '/api/v1/tasks/{id}/check': { patch: TASK_GONE },
@@ -333,6 +355,8 @@ const CASE_REASONS = {
   '/api/v1/tasks/templates': { post: `${TASK_GONE}, \`task_template_too_large\` (400, more than 100 sub-steps or a title over 200 characters)` },
   '/api/v1/tasks/templates/{id}': { put: TEMPLATE_GONE, delete: TEMPLATE_GONE },
   '/api/v1/tasks/templates/{id}/tasks': { post: TEMPLATE_GONE },
+  '/api/v1/tasks/routine-areas': { post: AREA_EXISTS },
+  '/api/v1/tasks/routine-areas/{id}': { put: `${AREA_GONE}, ${AREA_EXISTS}`, delete: AREA_GONE },
   '/api/v1/tasks/categories/{key}': { put: `${CAT_GONE}, ${CAT_EXISTS}`, delete: `${CAT_GONE}, ${CAT_DELETE}` },
   '/api/v1/tasks/{id}/completions': { get: TASK_GONE },
   '/api/v1/tasks/{id}/comments': { get: TASK_GONE, post: TASK_GONE },

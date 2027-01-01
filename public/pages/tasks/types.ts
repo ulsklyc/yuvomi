@@ -68,6 +68,7 @@ export interface Task {
   visibility?: string | null;
   countdown?: number | boolean | null;
   is_routine?: number | boolean | null;
+  area_id?: number | null;
   /** Routines only: the newest completion of the series, or null. */
   last_completion?: { completed_at: string; person_name: string | null; source: string | null } | null;
   locked?: number | boolean | null;
@@ -91,6 +92,14 @@ export interface Task {
   synced_list?: SyncedList | null;
   has_reminder?: boolean | number | null;
   [key: string]: any;
+}
+
+/** A household routine area (GET /tasks/routine-areas, #2400). */
+interface RoutineArea {
+  id: number;
+  name: string;
+  sort_order: number;
+  created_at?: string;
 }
 
 /** A task category of the household (GET /tasks/meta/options). */
@@ -165,6 +174,7 @@ export interface TaskPageState {
   user: any;
   users: TaskUser[];
   categories: TaskCategory[];
+  routineAreas: RoutineArea[];
   allTags: TagCount[];
   /** Lists the reader sees a task from; empty in a household without a sync (#3800). */
   syncedLists: SyncedList[];
@@ -176,6 +186,7 @@ export interface TaskPageState {
   filters: TaskFilters;
   groupMode: string;
   viewMode: string;
+  routineView: 'turn' | 'area';
   history: TaskHistoryState;
   showFuture: boolean;
   subtasksExpandedByDefault: boolean;

@@ -141,6 +141,7 @@ export const taskProperties = {
   visibility: taskVisibility,
   countdown: flag('1 when the task shows as a countdown.'),
   is_routine: flag('1 when the task is a routine (#1713).'),
+  area_id: { type: ['integer', 'null'], description: 'Id of the household routine area (`GET /tasks/routine-areas`), or null. Independent of `category`.' },
   locked: flag('1 when the definition of the task is closed to everyone but its creator and administrators (#830).'),
   sort_order: { type: ['integer', 'null'], description: 'Rank in the hand order of the category, null without a rank.' },
   archived_at: { type: ['string', 'null'], format: 'date-time', description: 'UTC instant with `Z`, null while the task is not filed away.' },

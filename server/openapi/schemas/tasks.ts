@@ -59,6 +59,7 @@ const taskInputProperties = {
   },
   recurrence_from_completion: taskFlag('Whether the next occurrence counts from the day of completion.'),
   is_routine: taskFlag('Whether the task is a routine (#1713): it needs `is_recurring` and a `recurrence_rule` (400 otherwise), is never a subtask, is not sent to a CalDAV list, never counts down and never counts as overdue. A rule that comes round at least once a week moves a missed turn on to the next one; a longer one stays put until done and counts from that day. While it is a routine, the interval decides where the next turn counts from, and `recurrence_from_completion` and `countdown` are stored but not applied. The server fills a missing `due_date` with today, saves a passed one as the turn it stands on now (`start_date` moves with it, so read both from the answer) and ignores `sync_target`. Omitted on update, it stays; removing the repetition ends it.'),
+  area_id: { type: ['integer', 'null'], minimum: 1, description: 'Id of a household routine area (`GET /tasks/routine-areas`), or null for none. Independent of `category`. An id no area has answers 400 `routine_area_unknown`. Omitted on update, it stays. Kept on a task that is not a routine, where nothing shows it.' },
   points: {
     type: ['number', 'null'],
     description: `Cut to a whole number from 0 to ${TASK_MAX_POINTS} rather than refused; null is 0. A text, a boolean or an empty string answers 400. Omitted on create, a top-level task takes the default of the household (\`default_points\`), a subtask 0.`,
@@ -485,6 +486,48 @@ export const tasksSchemas = {
     properties: {
       from: { type: 'integer', minimum: 1, maximum: TASK_MAX_POINTS, description: 'The previous default. 0 would take every task without points.' },
       to: { type: 'integer', minimum: 0, maximum: TASK_MAX_POINTS, description: 'The new default.' },
+    },
+  },
+  RoutineArea: {
+    type: 'object',
+    properties: {
+      id: { type: 'integer', minimum: 1 },
+      name: { type: 'string' },
+      sort_order: { type: 'integer' },
+      created_at: { type: 'string' },
+    },
+  },
+  RoutineAreaNameInput: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', description: 'Trimmed, runs of spaces become one; empty or longer than 100 characters answers 400, a name in use (ignoring case) 409 `routine_area_exists`.' },
+    },
+  },
+  RoutineAreaReorderInput: {
+    type: 'object',
+    required: ['order'],
+    properties: {
+      order: {
+        type: 'array',
+        maxItems: MAX_ORDER_ROWS,
+        items: { type: 'integer', minimum: 1 },
+        description: 'Routine area ids in the wanted order. Unknown ids change nothing; an empty list leaves the order as it is.',
+      },
+    },
+  },
+  RoutineAreaResponse: {
+    type: 'object',
+    required: ['data'],
+    properties: {
+      data: { $ref: '#/components/schemas/RoutineArea' },
+    },
+  },
+  RoutineAreaListResponse: {
+    type: 'object',
+    required: ['data'],
+    properties: {
+      data: { type: 'array', items: { $ref: '#/components/schemas/RoutineArea' } },
     },
   },
 };

@@ -102,7 +102,11 @@ function renderRoutineFacts(task: Task): Markup {
       ? t('tasks.routineLastDone', { date, name: last.person_name })
       : t('tasks.routineLastDoneOn', { date });
   }
+  const area = state.routineView !== 'area' && task.area_id != null
+    ? state.routineAreas.find((a) => a.id === task.area_id)?.name ?? null
+    : null;
   return html`<div class="task-card__routine">
+    ${area ? html`<span>${area}</span>` : nothing}
     <span>${describeRRule(task.recurrence_rule)}</span>
     <span>${done}</span>
   </div>`;

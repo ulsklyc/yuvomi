@@ -779,6 +779,7 @@
       "response 200.upcomingEvents[].updated_at",
       "response 200.upcomingEvents[].user_modified",
       "response 200.upcomingEvents[].visibility",
+      "response 200.urgentTasks[].area_id",
       "response 200.urgentTasks[].external_account_id",
       "response 200.urgentTasks[].external_object_url",
       "response 200.urgentTasks[].external_rrule",
@@ -974,6 +975,7 @@
       "response 200.data[].visibility"
     ],
     "optional": [
+      "response 200.data[].area_id",
       "response 200.data[].created_by_avatar",
       "response 200.data[].created_by_color",
       "response 200.data[].created_by_name",
@@ -1074,6 +1076,7 @@
       "response 201.data.visibility"
     ],
     "optional": [
+      "response 201.data.area_id",
       "response 201.data.created_by_avatar",
       "response 201.data.created_by_color",
       "response 201.data.created_by_name",
@@ -1245,6 +1248,7 @@
       "response 200.data.visibility"
     ],
     "optional": [
+      "response 200.data.area_id",
       "response 200.data.created_by_avatar",
       "response 200.data.created_by_color",
       "response 200.data.created_by_name",
@@ -1266,6 +1270,7 @@
       "response 200.data.rotation_pool",
       "response 200.data.seen_on_server",
       "response 200.data.sort_order",
+      "response 200.data.subtasks[].area_id",
       "response 200.data.subtasks[].created_by_avatar",
       "response 200.data.subtasks[].created_by_color",
       "response 200.data.subtasks[].created_by_name",
@@ -1427,6 +1432,7 @@
       "response 200.data.visibility"
     ],
     "optional": [
+      "response 200.data.area_id",
       "response 200.data.created_by_avatar",
       "response 200.data.created_by_color",
       "response 200.data.created_by_name",
@@ -1446,6 +1452,7 @@
       "response 200.data.rotation_pool",
       "response 200.data.seen_on_server",
       "response 200.data.sort_order",
+      "response 200.data.subtasks[].area_id",
       "response 200.data.subtasks[].created_by_avatar",
       "response 200.data.subtasks[].created_by_color",
       "response 200.data.subtasks[].created_by_name",

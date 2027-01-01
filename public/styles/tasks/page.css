@@ -417,6 +417,16 @@
   margin-bottom: var(--space-6);
 }
 
+.routines-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  max-width: var(--page-measure, var(--content-max-width-narrow));
+  margin-bottom: var(--space-4);
+}
+
 /* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (R20, Re-Critique 2026-10-17 a6
  * P2; Guide defer-rendering-heavy-content). Mit 200+ Aufgaben (18.000
  * Knoten) kostete der Wechsel nach /tasks einen Frame von 815 ms bei 4x CPU,

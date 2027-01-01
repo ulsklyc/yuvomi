@@ -96,6 +96,8 @@ export async function loadTasks(container: HTMLElement | null, renderOpts: { pan
  * saved, or after one was, is older than that order: the next move would send the old one back.
  */
 export async function refreshTaskList(container: HTMLElement, interrupted: () => boolean): Promise<boolean> {
+  // Before the rows: the checks below then cover both requests.
+  if (state.viewMode === 'routines') await loadRoutineAreas();
   const query = taskQuery();
   const { orderEpoch } = taskState;
   const { data, fromCache } = await api.getWithSource(`/tasks${query}`);
@@ -164,6 +166,19 @@ export async function refreshTags() {
     // Alte Liste behalten - aber sie ist ab jetzt nicht mehr nachweislich
     // frisch, und `getRecentFilters` darf nicht mehr dagegen beschneiden.
     state.metaStale.tags = true;
+  }
+}
+
+/**
+ * Household routine areas (#2400). Never throws: a failed load keeps the list
+ * that is there; without one, routines group under "No area".
+ */
+export async function loadRoutineAreas() {
+  try {
+    const { data } = await api.getWithSource('/tasks/routine-areas');
+    state.routineAreas = data?.data ?? [];
+  } catch {
+    // Keep what is there.
   }
 }
 

@@ -677,3 +677,254 @@ test('the gate reads through the routine index, in the order of the ids', () => 
   assert.match(plan[0], /USING INDEX idx_tasks_routine_due \(due_date<\?\)/);
   assert.match(String(behind), /ORDER BY/);
 });
+
+describe('routine areas (#2400)', () => {
+  /** @param {string} method @param {string} path @param {unknown} [body] @param {number} [user] */
+  async function callArea(method, path, body, user = ALICE) {
+    const res = await fetch(`${base}${path}`, {
+      method,
+      headers: { 'x-user': String(user), 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    const json = text ? JSON.parse(text) : null;
+    return { status: res.status, data: json?.data ?? null, body: json };
+  }
+
+  test('CRUD lifecycle, duplicate guard, reorder, and delete keeps tasks', async () => {
+    // Clean slate for this test
+    db.prepare('DELETE FROM tasks').run();
+    db.prepare('DELETE FROM routine_areas').run();
+
+    const empty = await callArea('GET', '/tasks/routine-areas');
+    assert.equal(empty.status, 200);
+    assert.deepEqual(empty.data, []);
+
+    const kitchen = await callArea('POST', '/tasks/routine-areas', { name: 'Kitchen' });
+    assert.equal(kitchen.status, 201);
+    assert.equal(kitchen.data.name, 'Kitchen');
+    assert.equal(kitchen.data.sort_order, 0);
+
+    const bath = await callArea('POST', '/tasks/routine-areas', { name: 'Bathroom' });
+    assert.equal(bath.status, 201);
+    assert.equal(bath.data.sort_order, 1);
+
+    // Case-insensitive duplicate rejected
+    const dup = await callArea('POST', '/tasks/routine-areas', { name: 'kitchen' });
+    assert.equal(dup.status, 409);
+    assert.equal(dup.body.reason, 'routine_area_exists');
+
+    // Rename works and checks duplicates
+    const renamed = await callArea('PUT', `/tasks/routine-areas/${bath.data.id}`, { name: 'Bath' });
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.data.name, 'Bath');
+
+    const dupRename = await callArea('PUT', `/tasks/routine-areas/${bath.data.id}`, { name: 'KITCHEN' });
+    assert.equal(dupRename.status, 409);
+    assert.equal(dupRename.body.reason, 'routine_area_exists');
+
+    const missingPut = await callArea('PUT', '/tasks/routine-areas/99999', { name: 'Ghost' });
+    assert.equal(missingPut.status, 404);
+    assert.equal(missingPut.body.reason, 'routine_area_not_found');
+
+    // Reorder
+    const reordered = await callArea('PATCH', '/tasks/routine-areas/reorder', {
+      order: [bath.data.id, kitchen.data.id],
+    });
+    assert.equal(reordered.status, 200);
+    assert.deepEqual(reordered.data.map((/** @type {any} */ a) => a.name), ['Bath', 'Kitchen']);
+
+    // Assign to a routine and delete the area: routine stays with area_id = null
+    const r = await callArea('POST', '/tasks', {
+      title: 'Wipe counters',
+      is_recurring: 1,
+      recurrence_rule: 'FREQ=DAILY',
+      is_routine: 1,
+      category: 'household',
+      area_id: kitchen.data.id,
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.data.area_id, kitchen.data.id);
+    assert.equal(r.data.category, 'household');
+
+    // Unknown area_id rejected on create and update
+    const badArea = await callArea('POST', '/tasks', {
+      title: 'Bad area',
+      is_recurring: 1,
+      recurrence_rule: 'FREQ=DAILY',
+      is_routine: 1,
+      area_id: 99999,
+    });
+    assert.equal(badArea.status, 400);
+
+    const badUpdate = await callArea('PUT', `/tasks/${r.data.id}`, { area_id: 99999 });
+    assert.equal(badUpdate.status, 400);
+
+    // Deleting an area in use succeeds and sets area_id to null without deleting the task
+    const delKitchen = await callArea('DELETE', `/tasks/routine-areas/${kitchen.data.id}`);
+    assert.equal(delKitchen.status, 204);
+
+    const afterDel = await callArea('GET', `/tasks/${r.data.id}`);
+    assert.equal(afterDel.status, 200);
+    assert.equal(afterDel.data.area_id, null);
+    assert.equal(afterDel.data.title, 'Wipe counters');
+    assert.equal(afterDel.data.category, 'household');
+
+    // Deleting the last remaining area also succeeds
+    const delBath = await callArea('DELETE', `/tasks/routine-areas/${bath.data.id}`);
+    assert.equal(delBath.status, 204);
+    assert.deepEqual((await callArea('GET', '/tasks/routine-areas')).data, []);
+
+    const missingDel = await callArea('DELETE', '/tasks/routine-areas/99999');
+    assert.equal(missingDel.status, 404);
+    assert.equal(missingDel.body.reason, 'routine_area_not_found');
+  });
+
+  test('area_id is independent from category and carried across completion follow-up', async () => {
+    db.prepare('DELETE FROM tasks').run();
+    db.prepare('DELETE FROM routine_areas').run();
+
+    const hall = (await callArea('POST', '/tasks/routine-areas', { name: 'Hallway' })).data;
+    const yard = (await callArea('POST', '/tasks/routine-areas', { name: 'Yard' })).data;
+
+    const made = (await callArea('POST', '/tasks', {
+      title: 'Sweep floor',
+      is_recurring: 1,
+      recurrence_rule: 'FREQ=WEEKLY',
+      is_routine: 1,
+      category: 'household',
+      area_id: hall.id,
+      due_date: day(0),
+    })).data;
+    db.prepare('UPDATE tasks SET sort_order = 7 WHERE id = ?').run(made.id);
+
+    // Changing area_id leaves category and sort_order untouched
+    const movedArea = (await callArea('PUT', `/tasks/${made.id}`, { area_id: yard.id })).data;
+    assert.equal(movedArea.area_id, yard.id);
+    assert.equal(movedArea.category, 'household');
+    assert.equal(movedArea.sort_order, 7);
+
+    // Changing category leaves area_id untouched (and resets sort_order as before)
+    const movedCat = (await callArea('PUT', `/tasks/${made.id}`, { category: 'repair' })).data;
+    assert.equal(movedCat.category, 'repair');
+    assert.equal(movedCat.area_id, yard.id);
+    assert.equal(movedCat.sort_order, null);
+
+    // Completing the routine carries area_id to the spawned follow-up
+    const done = await callArea('PATCH', `/tasks/${made.id}/status`, { status: 'done' });
+    assert.equal(done.status, 200);
+    const followup = db.prepare('SELECT * FROM tasks WHERE recurrence_origin_id = ?').get(made.id);
+    assert.ok(followup, 'follow-up task spawned');
+    assert.equal(followup.area_id, yard.id);
+    assert.equal(followup.category, 'repair');
+
+    // Clearing area_id with null works
+    const cleared = (await callArea('PUT', `/tasks/${followup.id}`, { area_id: null })).data;
+    assert.equal(cleared.area_id, null);
+    assert.equal(cleared.category, 'repair');
+  });
+
+  test('a name in use is refused whatever its case or spacing, beyond ASCII too', async () => {
+    db.prepare('DELETE FROM tasks').run();
+    db.prepare('DELETE FROM routine_areas').run();
+
+    const kitchen = await callArea('POST', '/tasks/routine-areas', { name: '  K\u00fcche   oben ' });
+    assert.equal(kitchen.data.name, 'K\u00fcche oben');
+    // Upper case umlaut, doubled inner space, and the umlaut as two code points.
+    for (const name of ['K\u00dcCHE OBEN', 'k\u00fcche  oben', 'Ku\u0308che oben']) {
+      const again = await callArea('POST', '/tasks/routine-areas', { name });
+      assert.equal(again.status, 409, name);
+      assert.equal(again.body.reason, 'routine_area_exists');
+    }
+    const other = await callArea('POST', '/tasks/routine-areas', { name: 'Bad' });
+    const clash = await callArea('PUT', `/tasks/routine-areas/${other.data.id}`, { name: 'K\u00dcche Oben' });
+    assert.equal(clash.status, 409);
+    // Its own name in another case is a rename, not a duplicate.
+    const own = await callArea('PUT', `/tasks/routine-areas/${kitchen.data.id}`, { name: 'K\u00dcche oben' });
+    assert.equal(own.status, 200);
+    assert.equal((await callArea('GET', '/tasks/routine-areas')).data.length, 2);
+  });
+
+  test('an area deleted meanwhile is refused as unknown, not as a missing task', async () => {
+    const made = (await callArea('POST', '/tasks', { title: 'Dust', is_recurring: 1, recurrence_rule: 'FREQ=WEEKLY', is_routine: 1 })).body.data;
+    for (const res of [
+      await callArea('POST', '/tasks', { title: 'Late', area_id: 99999 }),
+      await callArea('PUT', `/tasks/${made.id}`, { area_id: 99999 }),
+    ]) {
+      assert.equal(res.status, 400);
+      assert.equal(res.body.reason, 'routine_area_unknown');
+    }
+  });
+
+  test('deleting an area another member uses privately clears it, tells only its readers, and counts nothing', async () => {
+    db.prepare('DELETE FROM tasks').run();
+    db.prepare('DELETE FROM routine_areas').run();
+    const area = (await callArea('POST', '/tasks/routine-areas', { name: 'Study' })).data;
+    const secret = (await callArea('POST', '/tasks', {
+      title: 'Private tidy', is_recurring: 1, recurrence_rule: 'FREQ=WEEKLY', is_routine: 1,
+      visibility: 'private', area_id: area.id,
+    })).data;
+
+    const listed = (await callArea('GET', '/tasks/routine-areas', undefined, BEN)).data;
+    assert.deepEqual(Object.keys(listed[0]).sort(), ['created_at', 'id', 'name', 'sort_order']);
+    assert.equal((await callArea('GET', `/tasks/${secret.id}`, undefined, BEN)).status, 404);
+
+    const version = (/** @type {number} */ user) => db.prepare(
+      "SELECT version FROM live_change_counters WHERE area = 'tasks' AND user_id = ?").get(user)?.version ?? 0;
+    db.prepare('DELETE FROM live_change_touched').run();
+    const before = [version(ALICE), version(BEN)];
+    assert.equal((await callArea('DELETE', `/tasks/routine-areas/${area.id}`, undefined, BEN)).status, 204);
+    assert.equal(db.prepare('SELECT area_id FROM tasks WHERE id = ?').get(secret.id).area_id, null);
+    assert.equal(version(ALICE), before[0] + 1, 'the owner hears of it');
+    assert.equal(version(BEN), before[1], 'nobody else does');
+  });
+
+  test('locked routine refuses area_id changes from a non-creator member', async () => {
+    db.prepare('DELETE FROM tasks').run();
+    db.prepare('DELETE FROM routine_areas').run();
+
+    const a1 = (await callArea('POST', '/tasks/routine-areas', { name: 'Room A' })).data;
+    const a2 = (await callArea('POST', '/tasks/routine-areas', { name: 'Room B' })).data;
+    const made = (await callArea('POST', '/tasks', {
+      title: 'Locked routine',
+      is_recurring: 1,
+      recurrence_rule: 'FREQ=WEEKLY',
+      is_routine: 1,
+      locked: 1,
+      area_id: a1.id,
+      due_date: day(0),
+    }, ALICE)).data;
+
+    // Member cannot change area_id on locked routine
+    const refused = await callArea('PUT', `/tasks/${made.id}`, { area_id: a2.id }, BEN);
+    assert.equal(refused.status, 403);
+
+    // Unchanged area_id still allowed when member ticks it off
+    const unchanged = await callArea('PUT', `/tasks/${made.id}`, {
+      area_id: a1.id, status: 'in_progress',
+    }, BEN);
+    assert.equal(unchanged.status, 200);
+  });
+
+  test('routine-areas endpoints enforce tasks module read/write requirements', async () => {
+    const { sessionModuleAccessRequirement } = await import('../server/scopes.js');
+    const { moduleAccessVerdict } = await import('../server/authorize/modules.ts');
+
+    const getReq = sessionModuleAccessRequirement('/tasks/routine-areas', 'GET');
+    assert.deepEqual(getReq, { moduleKey: 'tasks', access: 'read' });
+    assert.equal(moduleAccessVerdict({ tasks: 'none' }, getReq.moduleKey, getReq.access), 'none');
+    assert.equal(moduleAccessVerdict({ tasks: 'read' }, getReq.moduleKey, getReq.access), 'allow');
+
+    for (const [method, path] of [
+      ['POST', '/tasks/routine-areas'],
+      ['PUT', '/tasks/routine-areas/1'],
+      ['PATCH', '/tasks/routine-areas/reorder'],
+      ['DELETE', '/tasks/routine-areas/1'],
+    ]) {
+      const req = sessionModuleAccessRequirement(path, method);
+      assert.deepEqual(req, { moduleKey: 'tasks', access: 'write' }, `${method} ${path}`);
+      assert.equal(moduleAccessVerdict({ tasks: 'read' }, req.moduleKey, req.access), 'read-only');
+      assert.equal(moduleAccessVerdict(null, req.moduleKey, req.access), 'allow');
+    }
+  });
+});

@@ -200,6 +200,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   reward_money_accounts: 'rewards',
   reward_participants: 'rewards',
   reward_redemptions: 'rewards',
+  routine_areas: 'tasks',
   schedule_custom_field_values: 'schedule',
   schedule_custom_fields: 'schedule',
   schedule_extra_shifts: 'schedule',

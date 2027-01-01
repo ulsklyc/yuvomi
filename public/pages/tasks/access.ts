@@ -55,7 +55,7 @@ export function readOnly() {
  * Die Display-Ausnahme steht deshalb im Riegel selbst und nicht hier - sonst
  * waere sie fuer einen Menschen mit `tasks: read` gleich mit geoeffnet.
  */
-export const READ_SAFE_ACTIONS = new Set(['open-task', 'toggle-subtasks']);
+export const READ_SAFE_ACTIONS = new Set(['open-task', 'toggle-subtasks', 'set-routine-view']);
 
 /**
  * Die eine Schreib-Aktion, die ein gekoppeltes Display erreichen darf (#1209):

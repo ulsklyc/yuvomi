@@ -34,6 +34,7 @@ export const state: TaskPageState = {
   user:            null,
   users:           [],
   categories:      [],
+  routineAreas:    [],
   allTags:         [],       // [{ tag, count }] für Filterleiste und Vorschläge (#586)
   syncedLists:     [],       // [{ id, name, account_name }], the reminder lists of the filter sheet (#3800)
   /** Welche Referenzlisten sind gerade NICHT nachweislich frisch?
@@ -69,6 +70,7 @@ export const state: TaskPageState = {
   filters:         defaultFilters(),
   groupMode:       'category',   // 'category' | 'due'
   viewMode:        'list',       // 'list' | 'kanban' | 'history' | 'routines' (resolved at render time)
+  routineView:     'turn',       // 'turn' | 'area' (#2400)
   // Der Verlauf (#791) hat einen eigenen Bestand, weil er etwas anderes zeigt
   // als `tasks`: nicht Aufgaben, sondern Vorgänge. Er wird geblättert statt
   // gefiltert - deshalb ein Cursor und kein Seitenindex.
