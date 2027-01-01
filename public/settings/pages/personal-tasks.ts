@@ -11,6 +11,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { hidesPrivacyControls } from '/utils/household.ts';
 import { moduleAccess } from '/permissions.ts';
+import { REMINDER_LEADS } from '/utils/reminder-offset.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
 
 type ReminderList = {
@@ -127,6 +128,25 @@ function lockedField(checked: boolean) {
   })}</div>`;
 }
 
+/** The leads of the default reminder, in the words of the task form (#1036). */
+function reminderField(preferences: Preferences) {
+  const own = preferences.tasks_reminder_offset;
+  const current = own === null || own === undefined ? '' : String(own);
+  const options = [
+    { value: '', label: t('settings.tasksReminderFollow') },
+    { value: 'off', label: t('reminders.offsetNone') },
+    ...REMINDER_LEADS.map((lead) => ({ value: String(lead.value), label: t(lead.labelKey) })),
+  ];
+  return html`
+        <div class="row-carrier settings-group">
+          ${settingRowTemplate({
+            label: t('settings.tasksReminderLabel'), labelFor: 'tasks-reminder-offset',
+            description: t('settings.tasksReminderHint'), descriptionId: 'tasks-reminder-offset-hint',
+            control: html`<select id="tasks-reminder-offset" class="form-input" aria-describedby="tasks-reminder-offset-hint">${groupedOptionsTemplate(options, current)}</select>`,
+          })}
+        </div>`;
+}
+
 function emptyState(user: SettingsUser | null | undefined) {
   const release = user?.role === 'admin'
     ? html`
@@ -169,6 +189,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, lists: Rem
         ${hidesPrivacyControls('tasks') ? nothing : visibilityField(defaultVisibility)}
         ${hidesPrivacyControls('tasks') ? nothing : lockedField(defaultLocked)}
         ${targetBody}
+        ${reminderField(preferences)}
       </div>
     </section>
   `);
@@ -214,6 +235,30 @@ function bindEvents(container: HTMLElement) {
         showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
       } finally {
         if (lockedToggle.isConnected) lockedToggle.disabled = false;
+      }
+    });
+  }
+
+  const reminderSelect = container.querySelector<HTMLSelectElement>('#tasks-reminder-offset');
+  if (reminderSelect) {
+    let persistedLead = reminderSelect.value;
+    reminderSelect.addEventListener('change', async () => {
+      const value = reminderSelect.value;
+      reminderSelect.disabled = true;
+      try {
+        // Empty is "no value of my own": the server drops it, and the household
+        // default counts again.
+        let lead: number | 'off' | null = null;
+        if (value === 'off') lead = 'off';
+        else if (value !== '') lead = Number(value);
+        await savePreferences({ tasks_reminder_offset: lead });
+        persistedLead = value;
+        showToast(t('settings.tasksReminderSaved'), 'success');
+      } catch (error) {
+        reminderSelect.value = persistedLead;
+        showToast(errorSentence(error, 'settings.preferenceSaveFailed'), 'danger');
+      } finally {
+        if (reminderSelect.isConnected) reminderSelect.disabled = false;
       }
     });
   }

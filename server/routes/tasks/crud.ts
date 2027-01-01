@@ -951,7 +951,7 @@ export function registerTaskUpdateRoute(router: any) {
       if (task.due_date && !due_date) {
         remindersRemovedOthers = db.get().prepare(`
           SELECT COUNT(*) AS n FROM reminders
-          WHERE entity_type = 'task' AND entity_id = ? AND created_by != ? AND dismissed = 0
+          WHERE entity_type = 'task' AND entity_id = ? AND created_by != ? AND dismissed = 0 AND from_default = 0
         `).get(task.id, req.authUserId || req.session.userId).n;
         // Die EIGENEN nennt die Antwort einzeln, mit dem Stand JETZT: die
         // Leseansicht kennt nur eine (GET /reminders liefert die juengste),
@@ -959,7 +959,7 @@ export function registerTaskUpdateRoute(router: any) {
         // Menge zurueck, und eine schon gemeldete meldet sich nicht noch einmal.
         remindersRemovedOwn = db.get().prepare(`
           SELECT remind_at, pushed_at FROM reminders
-          WHERE entity_type = 'task' AND entity_id = ? AND created_by = ? AND dismissed = 0
+          WHERE entity_type = 'task' AND entity_id = ? AND created_by = ? AND dismissed = 0 AND from_default = 0
           ORDER BY remind_at, id
         `).all(task.id, req.authUserId || req.session.userId)
           .map((r: any) => ({ remind_at: r.remind_at, sent: r.pushed_at != null }));

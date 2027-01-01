@@ -20,6 +20,7 @@
  */
 
 interface ReminderLike {
+  from_default?: unknown;
   remind_at?: unknown;
   pushed_at?: unknown;
   sent?: unknown;
@@ -63,7 +64,9 @@ export function dueClearBody(task: DueTask | null | undefined): { due_date: null
 
 /**
  * Die eigenen, gespeicherten Erinnerungszeitpunkte - so, wie die Leseansicht
- * sie bekommt (ein Objekt, eine Liste oder nichts).
+ * sie bekommt (ein Objekt, eine Liste oder nichts). One of the default setting
+ * is not among them: the server makes it again from the date (#1036), and
+ * writing it back would turn it into a reminder set by hand.
  *
  * @param reminders
  * @returns
@@ -71,6 +74,7 @@ export function dueClearBody(task: DueTask | null | undefined): { due_date: null
 export function ownRemindAts(reminders: ReminderLike | Array<ReminderLike | null> | null | undefined): string[] {
   const list = Array.isArray(reminders) ? reminders : (reminders ? [reminders] : []);
   return list
+    .filter((r) => !r?.from_default)
     .map((r) => (r)?.remind_at)
     .filter((at): at is string => typeof at === 'string' && at.length > 0)
     .map((at) => at);
@@ -87,7 +91,7 @@ export function ownRemindAts(reminders: ReminderLike | Array<ReminderLike | null
 export function sentRemindAts(reminders: ReminderLike | Array<ReminderLike | null> | null | undefined): string[] {
   const list = Array.isArray(reminders) ? reminders : (reminders ? [reminders] : []);
   return list
-    .filter((r) => (r)?.pushed_at)
+    .filter((r) => (r)?.pushed_at && !r.from_default)
     .map((r) => (r)!.remind_at)
     .filter((at): at is string => typeof at === 'string' && at.length > 0)
     .map((at) => at);

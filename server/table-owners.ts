@@ -242,6 +242,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   task_comments: 'tasks',
   task_completions: 'tasks',
   task_documents: 'tasks',
+  task_reminder_optouts: 'delivery',
   task_rotation_pool: 'tasks',
   task_tags: 'tasks',
   task_templates: 'tasks',

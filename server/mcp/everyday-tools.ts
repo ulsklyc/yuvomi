@@ -122,7 +122,7 @@ function seriesIdOf(row: Row | undefined): number | null {
 function ownReminders(db: Database, type: 'task' | 'event', id: number, userId: number | null): string {
   const rows = db.prepare(`
     SELECT id, remind_at FROM reminders
-    WHERE entity_type = ? AND entity_id = ? AND created_by = ? AND dismissed = 0
+    WHERE entity_type = ? AND entity_id = ? AND created_by = ? AND dismissed = 0 AND from_default = 0
     ORDER BY id
   `).all(type, id, userId) as Row[];
   return rows.map((row) => `${row.id} ${row.remind_at}`).join();

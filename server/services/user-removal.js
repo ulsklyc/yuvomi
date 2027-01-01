@@ -106,6 +106,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   // Erinnerungen sind Zustellungen AN das Konto, keine Daten des Haushalts.
   'reminders.created_by',
   'reminders.assigned_from',
+  'task_reminder_optouts.user_id', // which default reminders the account removed (#1036)
   // Die Meldung "Umzug zurueckgenommen" (#1912) ist eine Zustellung wie die
   // Erinnerung daran; wer einen Umzug angestossen hat, steht nur fuer diese
   // Meldung an der Zeile und faellt mit dem Umzug ohnehin.

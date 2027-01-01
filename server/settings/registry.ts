@@ -911,6 +911,46 @@ const ENTRIES: readonly Entry[] = [
     },
   },
   personalFlag('tasks_default_locked', 'tasks_default_locked', 'tasks_default_locked must be a boolean.'),
+  // The default reminder for tasks with a due date (#1036), in minutes before.
+  // Two keys as for the overview (#827): the household's value and one's own,
+  // and deleting one's own means "I follow the household again". `'off'` is an
+  // own value: no reminder for me, whatever the household says.
+  {
+    field: 'tasks_reminder_offset',
+    storage: ['tasks_reminder_offset' + USER],
+    scope: 'personal',
+    write: 'member',
+    read: (ctx) => {
+      const own = ctx.own('tasks_reminder_offset');
+      return own === null || own === 'off' ? own : Number(own);
+    },
+    apply(input, ctx) {
+      if (input === null) { ctx.deleteOwn('tasks_reminder_offset'); return null; }
+      if (input !== 'off' && !VALID_REMINDER_OFFSETS.includes(input as number)) {
+        return invalid(`tasks_reminder_offset: "off", null or one of ${VALID_REMINDER_OFFSETS.join(', ')} (minutes).`);
+      }
+      ctx.setOwn('tasks_reminder_offset', String(input));
+      return null;
+    },
+  },
+  {
+    field: 'tasks_reminder_offset_default',
+    storage: ['tasks_reminder_offset_default'],
+    scope: 'household-default',
+    write: 'admin',
+    read: (ctx) => {
+      const value = ctx.get('tasks_reminder_offset_default');
+      return value === null ? null : Number(value);
+    },
+    apply(input, ctx) {
+      if (input === null) { ctx.delete('tasks_reminder_offset_default'); return null; }
+      if (!VALID_REMINDER_OFFSETS.includes(input as number)) {
+        return invalid(`tasks_reminder_offset_default: null or one of ${VALID_REMINDER_OFFSETS.join(', ')} (minutes).`);
+      }
+      ctx.set('tasks_reminder_offset_default', String(input));
+      return null;
+    },
+  },
   // Which quick-start templates the shift plan shows - like disabled_modules
   // household-wide and admin-only, not per user like hidden_modules: the
   // templates create shared shift types. Checked at the very top, before any
@@ -1306,7 +1346,8 @@ const ANSWER_ORDER = [
   'health_cycle_enabled', 'health_cycle_enabled_user', 'health_cycle_effective',
   'health_prevention_notify_caregivers', 'rewards_require_approval', 'tasks_subtasks_expanded',
   'tasks_show_creator', 'tasks_default_points', 'countdown_grace_days', 'tasks_late_decay_enabled',
-  'tasks_default_target', 'tasks_default_visibility', 'tasks_default_locked', 'schedule_hidden_templates',
+  'tasks_default_target', 'tasks_default_visibility', 'tasks_default_locked',
+  'tasks_reminder_offset', 'tasks_reminder_offset_default', 'schedule_hidden_templates',
   'weather_provider', 'weather_lat', 'weather_lon', 'weather_city', 'weather_units', 'weather_auto_locate',
   'weather_user',
   'holiday_country', 'holiday_subdivision', 'holiday_group', 'holiday_show_public', 'holiday_show_school',

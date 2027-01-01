@@ -156,6 +156,8 @@ function applyNewTaskDefaults(prefs: any) {
   state.defaultSyncTarget = prefs?.tasks_default_target || '';
   state.defaultVisibility = prefs?.tasks_default_visibility || 'all';
   state.defaultLocked = prefs?.tasks_default_locked === true;
+  const lead = prefs?.tasks_reminder_offset ?? prefs?.tasks_reminder_offset_default ?? 'off';
+  state.defaultReminder = lead !== 'off';
 }
 
 /**

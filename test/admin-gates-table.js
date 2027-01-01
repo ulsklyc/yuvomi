@@ -325,6 +325,7 @@ export const ROWS = [
     ['rewards_require_approval', 'x'],
     ['tasks_subtasks_expanded', 'x'],
     ['tasks_show_creator', 'x'],
+    ['tasks_reminder_offset_default', 'x'],
     ['tasks_default_points', 'x'],
     ['tasks_late_decay_enabled', 'x'],
     ['ai_connect_enabled', 'x'],

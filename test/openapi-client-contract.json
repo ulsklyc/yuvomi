@@ -2473,6 +2473,7 @@
       "response 200.data[].cycle_owner_name",
       "response 200.data[].dismissed",
       "response 200.data[].entity_title",
+      "response 200.data[].from_default",
       "response 200.data[].move_notice",
       "response 200.data[].note",
       "response 200.data[].prevention_subject_name",
@@ -2481,6 +2482,8 @@
     ],
     "enums": [
       "response 200.data[].dismissed = 0",
+      "response 200.data[].from_default = 0",
+      "response 200.data[].from_default = 1",
       "response 200.data[].move_notice.reason = \"refused\"",
       "response 200.data[].move_notice.reason = \"waited\""
     ]
@@ -2506,6 +2509,7 @@
       "response 200.data[].cycle_owner_name",
       "response 200.data[].dismissed",
       "response 200.data[].entity_title",
+      "response 200.data[].from_default",
       "response 200.data[].move_notice",
       "response 200.data[].note",
       "response 200.data[].prevention_subject_name",
@@ -2514,6 +2518,8 @@
     ],
     "enums": [
       "response 200.data[].dismissed = 0",
+      "response 200.data[].from_default = 0",
+      "response 200.data[].from_default = 1",
       "response 200.data[].move_notice.reason = \"refused\"",
       "response 200.data[].move_notice.reason = \"waited\""
     ]

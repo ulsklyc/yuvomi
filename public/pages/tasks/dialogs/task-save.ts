@@ -162,7 +162,11 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
   // ein geleertes Faelligkeitsdatum das Speichern mit einer Meldung ueber ein
   // Feld, das dieser Nutzer gar nicht bedienen kann.
   const canWriteReminder = reminderAccess() === 'write';
-  const wantsReminder = canWriteReminder && !!reminderToggle?.checked;
+  // The reminder of the default setting left as it is: nothing to write, the
+  // server keeps it (#1036).
+  const keepsDefault = !!reminderToggle?.checked
+    && form.querySelector('#reminder-offset')?.value === 'offset_default';
+  const wantsReminder = canWriteReminder && !!reminderToggle?.checked && !keepsDefault;
   // DIE EINE VORBEDINGUNG, DIE AUCH OHNE SCHREIBRECHT GILT: eine Erinnerung
   // braucht ein Faelligkeitsdatum. Die Regel ist nicht neu - mit Schreibrecht
   // verweigert die Zeile darunter genau diese Kombination -, aber der Riegel
@@ -278,7 +282,12 @@ export async function handleFormSubmit(e: Event, { container = null, onChanged =
           // the form field as text (#2810).
           await api.post('/reminders', { entity_type: 'task', entity_id: Number(savedTaskId), remind_at: remindAt });
           refreshReminders();
-        } else {
+        } else if (keepsDefault) {
+          refreshReminders();
+        } else if (reminderToggle?.defaultChecked !== false) {
+          // Only what the dialog showed is removed. A delete on a task that had
+          // none would take away the default reminder the server has meanwhile
+          // made for it, and count as the person's removal.
           try {
             await api.delete(`/reminders?entity_type=task&entity_id=${savedTaskId}`);
             refreshReminders();

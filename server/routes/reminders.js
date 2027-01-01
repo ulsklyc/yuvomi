@@ -23,6 +23,7 @@ import { ORIGIN_MODULE, withoutSwitchedOffModules } from '../services/reminder-o
 import { withoutGoneEvents } from '../services/reminder-deleted-occurrence.js';
 import { openTaskReminderSql, remindAtCompareKey, remindAtUtcSql } from '../utils/reminder-schedule.js';
 import { moveNoticeFields } from '../services/shopping-move-notices.js';
+import { syncTaskDefaultReminders, optOutOfDefaultReminder } from '../services/task-default-reminders.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
 const log    = createLogger('Reminders');
@@ -238,6 +239,7 @@ function callerReminders(req, {
   if (asksHouseholdAudience(req.query)) return [];
   const userId = req.authUserId || req.session.userId;
   syncAllBirthdayReminders(db.get(), userId, new Date());
+  syncTaskDefaultReminders(db.get(), new Date(), userId);
 
   // Nur die Herkünfte, die dieser Aufrufer sehen darf - der Pfad-Guard fragt
   // für den ganzen Router nach `calendar` und deckt die anderen fünf nicht.
@@ -516,6 +518,7 @@ router.get('/all', validateRequest(), (req, res) => {
     return res.status(403).json({ error: 'You do not have access to this module.', code: 403, reason: 'module_access_denied' });
   }
 
+  syncTaskDefaultReminders(db.get(), new Date(), userId);
   const rows = db.get().prepare(`
     SELECT r.* FROM reminders r
     WHERE r.entity_type = ? AND r.entity_id = ? AND r.created_by = ? AND r.dismissed = 0
@@ -543,6 +546,7 @@ router.get('/', validateRequest(), (req, res) => {
     return res.status(403).json({ error: 'You do not have access to this module.', code: 403, reason: 'module_access_denied' });
   }
 
+  syncTaskDefaultReminders(db.get(), new Date(), userId);
   const row = db.get().prepare(`
     SELECT r.* FROM reminders r
     WHERE r.entity_type = ? AND r.entity_id = ? AND r.created_by = ? AND r.dismissed = 0
@@ -688,9 +692,12 @@ router.put('/', validateRequest(), (req, res) => {
 
     const kept = new Set();
     const drop = db.get().prepare('DELETE FROM reminders WHERE id = ?');
+    const own = db.get().prepare('UPDATE reminders SET from_default = 0 WHERE id = ?');
+    if (!values.length && existing.length && entityType === 'task') optOutOfDefaultReminder(db.get(), entityId, userId);
     for (const row of existing) {
       if (row.assigned_from === null && values.includes(row.remind_at) && !kept.has(row.remind_at)) {
         kept.add(row.remind_at);
+        own.run(row.id);
       } else {
         drop.run(row.id);
       }
@@ -782,6 +789,7 @@ router.delete('/:id', validateRequest(), (req, res) => {
   }
 
   db.get().prepare('DELETE FROM reminders WHERE id = ?').run(reminderId);
+  if (reminder.entity_type === 'task') optOutOfDefaultReminder(db.get(), reminder.entity_id, userId);
   syncEventFanout(reminder.entity_type, reminder.entity_id, userId);
   res.status(204).end();
 });
@@ -812,10 +820,12 @@ router.delete('/', validateRequest(), (req, res) => {
     return res.status(400).json({ error: derivedTypeError(entityType), code: 400 });
   }
 
-  db.get().prepare(`
+  const { changes } = db.get().prepare(`
     DELETE FROM reminders
     WHERE entity_type = ? AND entity_id = ? AND created_by = ?
   `).run(entityType, entityId, userId);
+  // Only a removal counts: a client that deletes where nothing is says nothing.
+  if (changes && entityType === 'task') optOutOfDefaultReminder(db.get(), entityId, userId);
   syncEventFanout(entityType, entityId, userId);
 
   res.status(204).end();

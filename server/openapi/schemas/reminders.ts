@@ -32,6 +32,11 @@ const reminderProperties = {
     type: ['integer', 'null'],
     description: 'Set on a reminder inherited from the person who created the entity.',
   },
+  from_default: {
+    type: 'integer',
+    enum: [0, 1],
+    description: '1 on a task reminder kept by the default setting (`tasks_reminder_offset`): it follows the due date and goes with the setting. 0 once set by hand.',
+  },
   created_by: { type: 'integer' },
   created_at: { type: 'string', format: 'date-time' },
   cycle_anchor_kind: {

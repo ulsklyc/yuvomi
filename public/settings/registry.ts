@@ -712,6 +712,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
       'settings.tasksDefaultVisibilityLabel',
       'settings.tasksDefaultLockedLabel',
       'settings.tasksDefaultTargetLabel',
+      'settings.tasksReminderLabel',
     ],
     adminOnly: false,
     loader: () => import('/settings/pages/personal-tasks.ts'),
@@ -725,6 +726,7 @@ export const SETTINGS_SECTIONS = freezeEntries<SettingsSection>([
     options: [
       'settings.tasksSubtasksExpandedLabel',
       'settings.tasksShowCreatorLabel',
+      'settings.tasksReminderHouseholdLabel',
     ],
     adminOnly: true,
     loader: () => import('/settings/pages/modules-options.ts'),

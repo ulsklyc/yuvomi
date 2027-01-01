@@ -155,7 +155,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
     // sonst verspricht er einen Termin, den es hier nicht gibt.
     expandsFromStart: false,
   });
-  const reminderSection = renderReminderSection(task, reminder);
+  const reminderSection = renderReminderSection(task, reminder, state.defaultReminder);
   // Rotation und Wiederholung sind ein Paar: derselbe Platz, dasselbe Ein- und
   // Ausklappen (renderRotationSection erklaert die Regel).
   const rotationSection = renderRotationSection(users, task);
