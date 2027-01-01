@@ -24,7 +24,7 @@ import {
 const router = express.Router();
 
 // Belege folgen dem Dokumentenrecht, nicht dem Laborbefund (#1358, #2885).
-const DOCS = { table: 'health_lab_report_documents', ownerColumn: 'report_id' };
+const DOCS = { table: 'health_lab_report_documents', ownerColumn: 'report_id', extraColumns: undefined };
 
 /** Lädt einen Laborbefund, wenn der Betrachter ihn lesen darf; sonst null. */
 function reportForRead(reportId, viewer) {

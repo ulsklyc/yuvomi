@@ -179,7 +179,11 @@ const MED_ID = pathId('Medication');
 const SCHEDULE_ID = pathId('Intake schedule');
 const LOG_ID = pathId('Dose-log entry');
 const LAB_ID = pathId('Lab report');
-/** `attachment_document_ids` on a lab report: documents of the Documents module linked as the report's source paper (#2885). */
+/**
+ * `attachment_document_ids` on a lab report: documents of the Documents module linked as the
+ * report's source paper (#2885).
+ * @param {boolean} create
+ */
 const LAB_ATTACHMENT_IDS = (create) => ({
   type: 'array',
   maxItems: MAX_ATTACHMENTS,

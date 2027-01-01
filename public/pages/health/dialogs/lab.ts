@@ -88,7 +88,7 @@ export function openLabModal(report: LabReportRow | null) {
           </div>
         </form>`);
     },
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       renderResultEditor(panel, report);
       const attachments = bindDocumentAttachField(panel, {
         category: 'medical',
