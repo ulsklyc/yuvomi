@@ -31,6 +31,7 @@
  * mit test/test-browser-loader.mjs.
  */
 import { setPermissions, clearPermissions } from '../public/permissions.ts';
+import { mountFooter } from '../public/components/modal/footer.ts';
 import { registerNavigation } from '../public/shell/navigation.ts';
 import { installGlobals, settle, stage, frozenDate, PlainEvent } from './overview-harness/stage.js';
 
@@ -125,17 +126,6 @@ export function scopedLucide() {
  */
 
 /**
- * Der Modulzustand aus schedule/state.ts (`scheduleMod`), wie das Laden des
- * Moduls ihn setzt: aus einer eigenen, nie gezeichneten Instanz desselben
- * Moduls (Anfrage-Zusatz in der URL), nicht aus einer Liste hier.
- * @returns {Promise<Record<string, unknown>>}
- */
-async function pristineScheduleMod() {
-  const fresh = await import(/** @type {string} */ (`../public/pages/schedule/state.ts?pristine`));
-  return structuredClone({ ...fresh.scheduleMod });
-}
-
-/**
  * Zeichnet den Schichtplan mit Modulrecht `access`. `restore()` raeumt alles ab.
  * @param {ScheduleRenderOptions} [options]
  */
@@ -153,8 +143,9 @@ export async function renderSchedule({
   });
   /** @type {any} */ (s.window).lucide = lucide;
   for (const loc of [s.window.location, globalThis.location]) {
-    loc.pathname = path;
-    loc.search = '';
+    const [pathname, query] = path.split('?');
+    loc.pathname = pathname;
+    loc.search = query ? `?${query}` : '';
     loc.href = `http://localhost${path}`;
   }
   s.doc.body.insertAdjacentHTML('beforeend', '<main class="app-content" id="main-content"><div class="page-transition"></div></main>');
@@ -171,6 +162,7 @@ export async function renderSchedule({
     '/schedule/patterns': { data: [] },
     '/schedule/overrides': { data: [] },
     '/schedule/extras': { data: [] },
+    '/schedule/plans': { data: [] },
     '/schedule/custom-fields': { data: [] },
     '/calendar/holidays': { data: [] },
     '/preferences': { data: {} },
@@ -190,12 +182,13 @@ export async function renderSchedule({
   };
   /** @type {string[]} */
   const asked = [];
-  /** @type {Array<[string, string, unknown]>} */
+  /** @type {any[][]} */
   const bodies = [];
   /** @param {string} method */
-  const writer = (method) => async (/** @type {string} */ p, /** @type {unknown} */ body) => {
+  const writer = (method) => async (/** @type {string} */ p, /** @type {unknown} */ body, /** @type {any} */ options) => {
     asked.push(`${method} ${p}`);
-    bodies.push([method, String(p), body]);
+    // Options show only where headers were sent (Idempotency-Key).
+    bodies.push(options?.headers ? [method, String(p), body, options] : [method, String(p), body]);
     return write(method, String(p), body);
   };
   const apiStub = {
@@ -232,17 +225,10 @@ export async function renderSchedule({
   });
   /** @type {any} */
   let page;
-  /** @type {any} */
-  let scheduleMod = null;
-  /** @type {Record<string, unknown> | null} */
-  let scheduleStart = null;
   /** @type {Promise<void>} */
   let rendered = Promise.resolve();
   const undo = () => {
-    if (scheduleMod && scheduleStart) {
-      for (const key of Object.keys(scheduleMod)) if (!(key in scheduleStart)) delete scheduleMod[key];
-      Object.assign(scheduleMod, structuredClone(scheduleStart));
-    }
+    page?.__test.resetForTest();
     clearPermissions();
     restoreHooks();
     s.restore();
@@ -252,9 +238,7 @@ export async function renderSchedule({
     g.HTMLElement ??= class {};
     g.customElements ??= { define() {}, get() {} };
     page = await import('../public/pages/schedule/index.ts');
-    ({ scheduleMod } = await import('../public/pages/schedule/state.ts'));
-    scheduleStart = await pristineScheduleMod();
-    Object.assign(scheduleMod, structuredClone(scheduleStart));
+    page.__test.resetForTest();
     rendered = page.render(/** @type {any} */ (container), { user });
     if (waitForRender) {
       await rendered;
@@ -265,7 +249,7 @@ export async function renderSchedule({
     throw err;
   }
   return {
-    container, doc: s.doc, asked, unanswered, bodies, navigated, opened, closed, asks, toasts, confirms, fieldErrors, lucide, stage: s, mod: scheduleMod, door: page.__test,
+    container, doc: s.doc, asked, unanswered, bodies, navigated, opened, closed, asks, toasts, confirms, fieldErrors, lucide, stage: s, door: page.__test,
     /** Der Aufbau der Seite (mit `waitForRender: false` noch unterwegs). */
     rendered,
     /**
@@ -292,6 +276,8 @@ export async function renderSchedule({
       s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
       const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
       if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
+      // Die Funktion des echten Modals: die Fusszeile steht am Panel, nicht im Formular (#543).
+      mountFooter(/** @type {any} */ (panel));
       // Wie modal.js: onSave(panel, lifecycle) mit dem Signal des Dialogs.
       await config.onSave?.(panel, { signal: new AbortController().signal });
       await settle(20);

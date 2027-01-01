@@ -393,7 +393,12 @@ test('Notizraster: eine bis vier Spalten nach der eigenen Breite, jede Gruppe be
 test('Kuechenleiste: kein Reiter gibt nach, die Leiste scrollt, und kein Label wird gekuerzt', () => {
   // Gleich breite Reiter kuerzten "Mahlzeiten", sobald eine Zahl daneben stand.
   assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab', 150, (el, read) => read(el, 'flex', PHONE) !== '0 0 auto' && `${read(el, 'flex', PHONE)}`), []);
-  assert.deepEqual(offenders('.sub-tabs-bar', 60, (el, read) => read(el, 'overflow-x', PHONE) !== 'auto' && 'scrollt nicht'), []);
+  // Der Schichtplan wechselt seine Ansichten ueber eine Segmentleiste (`.sv-views`) statt ueber Reiter: drei gleich
+  // breite Segmente stehen immer alle im Bild, sie rollt nicht - dafuer darf keines gekuerzt werden.
+  assert.deepEqual(offenders('.sub-tabs-bar, .sv-views', 60, (el, read) => {
+    if (!el.matches('.sv-views')) return read(el, 'overflow-x', PHONE) !== 'auto' && 'scrollt nicht';
+    return [...el.querySelectorAll('.segmented__item')].some((item) => read(/** @type {El} */ (item), 'text-overflow', PHONE) === 'ellipsis') && 'gekuerzt';
+  }), []);
   assert.deepEqual(offenders('.kitchen-tabs-bar .sub-tab__label', 150, (el, read) => read(el, 'text-overflow', PHONE) === 'ellipsis' && 'gekuerzt'), []);
 });
 

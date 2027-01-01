@@ -1,0 +1,607 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/calendar/holidays?from=2026-02-22&to=2026-04-05 200
+# GET /api/v1/preferences 200
+# GET /api/v1/schedule/custom-fields 200
+# GET /api/v1/schedule/entries?from=2026-02-22&to=2026-04-05 200
+# GET /api/v1/schedule/entries?from=2026-03-11&to=2026-03-11 200
+# GET /api/v1/schedule/extras 200
+# GET /api/v1/schedule/household-members 200
+# GET /api/v1/schedule/overrides 200
+# GET /api/v1/schedule/patterns 200
+# GET /api/v1/schedule/patterns/1/days 200
+# GET /api/v1/schedule/patterns/2/days 200
+# GET /api/v1/schedule/plans 200
+# GET /api/v1/schedule/preferences 200
+# GET /api/v1/schedule/shift-types 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--full schedule-page" data-composition="full">
+    <header class="page-toolbar sv-head" data-period-keys="1">
+      <h1 class="page-toolbar__title">
+        Schichtplan
+      </h1>
+      <div class="sv-head__content">
+        <div class="sv-head__views">
+          <div aria-label="Ansicht" class="has-seg-indicator segmented sv-views" role="group">
+            <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+            </span>
+            <button aria-pressed="false" class="segmented__item" data-action="sv-view" data-view="day" type="button">
+              Tag
+            </button>
+            <button aria-pressed="false" class="segmented__item" data-action="sv-view" data-view="week" type="button">
+              Woche
+            </button>
+            <button aria-pressed="true" class="is-active segmented__item" data-action="sv-view" data-seg-active data-view="month" type="button">
+              Monat
+            </button>
+          </div>
+        </div>
+        <div class="sv-head__period">
+          <div class="period-stepper sv-period">
+            <button aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" data-action="sv-step" data-direction="prev" type="button">
+              <i aria-hidden="true" class="sv-flip" data-lucide="chevron-left">
+              </i>
+            </button>
+            <button class="sv-period__title" data-action="sv-today" type="button">
+              <span aria-live="polite" class="sv-period__main">
+                März 2026
+              </span>
+              <span class="sv-period__sub">
+                Admin
+              </span>
+            </button>
+            <button aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" data-action="sv-step" data-direction="next" type="button">
+              <i aria-hidden="true" class="sv-flip" data-lucide="chevron-right">
+              </i>
+            </button>
+          </div>
+        </div>
+        <div class="sv-head__people">
+          <button aria-haspopup="dialog" aria-label="Personen: Admin" class="sv-people sv-people--stack" data-action="sv-people" type="button">
+            <span class="avatar-stack">
+              <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                A
+              </span>
+            </span>
+            <i aria-hidden="true" data-lucide="chevron-down">
+            </i>
+          </button>
+        </div>
+        <div class="sv-head__menu">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--ghost btn--icon popover-menu__trigger sv-menu" popovertarget="schedule-menu" title="Weitere Aktionen" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+            </i>
+          </button>
+          <div class="popover-menu" id="schedule-menu" popover role="menu">
+            <button class="popover-menu__item" data-action="sv-fill" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="calendar-range">
+              </i>
+              <span>
+                Monat ausfüllen
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="sv-plans" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="repeat">
+              </i>
+              <span>
+                Pläne
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="sv-types" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="shapes">
+              </i>
+              <span>
+                Schichtarten
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="sv-statistics" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="chart-column">
+              </i>
+              <span>
+                Statistik
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+    </header>
+    <div class="schedule-today-slot">
+    </div>
+    <div class="schedule-body" id="schedule-body">
+      <div class="has-rail sv-root sv-root--month">
+        <div class="page-scrollport schedule-content sv-main" data-scroll-port="schedule">
+          <div aria-label="März 2026" class="sv-month sv-month--single" data-grid role="grid">
+            <div class="sv-month__week sv-month__week--head" role="row">
+              <span class="sv-month__weekday" role="columnheader">
+                Mo
+              </span>
+              <span class="sv-month__weekday" role="columnheader">
+                Di
+              </span>
+              <span class="sv-month__weekday" role="columnheader">
+                Mi
+              </span>
+              <span class="sv-month__weekday" role="columnheader">
+                Do
+              </span>
+              <span class="sv-month__weekday" role="columnheader">
+                Fr
+              </span>
+              <span class="sv-month__weekday" role="columnheader">
+                Sa
+              </span>
+              <span class="sv-month__weekday" role="columnheader">
+                So
+              </span>
+            </div>
+            <div class="sv-month__week" role="row">
+              <button aria-label="Mo, 23.02.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-02-23" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  23
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Di, 24.02.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-02-24" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  24
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Mi, 25.02.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-02-25" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  25
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Do, 26.02.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-02-26" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  26
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Fr, 27.02.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-02-27" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  27
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Sa, 28.02.: frei" aria-selected="false" class="is-outside is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-02-28" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  28
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="So, 01.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-01" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  1
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+            </div>
+            <div class="sv-month__week" role="row">
+              <button aria-label="Mo, 02.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-02" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  2
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Di, 03.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-03" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  3
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Mi, 04.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-04" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  4
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Do, 05.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-05" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  5
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Fr, 06.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-06" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  6
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Sa, 07.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-07" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  7
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="So, 08.03.: golden.schedule.night, golden.schedule.station.a 22–6" aria-selected="false" class="is-weekend sv-month__day sv-shift sv-shift--plan" data-action="sv-month-day" data-date="2026-03-08" role="gridcell" style="--shift-color: #6366F1;" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  8
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                  <span class="sv-month__word sv-word" data-long="golden.schedule.night" data-short="N">
+                    golden.schedule.night
+                  </span>
+                </span>
+              </button>
+            </div>
+            <div class="sv-month__week" role="row">
+              <button aria-label="Mo, 09.03.: golden.schedule.night, golden.schedule.station.a bis 06:00, golden.shift.early 6–14" aria-selected="false" class="sv-month__day sv-shift sv-shift--plan" data-action="sv-month-day" data-date="2026-03-09" role="gridcell" style="--shift-color: #0EA5E9;" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  9
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                  <span class="sv-month__word sv-word" data-long="golden.shift.early" data-short="E">
+                    golden.shift.early
+                  </span>
+                </span>
+              </button>
+              <button aria-label="Di, 10.03.: golden.schedule.late 14–22" aria-selected="false" class="sv-month__day sv-shift sv-shift--plan" data-action="sv-month-day" data-date="2026-03-10" role="gridcell" style="--shift-color: #F59E0B;" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  10
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                  <span class="sv-month__word sv-word" data-long="golden.schedule.late" data-short="L">
+                    golden.schedule.late
+                  </span>
+                </span>
+              </button>
+              <button aria-current="date" aria-label="Mi, 11.03.: für diesen Tag geändert. golden.shift.early 6–14, golden.schedule.oncall 8–20 (Zusatz)" aria-selected="true" class="is-changed is-selected is-today sv-month__day sv-shift" data-action="sv-month-day" data-date="2026-03-11" role="gridcell" style="--shift-color: #0EA5E9;" tabindex="0" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  11
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                  <span class="sv-month__word sv-word" data-long="golden.shift.early" data-short="E">
+                    golden.shift.early
+                  </span>
+                  <span class="sv-month__more">
+                    +1
+                  </span>
+                </span>
+              </button>
+              <button aria-label="Do, 12.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-12" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  12
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Fr, 13.03.: golden.schedule.night, golden.schedule.station.b 22–6" aria-selected="false" class="sv-month__day sv-shift sv-shift--plan" data-action="sv-month-day" data-date="2026-03-13" role="gridcell" style="--shift-color: #6366F1;" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  13
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                  <span class="sv-month__word sv-word" data-long="golden.schedule.night" data-short="N">
+                    golden.schedule.night
+                  </span>
+                </span>
+              </button>
+              <button aria-label="Sa, 14.03.: für diesen Tag geändert. golden.schedule.night, golden.schedule.station.b bis 06:00, golden.schedule.vacation Ganztägig" aria-selected="false" class="is-changed is-weekend sv-month__day sv-shift" data-action="sv-month-day" data-date="2026-03-14" role="gridcell" style="--shift-color: #10B981;" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  14
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                  <span class="sv-month__word sv-word" data-long="golden.schedule.vacation" data-short="U">
+                    U
+                  </span>
+                </span>
+              </button>
+              <button aria-label="So, 15.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-15" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  15
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+            </div>
+            <div class="sv-month__week" role="row">
+              <button aria-label="Mo, 16.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-16" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  16
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Di, 17.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-17" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  17
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Mi, 18.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-18" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  18
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Do, 19.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-19" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  19
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Fr, 20.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-20" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  20
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Sa, 21.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-21" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  21
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="So, 22.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-22" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  22
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+            </div>
+            <div class="sv-month__week" role="row">
+              <button aria-label="Mo, 23.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-23" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  23
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Di, 24.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-24" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  24
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Mi, 25.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-25" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  25
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Do, 26.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-26" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  26
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Fr, 27.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-27" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  27
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Sa, 28.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-28" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  28
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="So, 29.03.: frei" aria-selected="false" class="is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-03-29" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  29
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+            </div>
+            <div class="sv-month__week" role="row">
+              <button aria-label="Mo, 30.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-30" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  30
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Di, 31.03.: frei" aria-selected="false" class="sv-month__day" data-action="sv-month-day" data-date="2026-03-31" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  31
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Mi, 01.04.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-04-01" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  1
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Do, 02.04.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-04-02" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  2
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Fr, 03.04.: frei" aria-selected="false" class="is-outside sv-month__day" data-action="sv-month-day" data-date="2026-04-03" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  3
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="Sa, 04.04.: frei" aria-selected="false" class="is-outside is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-04-04" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  4
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+              <button aria-label="So, 05.04.: frei" aria-selected="false" class="is-outside is-weekend sv-month__day" data-action="sv-month-day" data-date="2026-04-05" role="gridcell" tabindex="-1" type="button">
+                <span aria-hidden="true" class="sv-month__num">
+                  5
+                </span>
+                <span aria-hidden="true" class="sv-month__body">
+                </span>
+              </button>
+            </div>
+          </div>
+          <p class="sv-legend">
+            <span class="sv-legend__item">
+              <span aria-hidden="true" class="sv-legend__key sv-legend__key--plan">
+              </span>
+              aus dem Schichtrhythmus
+            </span>
+            <span class="sv-legend__item">
+              <span aria-hidden="true" class="sv-legend__key sv-legend__key--changed">
+              </span>
+              für diesen Tag geändert
+            </span>
+          </p>
+        </div>
+        <aside class="sv-rail">
+          <p class="sv-free">
+            Alle frei ab 20:00 Uhr
+          </p>
+          <section aria-label="Gewählter Tag" class="sv-following">
+            <h2 class="sv-heading">
+              Heute
+              <span class="sv-heading__date">
+                Mi, 11.03.
+              </span>
+            </h2>
+            <div class="sv-card sv-list">
+              <div aria-label="Frei" class="sv-freeline" role="group">
+                <span aria-hidden="true" class="sv-freeline__label">
+                  Frei
+                </span>
+                <button aria-label="caregiver: Frei, Mi, 11.03." class="sv-freeline__one" data-action="sv-open" data-date="2026-03-11" data-user="4" type="button">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);" title="caregiver">
+                      CA
+                    </span>
+                  </span>
+                  <span class="sv-freeline__name">
+                    caregiver
+                  </span>
+                </button>
+                <button aria-label="child: Frei, Mi, 11.03." class="sv-freeline__one" data-action="sv-open" data-date="2026-03-11" data-user="3" type="button">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                      CH
+                    </span>
+                  </span>
+                  <span class="sv-freeline__name">
+                    child
+                  </span>
+                </button>
+                <button aria-label="member: Frei, Mi, 11.03." class="sv-freeline__one" data-action="sv-open" data-date="2026-03-11" data-user="2" type="button">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                  <span class="sv-freeline__name">
+                    member
+                  </span>
+                </button>
+                <button aria-label="member_none: Frei, Mi, 11.03." class="sv-freeline__one" data-action="sv-open" data-date="2026-03-11" data-user="5" type="button">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);" title="member_none">
+                      MM
+                    </span>
+                  </span>
+                  <span class="sv-freeline__name">
+                    member_none
+                  </span>
+                </button>
+                <button aria-label="member_read: Frei, Mi, 11.03." class="sv-freeline__one" data-action="sv-open" data-date="2026-03-11" data-user="6" type="button">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);" title="member_read">
+                      MB
+                    </span>
+                  </span>
+                  <span class="sv-freeline__name">
+                    member_read
+                  </span>
+                </button>
+              </div>
+              <button class="sv-row" data-action="sv-open" data-date="2026-03-11" data-user="1" type="button">
+                <span aria-hidden="true" class="sv-row__disc">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                      A
+                    </span>
+                  </span>
+                </span>
+                <span class="sv-row__head">
+                  <span class="sv-row__main">
+                    <span class="sv-row__title">
+                      golden.shift.early
+                    </span>
+                    <span class="sv-row__sub">
+                      Admin
+                    </span>
+                  </span>
+                  <span class="sv-row__end">
+                    <span class="sv-row__time">
+                      6–14
+                    </span>
+                    <span class="sv-row__state sv-row__state--now">
+                      läuft, noch 3 Std.
+                    </span>
+                  </span>
+                </span>
+                <span aria-hidden="true" class="sv-bar">
+                  <span class="sv-bar__seg" style="--shift-color: #0EA5E9; inset-inline-start: 25%; inline-size: 33.33%;">
+                  </span>
+                  <span class="sv-bar__seg" style="--shift-color: #EF4444; inset-inline-start: 33.33%; inline-size: 50%;">
+                  </span>
+                  <span class="sv-bar__now" style="inset-inline-start: 43.75%;">
+                  </span>
+                </span>
+                <span class="sv-row__lines">
+                  <span class="sv-line">
+                    <span aria-hidden="true" class="sv-dot" style="--shift-color: #EF4444;">
+                    </span>
+                    <span class="sv-line__name">
+                      golden.schedule.oncall
+                      <span class="sv-line__meta">
+                        golden.schedule.oncall.note
+                      </span>
+                    </span>
+                    <span class="sv-line__time">
+                      8–20
+                    </span>
+                  </span>
+                </span>
+              </button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+    <button aria-label="Eintrag hinzufügen" class="page-fab" data-dock-label="Eintrag" id="schedule-fab" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

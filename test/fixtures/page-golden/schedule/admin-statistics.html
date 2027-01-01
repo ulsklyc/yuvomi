@@ -10,256 +10,441 @@
 # GET /api/v1/schedule/patterns 200
 # GET /api/v1/schedule/patterns/1/days 200
 # GET /api/v1/schedule/patterns/2/days 200
+# GET /api/v1/schedule/plans 200
 # GET /api/v1/schedule/preferences 200
 # GET /api/v1/schedule/shift-types 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--full schedule-page" data-composition="full">
-    <header class="page-toolbar page-toolbar--period page-toolbar--period-inline page-toolbar--wrap schedule-toolbar">
+    <header class="page-toolbar sv-head sv-head--page" data-period-keys="1">
       <h1 class="page-toolbar__title">
         Schichtplan
       </h1>
-      <div class="page-toolbar__center schedule-nav" data-period-keys="1">
+      <div class="sv-head__content">
+        <div class="schedule-stat-head sv-head__page">
+          <button class="btn btn--ghost sv-back" data-action="sv-back" type="button">
+            <i aria-hidden="true" class="sv-flip" data-lucide="chevron-left">
+            </i>
+            Zurück
+          </button>
+          <h2 class="sv-head__heading">
+            Statistik
+          </h2>
+          <button aria-haspopup="dialog" aria-label="Person: Admin" class="schedule-stat-who sv-people sv-people--stack" data-action="stats-who" type="button">
+            <span class="avatar-stack">
+              <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                A
+              </span>
+            </span>
+            <span class="schedule-stat-who__name">
+              Admin
+            </span>
+            <i aria-hidden="true" data-lucide="chevron-down">
+            </i>
+          </button>
+        </div>
+        <div class="schedule-nav">
+          <div aria-label="Zeitraum" class="has-seg-indicator schedule-stat-mode segmented" role="group">
+            <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+            </span>
+            <button aria-pressed="true" class="is-active segmented__item" data-action="stats-mode" data-mode="month" data-seg-active type="button">
+              Monat
+            </button>
+            <button aria-pressed="false" class="segmented__item" data-action="stats-mode" data-mode="trend" type="button">
+              Verlauf
+            </button>
+            <button aria-pressed="false" class="segmented__item" data-action="stats-mode" data-mode="custom" type="button">
+              Zeitraum
+            </button>
+          </div>
+          <div aria-label="März 2026" class="schedule-stat-stepper" role="group">
+            <button aria-keyshortcuts="ArrowLeft" aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" data-action="stats-period" data-direction="prev" type="button">
+              <i aria-hidden="true" data-lucide="chevron-left">
+              </i>
+            </button>
+            <span aria-live="polite" class="period-stepper__value schedule-stat-stepper__label">
+              März 2026
+            </span>
+            <button aria-keyshortcuts="ArrowRight" aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" data-action="stats-period" data-direction="next" type="button">
+              <i aria-hidden="true" data-lucide="chevron-right">
+              </i>
+            </button>
+            <button class="btn btn--secondary is-current period-stepper__reset" data-action="stats-period" data-direction="today" inert type="button">
+              Heute
+            </button>
+          </div>
+        </div>
       </div>
       <div class="page-toolbar__actions">
-      </div>
-      <div aria-label="Schichtplan" class="has-seg-indicator page-toolbar__bar schedule-tabs sub-tabs-bar u-scroll-fade" role="tablist">
-        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
-        </span>
-        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="overview" id="schedule-tab-overview" role="tab" tabindex="-1" type="button">
-          Übersicht
-        </button>
-        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="shifts" id="schedule-tab-shifts" role="tab" tabindex="-1" type="button">
-          Schichtarten
-        </button>
-        <button aria-controls="schedule-body" aria-selected="false" class="sub-tab" data-tab-id="patterns" id="schedule-tab-patterns" role="tab" tabindex="-1" type="button">
-          Planung
-        </button>
-        <button aria-controls="schedule-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="statistics" id="schedule-tab-statistics" role="tab" tabindex="0" type="button">
-          Auswertung
-        </button>
       </div>
     </header>
     <div class="schedule-today-slot">
     </div>
-    <div class="schedule-body" id="schedule-body" role="tabpanel" tabindex="0">
+    <div class="schedule-body" id="schedule-body">
       <div class="page-scrollport schedule-content" data-scroll-port="schedule">
         <section class="schedule-statistics">
-          <form class="card card--padded schedule-stat-filters" data-form="statistics" novalidate>
-            <div class="form-field">
-              <label class="form-label" for="schedule-field-2">
-                Person
-                <span aria-hidden="true" class="required-marker">
-                  *
-                </span>
-              </label>
-              <select class="form-input" id="schedule-field-2" name="user_id" required>
-                <option :selected value="1">
-                  Admin
-                </option>
-                <option value="4">
-                  caregiver
-                </option>
-                <option value="3">
-                  child
-                </option>
-                <option value="2">
-                  member
-                </option>
-                <option value="5">
-                  member_none
-                </option>
-                <option value="6">
-                  member_read
-                </option>
-              </select>
-            </div>
-            <div class="form-field schedule-stat-range">
-              <span class="form-label">
-                Zeitraum
-              </span>
-              <div aria-label="Zeitraum" class="has-seg-indicator schedule-stat-range__choices segmented" role="group">
-                <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
-                </span>
-                <button aria-pressed="true" class="is-active segmented__item" data-action="statistics-range" data-range="current" data-seg-active type="button">
-                  Aktueller Monat
-                </button>
-                <button aria-pressed="false" class="segmented__item" data-action="statistics-range" data-range="months" type="button">
-                  Volle Monate
-                </button>
-                <button aria-pressed="false" class="segmented__item" data-action="statistics-range" data-range="custom" type="button">
-                  Eigener Zeitraum
-                </button>
-              </div>
-              <select aria-label="Zeitraum" class="form-input schedule-stat-range__select" name="statistics_range">
-                <option :selected value="current">
-                  Aktueller Monat
-                </option>
-                <option value="months">
-                  Volle Monate
-                </option>
-                <option value="custom">
-                  Eigener Zeitraum
-                </option>
-              </select>
-            </div>
-            <div class="schedule-stat-filter-actions">
-              <button class="btn btn--secondary" data-action="print-statistics" type="button">
-                <i aria-hidden="true" data-lucide="printer">
-                </i>
-                Drucken
-              </button>
-            </div>
-          </form>
           <p class="schedule-stat-period u-meta">
             Admin · 01.03. bis 31.03.
           </p>
-          <div class="metric-grid schedule-stat-metrics schedule-stat-metrics--with-overtime">
+          <div class="metric-rows schedule-stat-metrics">
             <article class="metric-card">
-              <div class="metric-card__label">
-                Schichtanzahl
+              <div class="metric-card__head">
+                <span class="metric-card__label">
+                  Stunden
+                </span>
               </div>
-              <div class="metric-card__value">
-                7
+              <div class="metric-card__body">
+                <span class="metric-card__value">
+                  52 h
+                </span>
+              </div>
+              <div class="metric-card__spark">
+                <div aria-hidden="true" class="metric-card__progress">
+                  <span style="--fill: 0.294;">
+                  </span>
+                </div>
               </div>
               <div class="metric-card__note">
-                Schichten · Freie Tage: 1
-              </div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-card__label">
-                Stunden gesamt
-              </div>
-              <div class="metric-card__value">
-                52 h
-              </div>
-              <div class="metric-card__note">
-                geplant
+                von 177,2 h Soll
               </div>
             </article>
             <article class="metric-card metric-card--warning">
-              <div class="metric-card__label">
-                Überstunden
+              <div class="metric-card__head">
+                <span class="metric-card__label">
+                  Überstunden
+                </span>
               </div>
-              <div class="metric-card__value">
-                +12 h
+              <div class="metric-card__body">
+                <span class="metric-card__value">
+                  +12 h
+                </span>
+              </div>
+              <div class="metric-card__spark">
               </div>
               <div class="metric-card__note">
-                Über 40 Std. in 7 aufeinanderfolgenden Tagen dieses Zeitraums
+                <details class="schedule-stat-rule">
+                  <summary>
+                    über 40 Std. in 7 Tagen
+                  </summary>
+                  <p>
+                    Über 40 Std. in 7 aufeinanderfolgenden Tagen dieses Zeitraums
+                  </p>
+                </details>
+              </div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-card__head">
+                <span class="metric-card__label">
+                  Schichten
+                </span>
+              </div>
+              <div class="metric-card__body">
+                <span class="metric-card__value">
+                  6
+                </span>
+              </div>
+              <div class="metric-card__spark">
+              </div>
+              <div class="metric-card__note">
+                Freie Tage: 1
+              </div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-card__head">
+                <span class="metric-card__label">
+                  Nachtschichten
+                </span>
+              </div>
+              <div class="metric-card__body">
+                <span class="metric-card__value">
+                  2
+                </span>
+              </div>
+              <div class="metric-card__spark">
+              </div>
+              <div class="metric-card__note">
+                Enden nach Mitternacht
+              </div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-card__head">
+                <span class="metric-card__label">
+                  Wochenendschichten
+                </span>
+              </div>
+              <div class="metric-card__body">
+                <span class="metric-card__value">
+                  1
+                </span>
+              </div>
+              <div class="metric-card__spark">
+              </div>
+              <div class="metric-card__note">
+                Samstag oder Sonntag
               </div>
             </article>
           </div>
-          <div class="schedule-stat-sections">
+          <div class="schedule-stat-pair">
             <section class="card card--padded schedule-stat-card">
               <div>
                 <h2 class="u-section-title">
-                  Schichtanzahl
+                  Tag für Tag
                 </h2>
                 <p class="u-meta">
-                  Anzahl der geplanten Schichten nach Schichtart.
+                  Stunden je Tag; die Farbkante zeigt die Schichtart.
                 </p>
               </div>
-              <div class="schedule-stat-list">
-                <div class="schedule-stat-row">
-                  <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #6366F1;">
-                    </span>
-                    <span class="schedule-stat-row__name">
-                      N · golden.schedule.night
-                    </span>
-                    <strong>
-                      2
-                    </strong>
-                  </div>
-                  <div class="schedule-stat-row__track">
-                    <div class="schedule-stat-row__fill" style="--schedule-color: #6366F1; --bar-scale: 1.000;">
-                    </div>
-                  </div>
-                </div>
-                <div class="schedule-stat-row">
-                  <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #0EA5E9;">
-                    </span>
-                    <span class="schedule-stat-row__name">
-                      E · golden.shift.early
-                    </span>
-                    <strong>
-                      2
-                    </strong>
-                  </div>
-                  <div class="schedule-stat-row__track">
-                    <div class="schedule-stat-row__fill" style="--schedule-color: #0EA5E9; --bar-scale: 1.000;">
-                    </div>
-                  </div>
-                </div>
-                <div class="schedule-stat-row">
-                  <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #F59E0B;">
-                    </span>
-                    <span class="schedule-stat-row__name">
-                      L · golden.schedule.late
-                    </span>
-                    <strong>
-                      1
-                    </strong>
-                  </div>
-                  <div class="schedule-stat-row__track">
-                    <div class="schedule-stat-row__fill" style="--schedule-color: #F59E0B; --bar-scale: 0.500;">
-                    </div>
-                  </div>
-                </div>
-                <div class="schedule-stat-row">
-                  <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #EF4444;">
-                    </span>
-                    <span class="schedule-stat-row__name">
-                      B · golden.schedule.oncall
-                    </span>
-                    <strong>
-                      1
-                    </strong>
-                  </div>
-                  <div class="schedule-stat-row__track">
-                    <div class="schedule-stat-row__fill" style="--schedule-color: #EF4444; --bar-scale: 0.500;">
-                    </div>
-                  </div>
-                </div>
-                <div class="schedule-stat-row">
-                  <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #10B981;">
-                    </span>
-                    <span class="schedule-stat-row__name">
-                      U · golden.schedule.vacation
-                    </span>
-                    <strong>
-                      1
-                    </strong>
-                  </div>
-                  <div class="schedule-stat-row__track">
-                    <div class="schedule-stat-row__fill" style="--schedule-color: #10B981; --bar-scale: 0.500;">
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <ol class="schedule-stat-heat">
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  Mo
+                </li>
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  Di
+                </li>
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  Mi
+                </li>
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  Do
+                </li>
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  Fr
+                </li>
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  Sa
+                </li>
+                <li aria-hidden="true" class="schedule-stat-heat__head">
+                  So
+                </li>
+                <li aria-hidden="true" class="schedule-stat-day schedule-stat-day--blank">
+                </li>
+                <li aria-hidden="true" class="schedule-stat-day schedule-stat-day--blank">
+                </li>
+                <li aria-hidden="true" class="schedule-stat-day schedule-stat-day--blank">
+                </li>
+                <li aria-hidden="true" class="schedule-stat-day schedule-stat-day--blank">
+                </li>
+                <li aria-hidden="true" class="schedule-stat-day schedule-stat-day--blank">
+                </li>
+                <li aria-hidden="true" class="schedule-stat-day schedule-stat-day--blank">
+                </li>
+                <li aria-label="So, 01.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    1
+                  </span>
+                </li>
+                <li aria-label="Mo, 02.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    2
+                  </span>
+                </li>
+                <li aria-label="Di, 03.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    3
+                  </span>
+                </li>
+                <li aria-label="Mi, 04.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    4
+                  </span>
+                </li>
+                <li aria-label="Do, 05.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    5
+                  </span>
+                </li>
+                <li aria-label="Fr, 06.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    6
+                  </span>
+                </li>
+                <li aria-label="Sa, 07.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    7
+                  </span>
+                </li>
+                <li aria-label="So, 08.03.: N · golden.schedule.night, 8 h" class="schedule-stat-day schedule-stat-day--shift" data-heat="2" style="--shift-color: #6366F1;">
+                  <span class="schedule-stat-day__num">
+                    8
+                  </span>
+                  <span class="schedule-stat-day__code">
+                    N
+                  </span>
+                  <span class="schedule-stat-day__hours">
+                    8 h
+                  </span>
+                </li>
+                <li aria-label="Mo, 09.03.: E · golden.shift.early, 8 h" class="schedule-stat-day schedule-stat-day--shift" data-heat="2" style="--shift-color: #0EA5E9;">
+                  <span class="schedule-stat-day__num">
+                    9
+                  </span>
+                  <span class="schedule-stat-day__code">
+                    E
+                  </span>
+                  <span class="schedule-stat-day__hours">
+                    8 h
+                  </span>
+                </li>
+                <li aria-label="Di, 10.03.: L · golden.schedule.late, 8 h" class="schedule-stat-day schedule-stat-day--shift" data-heat="2" style="--shift-color: #F59E0B;">
+                  <span class="schedule-stat-day__num">
+                    10
+                  </span>
+                  <span class="schedule-stat-day__code">
+                    L
+                  </span>
+                  <span class="schedule-stat-day__hours">
+                    8 h
+                  </span>
+                </li>
+                <li aria-label="Mi, 11.03.: E · golden.shift.early, B · golden.schedule.oncall, 20 h" class="schedule-stat-day schedule-stat-day--shift" data-heat="4" style="--shift-color: #0EA5E9;">
+                  <span class="schedule-stat-day__num schedule-stat-day__num--today">
+                    11
+                  </span>
+                  <span class="schedule-stat-day__code">
+                    E+
+                  </span>
+                  <span class="schedule-stat-day__hours">
+                    20 h
+                  </span>
+                </li>
+                <li aria-label="Do, 12.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    12
+                  </span>
+                </li>
+                <li aria-label="Fr, 13.03.: N · golden.schedule.night, 8 h" class="schedule-stat-day schedule-stat-day--shift" data-heat="2" style="--shift-color: #6366F1;">
+                  <span class="schedule-stat-day__num">
+                    13
+                  </span>
+                  <span class="schedule-stat-day__code">
+                    N
+                  </span>
+                  <span class="schedule-stat-day__hours">
+                    8 h
+                  </span>
+                </li>
+                <li aria-label="Sa, 14.03.: U · golden.schedule.vacation" class="schedule-stat-day schedule-stat-day--shift" data-heat="0" style="--shift-color: #10B981;">
+                  <span class="schedule-stat-day__num">
+                    14
+                  </span>
+                  <span class="schedule-stat-day__code">
+                    U
+                  </span>
+                </li>
+                <li aria-label="So, 15.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    15
+                  </span>
+                </li>
+                <li aria-label="Mo, 16.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    16
+                  </span>
+                </li>
+                <li aria-label="Di, 17.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    17
+                  </span>
+                </li>
+                <li aria-label="Mi, 18.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    18
+                  </span>
+                </li>
+                <li aria-label="Do, 19.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    19
+                  </span>
+                </li>
+                <li aria-label="Fr, 20.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    20
+                  </span>
+                </li>
+                <li aria-label="Sa, 21.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    21
+                  </span>
+                </li>
+                <li aria-label="So, 22.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    22
+                  </span>
+                </li>
+                <li aria-label="Mo, 23.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    23
+                  </span>
+                </li>
+                <li aria-label="Di, 24.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    24
+                  </span>
+                </li>
+                <li aria-label="Mi, 25.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    25
+                  </span>
+                </li>
+                <li aria-label="Do, 26.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    26
+                  </span>
+                </li>
+                <li aria-label="Fr, 27.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    27
+                  </span>
+                </li>
+                <li aria-label="Sa, 28.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    28
+                  </span>
+                </li>
+                <li aria-label="So, 29.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    29
+                  </span>
+                </li>
+                <li aria-label="Mo, 30.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    30
+                  </span>
+                </li>
+                <li aria-label="Di, 31.03." class="schedule-stat-day">
+                  <span class="schedule-stat-day__num">
+                    31
+                  </span>
+                </li>
+              </ol>
             </section>
             <section class="card card--padded schedule-stat-card">
-              <div>
-                <h2 class="u-section-title">
-                  Stunden je Schichtart
-                </h2>
-                <p class="u-meta">
-                  Geplante Stunden nach Schichtart.
-                </p>
+              <div class="schedule-stat-card__head">
+                <div>
+                  <h2 class="u-section-title">
+                    Nach Schichtart
+                  </h2>
+                  <p class="u-meta">
+                    Geplante Stunden nach Schichtart.
+                  </p>
+                </div>
+                <button class="btn btn--secondary btn--sm" data-action="print-statistics" type="button">
+                  <i aria-hidden="true" data-lucide="printer">
+                  </i>
+                  Drucken
+                </button>
               </div>
               <div class="schedule-stat-list">
                 <div class="schedule-stat-row">
                   <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #6366F1;">
-                    </span>
                     <span class="schedule-stat-row__name">
-                      N · golden.schedule.night
+                      <span class="schedule-shift schedule-shift--pill" style="--shift-color: #6366F1;" title="golden.schedule.night · 22:00 - 06:00 +1">
+                        <span class="schedule-shift__name">
+                          golden.schedule.night
+                        </span>
+                      </span>
                     </span>
                     <strong>
-                      16 h
+                      16 h · 2×
                     </strong>
                   </div>
                   <div class="schedule-stat-row__track">
@@ -269,13 +454,15 @@
                 </div>
                 <div class="schedule-stat-row">
                   <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #0EA5E9;">
-                    </span>
                     <span class="schedule-stat-row__name">
-                      E · golden.shift.early
+                      <span class="schedule-shift schedule-shift--pill" style="--shift-color: #0EA5E9;" title="golden.shift.early · 06:00 - 14:00">
+                        <span class="schedule-shift__name">
+                          golden.shift.early
+                        </span>
+                      </span>
                     </span>
                     <strong>
-                      16 h
+                      16 h · 2×
                     </strong>
                   </div>
                   <div class="schedule-stat-row__track">
@@ -285,13 +472,15 @@
                 </div>
                 <div class="schedule-stat-row">
                   <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #F59E0B;">
-                    </span>
                     <span class="schedule-stat-row__name">
-                      L · golden.schedule.late
+                      <span class="schedule-shift schedule-shift--pill" style="--shift-color: #F59E0B;" title="golden.schedule.late · 14:00 - 22:00">
+                        <span class="schedule-shift__name">
+                          golden.schedule.late
+                        </span>
+                      </span>
                     </span>
                     <strong>
-                      8 h
+                      8 h · 1×
                     </strong>
                   </div>
                   <div class="schedule-stat-row__track">
@@ -301,13 +490,15 @@
                 </div>
                 <div class="schedule-stat-row">
                   <div class="schedule-stat-row__head">
-                    <span class="schedule-swatch" style="--schedule-color: #EF4444;">
-                    </span>
                     <span class="schedule-stat-row__name">
-                      B · golden.schedule.oncall
+                      <span class="schedule-shift schedule-shift--pill" style="--shift-color: #EF4444;" title="golden.schedule.oncall · 08:00 - 20:00">
+                        <span class="schedule-shift__name">
+                          golden.schedule.oncall
+                        </span>
+                      </span>
                     </span>
                     <strong>
-                      12 h
+                      12 h · 1×
                     </strong>
                   </div>
                   <div class="schedule-stat-row__track">
@@ -316,12 +507,15 @@
                   </div>
                 </div>
               </div>
+              <p class="schedule-stat-empty u-meta">
+                Tage ohne Uhrzeit: 1
+              </p>
             </section>
           </div>
         </section>
       </div>
     </div>
-    <button class="page-fab" data-dock-label="Schichtart" hidden id="schedule-fab" style="display: none;" type="button">
+    <button aria-label="Eintrag hinzufügen" class="page-fab" data-dock-label="Eintrag" hidden id="schedule-fab" style="display: none;" type="button">
       <i aria-hidden="true" data-lucide="plus">
       </i>
     </button>

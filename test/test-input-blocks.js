@@ -184,9 +184,8 @@ test('Schichtart: Beginn und Ende in EINER Zeile, das Symbol ohne durchgestriche
   assert.match(schedule.shiftFields({ icon: 'moon' }), /data-action="pick-shift-icon"><i [^>]*data-lucide="moon"/);
   // Und so auch, wenn eine Vorlage oder die Auswahl das Symbol am offenen Formular setzt oder wegnimmt,
   // und in der Liste an einer Schichtart ohne Symbol.
-  await withSchedule({ path: '/schedule/planning', types: [shiftTypeRow()] }, async (page) => {
-    const { setShiftIconButtonIcon } = await import('../public/pages/schedule/presets.ts');
-    const { shiftTypeRow: row } = await import('../public/pages/schedule/views/shift-types.ts');
+  await withSchedule({ path: '/schedule/setup', types: [shiftTypeRow()] }, async (page) => {
+    const { setShiftIconButtonIcon, shiftTypeRow: row } = schedule;
     page.container.insertAdjacentHTML('beforeend', `<div id="probe">${html}${markupOf(row(/** @type {any} */ (shiftTypeRow())))}</div>`);
     const button = one(page.container, '#probe [data-action="pick-shift-icon"]');
     const icons = () => button.querySelectorAll('svg').map((el) => String(el.getAttribute('class')));

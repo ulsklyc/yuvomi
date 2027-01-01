@@ -101,25 +101,25 @@ test('the budget sheet leads to the currency, inside the app', async () => {
   assert.deepEqual((await sheet.navigated()).map(([path]) => path), ['/settings/personal/appearance']);
 });
 
-test('the shift templates are one list of what is hidden: each switch sends all three', async () => {
-  const box = (/** @type {string} */ key) => `#schedule-template-${key}`;
+test('the shift template switch sends what is hidden', async () => {
+  const box = '#schedule-template-work';
   await hands.open('/settings/modules/schedule', { schedule_hidden_templates: ['school'] });
-  const states = async () => Promise.all(['work', 'school', 'university'].map(async (key) => (await sheet.see(box(key)))?.checked));
-  assert.deepEqual(await states(), [true, false, true], 'on means shown');
-  assert.equal(await hands.named(box('work')), await sheet.t('schedule.templateWork'));
+  assert.equal((await sheet.see(box))?.checked, true, 'on means shown');
+  assert.equal(await hands.named(box), await sheet.t('schedule.templateWork'));
+  assert.ok(!await sheet.see('#schedule-template-school'), 'school and university are plans: nothing to switch');
 
   hands.savesAs();
-  await sheet.click(box('university'));
-  assert.deepEqual(await hands.saved(), { schedule_hidden_templates: ['school', 'university'] });
+  await sheet.click(box);
+  assert.deepEqual(await hands.saved(), { schedule_hidden_templates: ['work'] });
   await hands.told('settings.scheduleTemplatesSaved');
-  await hands.usable(box('university'));
+  await hands.usable(box);
 
   hands.refuses();
-  await sheet.click(box('school'));
-  assert.deepEqual(await hands.saved(), { schedule_hidden_templates: ['university'] });
+  await sheet.click(box);
+  assert.deepEqual(await hands.saved(), { schedule_hidden_templates: [] });
   await hands.failedToast();
-  for (const key of ['work', 'school', 'university']) await hands.usable(box(key));
-  assert.deepEqual(await states(), [true, false, false], 'only the failed one goes back');
+  await hands.usable(box);
+  assert.equal((await sheet.see(box))?.checked, false, 'the failed one goes back');
 });
 
 // ------------------------------------------------------------------ one number that saves on leaving

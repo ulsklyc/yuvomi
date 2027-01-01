@@ -660,7 +660,7 @@ test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
     ['housekeeping', 'openTaskCreateModal', /staged:\s*true/],
     ['rewards', 'openRewardModal', /staged:\s*!isEdit/],
     ['rewards', 'openBonusModal', /staged:\s*true/],
-    ['schedule', 'openScheduleCreateModal', /staged:\s*true/],
+    ['schedule', 'openExtraCreate', /staged:\s*true/],
     ['waste', 'openTypeModal', /staged:\s*!isEdit/],
     ['waste', 'openScheduleModal', /staged:\s*!isEdit/],
     ['health', 'openVitalModal', /staged:\s*!isEdit/],

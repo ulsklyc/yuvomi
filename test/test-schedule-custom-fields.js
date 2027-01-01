@@ -58,6 +58,7 @@ const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((resolveServer) => server.on('listening', () => resolveServer(`http://127.0.0.1:${server.address().port}/api/v1/schedule`)));
 test.after(() => server.close());
 
+/** @param {string} method @param {string} path @param {any} [options] */
 async function call(method, path, { as = ALICE, body } = {}) {
   actor = as;
   const headers = body === undefined ? {} : { 'Content-Type': 'application/json' };
@@ -206,4 +207,153 @@ test('deleting a user cleans up schedule_custom_field_values left behind by thei
     + 'entry_id carries no real foreign key for a schema-level cascade to ride on');
 
   database.prepare('DELETE FROM schedule_custom_fields WHERE id = ?').run(field);
+});
+
+// Taking a field off a shift type keeps what was recorded, as up to v2.104.0: attached again, the values are back. While
+// it is off, no read shows them and no write may drop them.
+test('a field taken off a shift type keeps its values: hidden, untouched by every write, back with the field', async () => {
+  const { default: daysRouter } = await import('../server/routes/schedule-days.ts');
+  const { default: extrasRouter } = await import('../server/routes/schedule-extras.js');
+  const more = express();
+  more.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { req.authUserId = ADMIN.id; req.authRole = ADMIN.role; req.session = { userId: ADMIN.id, role: ADMIN.role }; next(); });
+  more.use(express.json(), defaultEmptyBody);
+  more.use('/api/v1/schedule/extras', extrasRouter);
+  more.use('/api/v1/schedule', daysRouter, scheduleRouter);
+  more.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  const other = more.listen(0, '127.0.0.1');
+  await new Promise((done) => other.on('listening', done));
+  test.after(() => other.close());
+  const api = async (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body = undefined) => {
+    const response = await fetch(`http://127.0.0.1:${/** @type {any} */ (other.address()).port}/api/v1/schedule${path}`, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = response.status === 204 ? null : await response.json();
+    assert.ok(response.status < 300, `${method} ${path}: ${response.status} ${json?.error}`);
+    return json?.data;
+  };
+
+  const typeA = (await api('POST', '/shift-types', { name: 'Detach A', start_time: '06:00', end_time: '14:00', color: '#0891B2' })).id;
+  const typeB = (await api('POST', '/shift-types', { name: 'Detach B', start_time: '14:00', end_time: '22:00', color: '#D946EF' })).id;
+  const keep = (await api('POST', '/custom-fields', { name: 'Keeps' })).id;
+  const gone = (await api('POST', '/custom-fields', { name: 'Comes off' })).id;
+  const attach = (/** @type {number} */ type, /** @type {number[]} */ fields) => api('PUT', `/shift-types/${type}/fields`, { fields: fields.map((/** @type {number} */ id, /** @type {number} */ position) => ({ custom_field_id: id, position, show_in_overlay: false })) });
+  await attach(typeA, [keep, gone]);
+  await attach(typeB, [keep]);
+  const both = { [keep]: 'stays', [gone]: 'Maths' };
+  const shown = { [keep]: 'stays' };
+  for (const date of ['2032-01-01', '2032-01-02', '2032-01-03', '2032-01-04']) await api('PUT', `/overrides/${date}`, { user_id: 1, shift_type_id: typeA, note: null, field_values: both });
+  await api('POST', '/extras/fill', { user_id: 1, from: '2032-01-05', to: '2032-01-05', shift_type_id: typeA, field_values: both });
+  let extraId = (await api('GET', '/extras?user_id=1&from=2032-01-05&to=2032-01-05'))[0].id;
+  const pattern = (await api('POST', '/patterns', { user_id: 1, name: 'Detach', anchor_date: '2032-02-02', cycle_length: 7 })).id;
+  await api('PUT', `/patterns/${pattern}/days`, { days: [{ position: 0, shift_type_id: typeA, field_values: both }] });
+
+  await attach(typeA, [keep]);
+  const stored = (/** @type {string} */ entryType) => database.prepare('SELECT count(*) AS c FROM schedule_custom_field_values WHERE entry_type = ? AND custom_field_id = ?').get(entryType, gone).c;
+  const untouched = (/** @type {string} */ after) => assert.deepEqual([stored('override'), stored('extra_shift'), stored('pattern_day')], [4, 1, 1], `${after}: the values of the field that is off stay stored`);
+  untouched('taking the field off');
+
+  const rows = await api('GET', '/overrides?user_id=1&from=2032-01-01&to=2032-01-04');
+  assert.deepEqual(rows.map((/** @type {any} */ row) => row.field_values), [shown, shown, shown, shown]);
+  assert.deepEqual(rows[0].detached_field_values, { [gone]: 'Maths' });
+  const entries = (await api('GET', '/entries?user_id=1&from=2032-01-01&to=2032-02-02')).entries;
+  assert.ok(entries.length >= 6 && entries.every((/** @type {any} */ entry) => !(String(gone) in entry.field_values)), 'no entry shows it');
+  assert.deepEqual((await api('GET', `/patterns/${pattern}/days`))[0].field_values, shown);
+  assert.deepEqual((await api('GET', '/extras?user_id=1&from=2032-01-05&to=2032-01-05'))[0].field_values, shown);
+
+  // Each write sends back what it was given.
+  await api('PUT', '/overrides/2032-01-01', { user_id: 1, shift_type_id: typeA, note: 'saved', field_values: shown });
+  await api('PUT', '/overrides/bulk', { user_id: 1, days: [{ date_key: '2032-01-02', shift_type_id: typeA, field_values: shown }], clear: [] });
+  await api('POST', '/overrides/fill', { user_id: 1, from: '2032-01-03', to: '2032-01-03', shift_type_id: typeA, field_values: shown });
+  await api('PUT', '/days/2032-01-04', { user_id: 1, main: { shift_type_id: typeA, field_values: shown } });
+  await api('PUT', `/extras/${extraId}`, { note: 'saved', field_values: shown });
+  await api('PUT', `/patterns/${pattern}/days`, { days: [{ position: 0, shift_type_id: typeA, field_values: shown }] });
+  untouched('saving');
+
+  // Another shift type is answered with the way back, which brings them along.
+  const changed = await api('PUT', '/days/2032-01-04', { user_id: 1, main: { shift_type_id: typeB } });
+  await api('PUT', '/days/2032-01-04', { user_id: 1, main: changed.previous.main });
+  untouched('changing the shift type and undoing');
+  // An extra shift written anew with the same type, as its dialog does.
+  const [row] = await api('GET', '/extras?user_id=1&from=2032-01-05&to=2032-01-05');
+  assert.deepEqual(row.detached_field_values, { [gone]: 'Maths' });
+  const anew = { user_id: 1, shift_type_id: typeA, field_values: row.field_values, detached_field_values: row.detached_field_values };
+  await api('POST', '/extras/fill', { ...anew, from: '2032-01-05', to: '2032-01-05' });
+  await api('DELETE', `/extras/${row.id}`);
+  const [moved] = await api('GET', '/extras?user_id=1&from=2032-01-05&to=2032-01-05');
+  await api('POST', '/extras', { ...anew, date_key: '2032-01-05' });
+  const second = (await api('GET', '/extras?user_id=1&from=2032-01-05&to=2032-01-05')).find((/** @type {any} */ item) => item.id !== moved.id);
+  assert.deepEqual(second.detached_field_values, { [gone]: 'Maths' });
+  await api('DELETE', `/extras/${second.id}`);
+  extraId = moved.id;
+  untouched('writing an extra shift anew');
+
+  // Removed and undone: the day sheet (PUT /days answers the way back) and the month (bulk, with the rows as read).
+  const removed = await api('PUT', '/days/2032-01-04', { user_id: 1, main: null });
+  await api('PUT', '/days/2032-01-04', { user_id: 1, main: removed.previous.main });
+  const dropped = await api('PUT', '/days/2032-01-05', { user_id: 1, extras: { remove: [extraId] } });
+  await api('PUT', '/days/2032-01-05', { user_id: 1, extras: dropped.previous.extras });
+  const [held] = await api('GET', '/overrides?user_id=1&from=2032-01-03&to=2032-01-03');
+  await api('PUT', '/overrides/bulk', { user_id: 1, clear: ['2032-01-03'], days: [] });
+  await api('PUT', '/overrides/bulk', { user_id: 1, days: [{ date_key: '2032-01-03', shift_type_id: typeA, field_values: held.field_values, detached_field_values: held.detached_field_values }], clear: [] });
+  untouched('removing and undoing');
+
+  await attach(typeA, [keep, gone]);
+  assert.deepEqual((await api('GET', '/overrides?user_id=1&from=2032-01-01&to=2032-01-04')).map((/** @type {any} */ row) => row.field_values), [both, both, both, both]);
+  assert.deepEqual((await api('GET', `/patterns/${pattern}/days`))[0].field_values, both);
+  assert.deepEqual((await api('GET', '/extras?user_id=1&from=2032-01-05&to=2032-01-05'))[0].field_values, both);
+});
+
+// A value belongs to the shift type it was entered with: another type must not show it, whichever write changes it.
+test('another shift type leaves no old value behind, on any write', async () => {
+  const { default: daysRouter } = await import('../server/routes/schedule-days.ts');
+  const { default: extrasRouter } = await import('../server/routes/schedule-extras.js');
+  const more = express();
+  more.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { req.authUserId = ADMIN.id; req.authRole = ADMIN.role; req.session = { userId: ADMIN.id, role: ADMIN.role }; next(); });
+  more.use(express.json(), defaultEmptyBody);
+  more.use('/api/v1/schedule/extras', extrasRouter);
+  more.use('/api/v1/schedule', daysRouter, scheduleRouter);
+  more.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  const other = more.listen(0, '127.0.0.1');
+  await new Promise((done) => other.on('listening', done));
+  test.after(() => other.close());
+  const api = async (/** @type {string} */ method, /** @type {string} */ path, /** @type {any} */ body = undefined) => {
+    const response = await fetch(`http://127.0.0.1:${/** @type {any} */ (other.address()).port}/api/v1/schedule${path}`, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const json = response.status === 204 ? null : await response.json();
+    assert.ok(response.status < 300, `${method} ${path}: ${response.status} ${json?.error}`);
+    return json?.data;
+  };
+  const type = async (/** @type {string} */ name) => (await api('POST', '/shift-types', { name, start_time: '06:00', end_time: '14:00', color: '#0891B2' })).id;
+  const [typeA, typeB] = [await type('Other A'), await type('Other B')];
+  const field = (await api('POST', '/custom-fields', { name: 'Topic' })).id;
+  const attach = (/** @type {number} */ id, /** @type {boolean} */ on) => api('PUT', `/shift-types/${id}/fields`, { fields: on ? [{ custom_field_id: field, position: 0, show_in_overlay: false }] : [] });
+  await attach(typeA, true);
+  await attach(typeB, true);
+
+  /** Writes a value on an entry of type A and takes the field off A: detached from the old type, attached to the new. */
+  const held = async (/** @type {string} */ date) => {
+    await attach(typeA, true);
+    await api('PUT', `/overrides/${date}`, { user_id: 1, shift_type_id: typeA, note: null, field_values: { [field]: 'Maths' } });
+    await api('POST', '/extras', { user_id: 1, date_key: date, shift_type_id: typeA, field_values: { [field]: 'Maths' } });
+    await attach(typeA, false);
+    return (await api('GET', `/extras?user_id=1&from=${date}&to=${date}`))[0].id;
+  };
+  const shown = async (/** @type {string} */ date) => (await api('GET', `/entries?user_id=1&from=${date}&to=${date}`)).entries.map((/** @type {any} */ entry) => entry.field_values);
+
+  /** @type {[string, (date: string, extraId: number) => Promise<unknown>][]} */
+  const ways = [
+    ['PUT /overrides and PUT /extras', async (date, extraId) => { await api('PUT', `/overrides/${date}`, { user_id: 1, shift_type_id: typeB, note: null, field_values: {} }); await api('PUT', `/extras/${extraId}`, { shift_type_id: typeB }); }],
+    ['bulk', async (date, extraId) => { await api('PUT', '/overrides/bulk', { user_id: 1, days: [{ date_key: date, shift_type_id: typeB }], clear: [] }); await api('PUT', `/extras/${extraId}`, { shift_type_id: typeB }); }],
+    ['fill', async (date, extraId) => { await api('POST', '/overrides/fill', { user_id: 1, from: date, to: date, shift_type_id: typeB }); await api('PUT', `/extras/${extraId}`, { shift_type_id: typeB, field_values: {} }); }],
+    ['PUT /days', async (date, extraId) => { await api('PUT', `/days/${date}`, { user_id: 1, main: { shift_type_id: typeB }, extras: { update: [{ id: extraId, shift_type_id: typeB }] } }); }],
+  ];
+  for (const [index, [name, write]] of ways.entries()) {
+    const date = `2033-01-0${index + 1}`;
+    await write(date, await held(date));
+    assert.deepEqual(await shown(date), [{}, {}], `${name}: the new type shows no value of the old one`);
+  }
+
+  // A, a free day, A again.
+  await held('2033-02-01');
+  await api('PUT', '/overrides/bulk', { user_id: 1, days: [{ date_key: '2033-02-01', shift_type_id: null }], clear: [] });
+  await api('PUT', '/overrides/bulk', { user_id: 1, days: [{ date_key: '2033-02-01', shift_type_id: typeA }], clear: [] });
+  await attach(typeA, true);
+  assert.deepEqual((await api('GET', '/overrides?user_id=1&from=2033-02-01&to=2033-02-01'))[0].field_values, {});
 });

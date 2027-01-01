@@ -126,8 +126,9 @@ test('#3347: faellt der Wiederholen-Knopf mit dem Fokus weg, geht der Fokus in d
 // Browser steht im Handoff der Runde.
 test('Der Schichtplan meldet einen Ladefehler nicht zusaetzlich per Toast', () => {
   const schedule = pageSource('schedule');
-  for (const field of ['overview', 'statistics']) {
-    const hits = [...schedule.matchAll(new RegExp(`${field} = \\{ \\.\\.\\.${field}, loading: false, error[^}]*\\};([^\\n]*\\n){0,3}`, 'g'))];
+  // Die zwei Ladewege mit eigenem Fehlerzustand: der Zeitraum von Tag, Woche und Monat und die Statistik.
+  for (const [field, branch] of [['Zeitraum', /ui\.error = error;([^\n]*\n){0,3}/g], ['statistics', /setStatistics\(\{ \.\.\.statistics, loading: false, error[^}]*\}\);([^\n]*\n){0,3}/g]]) {
+    const hits = [...schedule.matchAll(/** @type {RegExp} */ (branch))];
     assert.ok(hits.length > 0, `${field}: Fehlerzweig nicht gefunden`);
     for (const [block] of hits) {
       assert.doesNotMatch(block, /showToast/, `${field}: Toast neben dem Fehlerzustand`);

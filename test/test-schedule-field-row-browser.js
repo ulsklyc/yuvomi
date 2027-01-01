@@ -37,7 +37,7 @@ import { readFileSync, styleTags } from './read-source.js';
 register('./test-browser-loader.mjs', import.meta.url);
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SHEETS = ['tokens', 'reset', 'pwa', 'layout', 'glass', 'list-row', 'panel', 'typography', 'schedule'];
+const SHEETS = ['tokens', 'reset', 'pwa', 'layout', 'glass', 'list-row', 'panel', 'typography', 'schedule', 'schedule-setup'];
 const ICON = '<svg class="lucide" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"></svg>';
 
 /* Kurz, ein typisches langes Wort, und eines ohne jede Bruchstelle. */

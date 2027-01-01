@@ -72,21 +72,28 @@ test('movedOrder: one step up or down, and the same array back at an edge', () =
   assert.deepEqual(ids, [5, 6, 7], 'die Eingabe bleibt unveraendert');
 });
 
-test('timetable: patterns, overrides and extra shifts are grouped in the household order, not by user id', async () => {
+test('schedule plans: people stand in the household order, the rotations of a person by name', async () => {
   const { scheduleDoor: schedule } = await import('./schedule-door.js');
-  const state = schedule.scheduleState();
-  const saved = state.users;
-  // Person 9 steht im Haushalt vor Person 2.
-  state.users = [{ id: 9, display_name: 'Zoe', sort_order: 1 }, { id: 2, display_name: 'Anna', sort_order: 2 }];
+  const { view, choosePlanPerson, planData } = await (async () => ({
+    ...await import('../public/pages/schedule/plans.ts'),
+    ...await import('../public/pages/schedule/plan-people.ts'),
+    ...await import('../public/pages/schedule/plan-store.ts'),
+  }))();
+  // Person 9 stands before person 2 in the household - by name and by id it would be the other way round.
+  const people = [{ id: 9, display_name: 'Zoe' }, { id: 2, display_name: 'Anna' }];
+  const patterns = [[1, 2, 'A'], [2, 9, 'C'], [3, 9, 'B']].map(([id, user_id, name]) => ({ id, user_id, name, cycle_length: 7, is_active: 1 }));
+  schedule.setOwnerContext({ users: [...people].reverse(), people, patterns, me: 9 });
+  planData.loaded = true;
   try {
-    const patterns = [{ id: 1, user_id: 2, valid_from: '2026-02-01' }, { id: 2, user_id: 9, valid_from: '2026-03-01' }, { id: 3, user_id: 9, valid_from: '2026-01-01' }];
-    assert.deepEqual(schedule.patternsInMemberOrder(patterns).map((p) => p.id), [2, 3, 1], 'Zoe zuerst, je Person in Serverfolge');
-    const overrides = [
-      { id: 1, user_id: 2, date_key: '2026-10-05', shift_type_id: 1 },
-      { id: 2, user_id: 9, date_key: '2026-10-07', shift_type_id: 1 },
-    ];
-    assert.deepEqual(schedule.overrideGroups(overrides).map((g) => Number(g.user_id)), [9, 2]);
+    const drawn = () => view.render();
+    const found = (/** @type {RegExp} */ regex) => [...drawn().matchAll(regex)].map((match) => match[1]);
+    assert.deepEqual(found(/data-action="plan-person" data-id="(\d+)"/g).map(Number), [9, 2]);
+    assert.deepEqual(found(/class="sp-card__name">([^<]*)</g), ['B', 'C']);
+    choosePlanPerson(2);
+    assert.deepEqual(found(/class="sp-card__name">([^<]*)</g), ['A']);
   } finally {
-    state.users = saved;
+    choosePlanPerson(null);
+    planData.loaded = false;
+    schedule.setOwnerContext({});
   }
 });

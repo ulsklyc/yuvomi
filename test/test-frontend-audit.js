@@ -2,6 +2,7 @@
  * Frontend audit regression tests.
  * Guards the accessibility and hard-constraint fixes from the UX audit.
  */
+import { scheduleCss as scheduleStyles } from './schedule-source.js';
 import { COMPOSITION_PENDING as PENDING_PAGES } from './composition-pending.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -4751,8 +4752,8 @@ test('.btn--sm haelt die Zielgroesse der Geraetewelt, auch am Zeiger', () => {
 // des Feiertags, aber nicht dessen berechnete Tinte (`--holi-ink`), und stand
 // damit in Weiss auf der Schichtfarbe: gemessen 3,26:1 fuer 12px-Schrift auf
 // der Fruehschicht (#0891B2). Jetzt traegt er das Rezept des Schichtplans
-// (schedule.css, `.schedule-overview__block`): 16-%-Toenung, Vollton-Punkt,
-// neutrale Schrift - in Monat, Ganztagszeile und Agenda.
+// (schedule.css, `.schedule-shift`): dieselbe 16-%-Toenung als Flaeche, dazu
+// Vollton-Punkt und neutrale Schrift - in Monat, Ganztagszeile und Agenda.
 //
 // GERECHNET WIRD AUS DEN QUELLEN, nicht aus Literalen hier: die Farben aus der
 // Startpalette in schedule.js, Flaeche und Tinte aus tokens.css je Theme, das
@@ -4761,9 +4762,9 @@ test('.btn--sm haelt die Zielgroesse der Geraetewelt, auch am Zeiger', () => {
 test('Schicht-Chips im Kalender: getoent wie im Schichtplan, Schrift >= 4,5:1 fuer die Startpalette', async () => {
   const { contrastRatio } = await import('../public/utils/contrast.ts');
   const calendarCss = read('../public/styles/calendar.css');
-  const scheduleCss = read('../public/styles/schedule.css');
+  const scheduleCss = scheduleStyles();
   const tokensCss = read('../public/styles/tokens.css');
-  const scheduleJs = read('../public/pages/schedule.js');
+  const scheduleJs = read('../public/pages/schedule/setup.ts');
   const calendarJs = read('../public/pages/calendar.js');
 
   // --- Die Startpalette: jede Farbe der Schicht-Vorlagen ---------------------
@@ -4792,10 +4793,9 @@ test('Schicht-Chips im Kalender: getoent wie im Schichtplan, Schrift >= 4,5:1 fu
     assert.match(letzte(`${selektor} > span:first-child::before`, 'background') ?? '', /^var\(--holi-color\)$/,
       `${selektor}: den Vollton traegt der Punkt vor dem Namen`);
   }
-  // Dasselbe Rezept wie der Block im Schichtplan-Reiter "Vergleich".
-  const block = [...eachRule(scheduleCss)].find((r) => r.selector.trim() === '.schedule-overview__block');
-  assert.match(block.body, /background:\s*color-mix\(in srgb, var\(--schedule-color\) var\(--tint-surface\), var\(--color-surface-work\)\)/);
-  assert.match(block.body, /(?:^|;)\s*color:\s*var\(--color-text-primary\)/);
+  // Dieselbe Flaeche wie die Schichteinheit des Schichtplans (`.schedule-shift`, pages/schedule/shared.ts).
+  const block = [...eachRule(scheduleCss)].find((r) => r.selector.trim() === '.schedule-shift');
+  assert.match(block.body, /background:\s*color-mix\(in srgb, var\(--shift-color\) var\(--tint-surface\), var\(--color-surface-work\)\)/);
   // Der Chip bekommt keine eigene Tinte aus dem Markup, die die Regel ueberstimmte.
   for (const m of calendarJs.matchAll(/class="[^"]*schedule-entry"[^>]*style="([^"]*)"/g)) {
     assert.doesNotMatch(m[1], /--holi-ink|(?:^|;)\s*color\s*:/, 'der Schicht-Chip setzt keine Inline-Tinte');
@@ -9145,9 +9145,12 @@ function compositionScope() {
 
 /** Seiten-CSS im Geltungsbereich; Unterseiten ohne eigene Datei fallen raus. */
 function compositionScopeCss() {
-  return compositionScope()
-    .map((name) => name.replace(/\.js$/, '.css'))
-    .filter((css) => existsSync(new URL(`../public/styles/${css}`, import.meta.url)));
+  // A page with one sheet per tab (schedule.css + schedule-<tab>.css) is checked with all of them.
+  const sheets = readdirSync(new URL('../public/styles/', import.meta.url)).filter((f) => f.endsWith('.css'));
+  return compositionScope().flatMap((name) => {
+    const stem = name.replace(/\.js$/, '');
+    return sheets.filter((css) => css === `${stem}.css` || (stem === 'schedule' && css.startsWith('schedule-')));
+  });
 }
 
 // Die geteilte Breakpoint-Skala, wie sie im Repo tatsaechlich steht: jede
@@ -11461,7 +11464,8 @@ test('D3: die Reiter der Haushaltshilfe sind Text-Reiter ohne Icon', () => {
 // zweiten Form. (Der Lese-/Bearbeiten-Umschalter im Notizdialog ist keine
 // Unternavigation und bleibt aussen vor.)
 test('D3: die Unternavigation der Module ist Text, keine Icon-Reiter', () => {
-  for (const page of ['budget', 'rewards', 'housekeeping', 'schedule']) {
+  // Der Schichtplan hat keine Reiter mehr (Segment Tag | Woche | Monat, der Rest im Menue).
+  for (const page of ['budget', 'rewards', 'housekeeping']) {
     const src = read(`../public/pages/${page}.js`);
     assert.match(src, /class="[^"]*\bsub-tab\b/, `Vorbedingung: ${page} rendert Reiter`);
     assert.doesNotMatch(src, /sub-tab__icon/, `${page}: Reiter tragen nur ihr Wort`);

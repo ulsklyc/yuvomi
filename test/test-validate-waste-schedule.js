@@ -677,10 +677,12 @@ test('schedule: PUT /overrides/{dateKey} is the whole override - a partial body 
  * the top-level keys of its object-literal body. A small scanner, not a parser:
  * it balances (), {}, [] and skips over '...' and "..." strings, enough for the
  * two pages' own calls; a body that is not an object literal yields `null`.
+ * With `bulk` it finds the calls of the bulk path instead of the single-day ones.
  * @param {string} source
+ * @param {boolean} [bulk]
  * @returns {Array<{ path: string, keys: string[] | null }>}
  */
-function overridePuts(source) {
+function overridePuts(source, bulk = false) {
   const calls = [];
   for (let at = source.indexOf('api.put('); at !== -1; at = source.indexOf('api.put(', at + 1)) {
     const start = at + 'api.put('.length;
@@ -695,7 +697,8 @@ function overridePuts(source) {
       else if (c === ',' && depth === 1 && comma === -1) comma = i;
     }
     const path = source.slice(start, comma === -1 ? i - 1 : comma);
-    if (!path.includes('/overrides/')) continue;
+    // The bulk write has its own schema: asked for on its own.
+    if (!path.includes('/overrides/') || path.includes('/overrides/bulk') !== bulk) continue;
     const body = comma === -1 ? '' : source.slice(comma + 1, i - 1).trim();
     let keys = null;
     if (body.startsWith('{')) {
@@ -726,12 +729,14 @@ test('the own callers: every override PUT of the two pages sends every required 
   };
   const pages = [
     ['waste', '/api/v1/waste/schedules/{id}/overrides/{originalDate}', 2],
-    ['public/pages/schedule.js', '/api/v1/schedule/overrides/{dateKey}', 1],
+    // The schedule pages write override days only through the bulk path: no PUT of a single day is left.
+    ['public/pages/schedule.js', '/api/v1/schedule/overrides/bulk', 3],
   ];
   for (const [file, path, count] of /** @type {Array<[string, string, number]>} */ (pages)) {
-    const calls = overridePuts(file === 'waste' ? pageSource('waste') : file === 'public/pages/schedule.js' ? pageSource('schedule') : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+    const calls = overridePuts(file === 'waste' ? pageSource('waste') : file === 'public/pages/schedule.js' ? pageSource('schedule') : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), path.endsWith('/bulk'));
     assert.equal(calls.length, count, `${file}: the override PUTs found ${JSON.stringify(calls)}`);
     const required = requiredOf(path);
+    if (path.endsWith('/bulk')) assert.deepEqual(overridePuts(pageSource('schedule')), [], `${file}: a single-day override PUT is back, check it against its schema here`);
     for (const call of calls) {
       assert.ok(call.keys, `${file}: the body of ${call.path} is an object literal`);
       const missing = required.filter((/** @type {string} */ key) => !call.keys?.includes(key));

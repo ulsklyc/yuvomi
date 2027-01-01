@@ -141,6 +141,9 @@ export function memoryStore(entries = []) {
     setItem: (k, v) => { map.set(k, String(v)); },
     /** @param {string} k */
     removeItem: (k) => { map.delete(k); },
+    /** @param {number} i */
+    key: (i) => [...map.keys()][i] ?? null,
+    get length() { return map.size; },
     map,
   };
 }

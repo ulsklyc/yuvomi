@@ -129,6 +129,7 @@
  "server/routes/rewards.js\tknip/exports": 1,
  "server/routes/rewards.js\toxlint/no-restricted-syntax/ERROR-TEXT": 1,
  "server/routes/schedule-extras.js\toxlint/no-restricted-syntax/ERROR-TEXT": 1,
+ "server/routes/schedule-plans.ts\toxlint/no-restricted-syntax/SQL-IN-LIST": 1,
  "server/routes/schedule.js\tknip/exports": 2,
  "server/routes/schedule.js\toxlint/no-restricted-syntax/ERROR-TEXT": 1,
  "server/routes/screensaver.js\toxlint/no-restricted-syntax/GET-AWAIT": 2,

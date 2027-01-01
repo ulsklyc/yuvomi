@@ -241,8 +241,11 @@ test('R24 G0-Shell-P3-2: am Zeiger misst jedes Kopf- und Abschnittswerkzeug 40px
   const check = /** @type {El} */ (one(house.root, '.housekeeping-check-small'));
   const plain = elementOf('<button class="btn btn--secondary"></button>', '.btn');
   assert.equal(val(css, check, 'min-height', WIDE), val(css, plain, 'min-height', WIDE), '"Auschecken" ist so hoch wie jeder Knopf');
+  // Die Personenwahl im Kopf des Plans (vorher "Personen vergleichen").
   const plan = master('schedule');
-  assert.equal(len(val(appCss(plan.sheet), /** @type {El} */ (one(plan.root, '.schedule-overview__people')), 'padding-top', WIDE)), 0, 'Personen vergleichen: kein Polster ueber der Untergrenze');
+  const people = /** @type {El} */ (one(plan.root, '.sv-head__people [data-action="sv-people"]'));
+  assert.equal(len(val(appCss(plan.sheet), people, 'padding-top', WIDE)), 0, 'Personenwahl im Planerkopf: kein Polster ueber der Untergrenze');
+  assert.equal(val(appCss(plan.sheet), people, 'min-block-size', WIDE), md, 'Personenwahl im Planerkopf');
 });
 
 test('R24 G0-Shell-P3-3: EIN Etikett (.tag) in Aufgaben, Einkauf, Notizen, Uebersicht und Gesundheit', () => {

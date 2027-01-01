@@ -233,6 +233,9 @@ test('a backup from before migration 335 restores as before', async () => {
   await backupToFile(backup);
   const file = new Database(backup);
   file.exec('DROP TABLE oauth_records; DROP TABLE oauth_connections; DROP TABLE oauth_clients; DROP TABLE oauth_signing_key;');
+  // Every later migration goes too, with what it made: 336 brought the tables and triggers of the schedule plans.
+  file.exec('DROP TRIGGER trg_schedule_entry_times_override_retyped; DROP TRIGGER trg_schedule_entry_times_extra_retyped;');
+  for (const table of ['entry_times', 'day_changes', 'plan_items', 'plan_periods', 'plan_blocks', 'plans', 'subjects']) file.exec(`DROP TABLE schedule_${table}`);
   file.exec('DELETE FROM schema_migrations WHERE version >= 335');
   file.close();
   await restoreFromFile(backup);

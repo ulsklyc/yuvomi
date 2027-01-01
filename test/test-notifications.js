@@ -14,6 +14,12 @@ function notificationMigration() {
   return MIGRATIONS.find((m) => m.version === 60);
 }
 
+// A push names the own start time of a shift (migration 336).
+const OWN_SHIFT_TIME_TABLES = `
+  CREATE TABLE schedule_overrides (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, date_key TEXT NOT NULL);
+  CREATE TABLE schedule_entry_times (override_id INTEGER, extra_id INTEGER, start_time TEXT);
+`;
+
 const PREVENTION_AND_MEAL_TABLES = `
     CREATE TABLE health_prevention_types (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -166,6 +172,7 @@ function makeDb({ withNotificationTables = true } = {}) {
       reminder_offset_minutes INTEGER,
       created_by INTEGER REFERENCES users(id) ON DELETE SET NULL
     );
+    ${OWN_SHIFT_TIME_TABLES}
     CREATE TABLE reminders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       entity_type TEXT NOT NULL CHECK(entity_type IN ('task','event','subscription','inventory_item','inventory_tracked_date','pantry_item','cycle_period','cycle_log_nudge','schedule_entry','schedule_extra_entry','waste_pickup','document_expiry','health_prevention_due','fasting_goal','fasting_next_start','meal')),

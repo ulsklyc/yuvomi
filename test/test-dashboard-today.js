@@ -1338,6 +1338,7 @@ test('Critique 2026-10-26: die eigene Schicht steht als Block in der eigenen Spu
   assert.match(linda[2], /data-timeline-event="shift-7"/);
   assert.match(linda[2], /--c:var\(--module-schedule\)/, 'im Ton des Schichtplans');
   assert.match(linda[2], /today-timeline__event--now/, 'sie laeuft um 10:00');
+  assert.match(linda[2], /today-timeline__title">Fruehschicht</, 'der Name allein: mit dem Kuerzel davor wurde er abgeschnitten');
   const list = sheet.slice(sheet.indexOf('class="today-cockpit__rows'));
   assert.ok(!list.includes('today-cockpit-card--schedule'), 'die Schicht steht nicht noch einmal in der Liste');
   // Die Achse beginnt mit der Schicht um 06:00.
