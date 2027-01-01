@@ -59,7 +59,7 @@
     } else {
       document.cookie = 'yuvomi-theme=; path=/; max-age=0; SameSite=Lax';
     }
-  } catch { /* document.cookie nicht verfuegbar -> Server faellt auf den Client-Hint zurueck */ }
+  } catch (e) { void e; /* document.cookie nicht verfuegbar -> Server faellt auf den Client-Hint zurueck */ }
 
   // DIE STATUSBAR GEHOERT ZUR THEME-ENTSCHEIDUNG, ALSO HIERHER.
   //

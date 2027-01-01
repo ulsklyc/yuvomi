@@ -14,7 +14,9 @@ import { manifestColorsFor, PREFERS_COLOR_SCHEME_HEADER, THEME_COOKIE_NAME } fro
 const LIGHT = { theme_color: '#F5F3ED', background_color: '#F5F3ED' };
 const DARK = { theme_color: '#191816', background_color: '#191816' };
 
+/** @param {{ cookie?: string, hint?: string }} [opts] */
 function reqWith({ cookie, hint } = {}) {
+  /** @type {Record<string, string>} */
   const headers = {};
   if (cookie !== undefined) headers.cookie = cookie;
   if (hint !== undefined) headers[PREFERS_COLOR_SCHEME_HEADER] = hint;

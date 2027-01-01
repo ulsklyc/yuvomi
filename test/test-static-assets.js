@@ -566,8 +566,8 @@ function headerFunction(root, assets) {
   const index = readFileSync(path.join(import.meta.dirname, '..', 'server', 'index.js'), 'utf8');
   const start = index.indexOf('function setStaticHeaders(');
   const fn = index.slice(start, index.indexOf('\n}\n', start));
-  return new Function('path', 'HASHED_DIR', 'staticAssets', `${fn}\n}; return setStaticHeaders;`)(
-    path, path.join(root, 'assets') + path.sep, assets,
+  return new Function('path', 'HASHED_DIR', 'staticAssets', 'PREFERS_COLOR_SCHEME_CLIENT_HINT', `${fn}\n}; return setStaticHeaders;`)(
+    path, path.join(root, 'assets') + path.sep, assets, 'Sec-CH-Prefers-Color-Scheme',
   );
 }
 

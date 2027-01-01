@@ -18,6 +18,7 @@ const THEME_INIT_SOURCE = readFileSync(new URL('../public/theme-init.js', import
 
 /** Ein `document`, dessen `cookie`-Eigenschaft wie im echten Browser jede Zuweisung anhaengt. */
 function cookieJar(initial = '') {
+  /** @type {string[]} */
   const written = [];
   let value = initial;
   return {
@@ -43,7 +44,10 @@ function cookieJar(initial = '') {
   };
 }
 
-/** Fuehrt theme-init.js wie der Browser es im <head> ausfuehrt, mit einem gegebenen Cookie-Jar. */
+/**
+ * Fuehrt theme-init.js wie der Browser es im <head> ausfuehrt, mit einem gegebenen Cookie-Jar.
+ * @param {{ stored?: string | null, jar?: ReturnType<typeof cookieJar> }} [opts]
+ */
 function firstPaint({ stored = null, jar = cookieJar() } = {}) {
   vm.runInNewContext(THEME_INIT_SOURCE, {
     document: {
@@ -53,7 +57,7 @@ function firstPaint({ stored = null, jar = cookieJar() } = {}) {
       querySelectorAll: () => [],
       querySelector: () => null,
     },
-    localStorage: { getItem: (k) => (k === 'yuvomi-theme' ? stored : null) },
+    localStorage: { getItem: (/** @type {string} */ k) => (k === 'yuvomi-theme' ? stored : null) },
     sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 },
     location: { pathname: '/tasks' },
   });
@@ -109,13 +113,15 @@ test('theme-init.js und theme-cookie.ts tragen denselben Cookie-Namen', async ()
 
 test('syncThemeCookie(\'dark\'|\'light\') schreibt den jeweiligen Cookie', async () => {
   const { syncThemeCookie } = await import('../public/utils/theme-cookie.ts');
+  /** @type {string[]} */
   const writes = [];
-  globalThis.document = { get cookie() { return ''; }, set cookie(v) { writes.push(v); } };
+  const g = /** @type {any} */ (globalThis);
+  g.document = { get cookie() { return ''; }, set cookie(/** @type {string} */ v) { writes.push(v); } };
   try {
     syncThemeCookie('dark');
     syncThemeCookie('light');
   } finally {
-    delete globalThis.document;
+    delete g.document;
   }
   assert.ok(writes.some((w) => w.startsWith('yuvomi-theme=dark')), writes.join(' | '));
   assert.ok(writes.some((w) => w.startsWith('yuvomi-theme=light')), writes.join(' | '));
@@ -123,12 +129,14 @@ test('syncThemeCookie(\'dark\'|\'light\') schreibt den jeweiligen Cookie', async
 
 test('syncThemeCookie(\'system\') loescht den Cookie (max-age=0)', async () => {
   const { syncThemeCookie } = await import('../public/utils/theme-cookie.ts');
+  /** @type {string[]} */
   const writes = [];
-  globalThis.document = { get cookie() { return ''; }, set cookie(v) { writes.push(v); } };
+  const g = /** @type {any} */ (globalThis);
+  g.document = { get cookie() { return ''; }, set cookie(/** @type {string} */ v) { writes.push(v); } };
   try {
     syncThemeCookie('system');
   } finally {
-    delete globalThis.document;
+    delete g.document;
   }
   assert.equal(writes.length, 1);
   assert.match(writes[0], /^yuvomi-theme=;/);
@@ -137,13 +145,14 @@ test('syncThemeCookie(\'system\') loescht den Cookie (max-age=0)', async () => {
 
 test('syncThemeCookie faellt tolerant aus, wenn document.cookie nicht schreibbar ist', async () => {
   const { syncThemeCookie } = await import('../public/utils/theme-cookie.ts');
-  globalThis.document = {
+  const g = /** @type {any} */ (globalThis);
+  g.document = {
     get cookie() { return ''; },
     set cookie(_v) { throw new Error('private mode'); },
   };
   try {
     assert.doesNotThrow(() => syncThemeCookie('dark'));
   } finally {
-    delete globalThis.document;
+    delete g.document;
   }
 });
