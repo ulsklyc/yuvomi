@@ -693,7 +693,7 @@ test('Rezepte bei `read`: das Detail zeigt, was sonst nur im Formular stand', as
   const voll = await detail(SCHREIBEN);
   assert.doesNotMatch(voll.html, /recipe-card__meal-types|recipe-detail__ingredient-category/,
     'Gegenfall: mit Schreibrecht steht beides im Formular, das Detail bleibt wie es war');
-  assert.deepEqual(voll.aktionen.sort(), ['add-to-meals', 'match-ingredient', 'match-ingredients', 'take-from-pantry', 'to-shopping']);
+  assert.deepEqual(voll.aktionen.sort(), ['add-to-meals', 'match-ingredient', 'match-ingredients', 'take-from-pantry', 'to-shopping', 'toggle-usual-ingredient', 'toggle-usual-ingredient']);
 
   // Ein Rezept ohne alles: bei `read` bleibt ein Detail mit den Mahlzeiten und ohne leere Leiste.
   const karg = await detail(LESEN, kahl());
@@ -707,7 +707,7 @@ test('Rezepte: „Auf die Einkaufsliste" folgt dem Einkaufsrecht, nicht dem Kuec
     recipes.fillRecipeDetail(el, rezept());
     return aktionenImBaum(el);
   }));
-  assert.deepEqual(await knopf(LESEN_MIT_EINKAUF), ['to-shopping'],
+  assert.deepEqual(await knopf(LESEN_MIT_EINKAUF), ['toggle-usual-ingredient', 'toggle-usual-ingredient', 'to-shopping'],
     '`meals: read` + `shopping: write`: der Server nimmt den Uebertrag an, der Knopf bleibt');
   assert.deepEqual(await knopf(LESEN), []);
   assert.ok(!(await knopf({ meals: 'write', shopping: 'read', pantry: 'read' })).includes('to-shopping'),
