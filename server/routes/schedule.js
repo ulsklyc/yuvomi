@@ -6,7 +6,7 @@ import { withTx } from '../db/tx.ts';
 import { collectErrors, date, id, str } from '../api/formats.ts';
 import { isAdminRequest } from '../middleware/require-admin.js';
 import { createLogger } from '../logger.js';
-import { dateKeysInRange, scheduleData, fieldsForShiftTypes, fieldValuesFor, overrideEntriesFor, typeColumns } from '../services/schedule.js';
+import { dateKeysInRange, scheduleData, fieldsForShiftTypes, fieldValuesFor, overrideEntriesFor, entriesOfOverride, typeColumns } from '../services/schedule.js';
 // Re-Export fuer bestehende Importe (routes/schedule-extras.js, Tests): die
 // Definitionen liegen seit dem Zyklus-Bruch in services/schedule.js - dieser
 // Router importiert den Reminder-Sync, der Sync braucht scheduleData(), und
@@ -647,7 +647,7 @@ router.get('/overrides', validateRequest(), (req, res) => {
   const ids = rows.map((row) => row.id);
   const entriesByOverride = overrideEntriesFor(database, ids);
   const values = fieldValuesFor(database, 'override', ids);
-  return res.json({ data: rows.map((row) => ({ ...row, entries: entriesByOverride.get(row.id) ?? [], field_values: values.get(row.id) ?? {} })) });
+  return res.json({ data: rows.map((row) => ({ ...row, entries: entriesOfOverride(row, entriesByOverride.get(row.id)), field_values: values.get(row.id) ?? {} })) });
 });
 /**
  * Fuellt einen Zeitraum in einem Aufruf statt einem PUT je Tag - fuer eine

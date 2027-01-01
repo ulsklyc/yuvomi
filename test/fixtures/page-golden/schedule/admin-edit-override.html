@@ -353,36 +353,97 @@
             </div>
           </yuvomi-datepicker>
         </div>
-        <div class="form-field">
-          <label class="form-label" for="schedule-field-2">
-            Schichtart
-          </label>
-          <select class="form-input" id="schedule-field-2" name="shift_type_id">
-            <option value>
-              Freier Tag
-            </option>
-            <option value="2">
-              L · golden.schedule.late
-            </option>
-            <option value="3">
-              N · golden.schedule.night
-            </option>
-            <option value="5">
-              B · golden.schedule.oncall
-            </option>
-            <option :selected value="4">
-              U · golden.schedule.vacation
-            </option>
-            <option value="1">
-              E · golden.shift.early
-            </option>
-          </select>
+        <div class="form-field schedule-override-entries-field">
+          <span class="form-label">
+            Schichten für diesen Tag
+          </span>
+          <div class="schedule-override-entries" data-override-entries>
+            <div class="schedule-override-entry-row" data-override-entry-row>
+              <div class="schedule-override-entry-row__main">
+                <select aria-label="Schichtart" class="form-input" data-override-shift-type>
+                  <option value="2">
+                    L · golden.schedule.late
+                  </option>
+                  <option value="3">
+                    N · golden.schedule.night
+                  </option>
+                  <option value="5">
+                    B · golden.schedule.oncall
+                  </option>
+                  <option :selected value="4">
+                    U · golden.schedule.vacation
+                  </option>
+                  <option value="1">
+                    E · golden.shift.early
+                  </option>
+                </select>
+                <button aria-label="Schicht entfernen" class="row-action" data-action="remove-override-entry-row" type="button">
+                  <i aria-hidden="true" data-lucide="x">
+                  </i>
+                </button>
+              </div>
+              <div class="form-pair schedule-override-entry-row__times">
+                <div class="form-field">
+                  <label class="form-label">
+                    Beginn
+                  </label>
+                  <yuvomi-datepicker class="ydp" data-override-start label="Beginn" type="time" value>
+                    <div class="ydp__fields">
+                      <div class="ydp__sub ydp__sub--time">
+                        <input :value aria-invalid="false" aria-label="Beginn" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                        <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                        <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9">
+                            </circle>
+                            <path d="M12 7v5l3 2">
+                            </path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </yuvomi-datepicker>
+                </div>
+                <div class="form-field">
+                  <label class="form-label">
+                    Ende
+                  </label>
+                  <yuvomi-datepicker class="ydp" data-override-end label="Ende" type="time" value>
+                    <div class="ydp__fields">
+                      <div class="ydp__sub ydp__sub--time">
+                        <input :value aria-invalid="false" aria-label="Ende" autocomplete="off" class="form-input ydp__input" inputmode="text" placeholder="HH:MM" type="text">
+                        <input :value aria-hidden="true" class="ydp__native" tabindex="-1" type="time">
+                        <button aria-expanded="false" aria-haspopup="dialog" aria-label="Uhrzeit-Auswahl öffnen" class="ydp__trigger" type="button">
+                          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9">
+                            </circle>
+                            <path d="M12 7v5l3 2">
+                            </path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </yuvomi-datepicker>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="form-hint" data-override-free-hint hidden>
+            Keine Schichten - dieser Tag wird als frei markiert.
+          </p>
+          <button class="btn btn--secondary schedule-override-entries__add" data-action="add-override-entry-row" type="button">
+            <i aria-hidden="true" data-lucide="plus">
+            </i>
+            <span>
+              Schicht hinzufügen
+            </span>
+          </button>
         </div>
         <div class="form-field">
-          <label class="form-label" for="schedule-field-3">
+          <label class="form-label" for="schedule-field-2">
             Notiz
           </label>
-          <input :value class="form-input" id="schedule-field-3" maxlength="5000" name="note">
+          <input :value class="form-input" id="schedule-field-2" maxlength="5000" name="note">
         </div>
       </form>
     </div>

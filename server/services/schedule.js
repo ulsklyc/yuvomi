@@ -35,13 +35,7 @@ export function resolveEntries({ from, to, userId, patterns, patternDays, overri
   for (const date_key of dateKeysInRange(from, to)) {
     const override = /** @type {any} */ (overrideByDate.get(date_key));
     if (override) {
-      // The header's shift_type_id mirrors the first entry. A row that has one
-      // but no entry rows still reads as that one shift.
-      const overrideEntries = override.entries?.length
-        ? override.entries
-        : (override.shift_type_id != null
-          ? [{ id: null, position: 0, shift_type_id: override.shift_type_id, start_time: null, end_time: null }]
-          : []);
+      const overrideEntries = entriesOfOverride(override, override.entries);
       if (!overrideEntries.length) {
         entries.push({ user_id: userId, date_key, source: 'override', override_id: override.id, override_entry_id: null, pattern_day_id: null,
           shift_type_id: null, note: override.note ?? null, is_free: true });
@@ -116,6 +110,18 @@ export function fieldValuesFor(db, entryType, entryIds) {
     map.get(row.entry_id)[row.custom_field_id] = row.value;
   }
   return map;
+}
+
+/**
+ * The shifts of one override row. The header's shift_type_id mirrors the first
+ * entry, so a row that has one but no entry rows still reads as that one shift.
+ * @param {any} override row of schedule_overrides
+ * @param {any[] | undefined} stored its rows of schedule_override_entries
+ */
+export function entriesOfOverride(override, stored) {
+  if (stored?.length) return stored;
+  if (override.shift_type_id == null) return [];
+  return [{ id: null, override_id: override.id, position: 0, shift_type_id: override.shift_type_id, start_time: null, end_time: null }];
 }
 
 /**

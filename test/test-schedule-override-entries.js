@@ -464,3 +464,11 @@ test('a custom start time follows the household clock across a clock change', as
     db.prepare("UPDATE sync_config SET value = 'UTC' WHERE key = 'household_timezone'").run();
   }
 });
+
+test('a row without entry rows lists as its one shift, as it resolves', async () => {
+  const day = '2027-07-01';
+  db.prepare('INSERT INTO schedule_overrides (user_id, date_key, shift_type_id) VALUES (?, ?, ?)').run(alice, day, pmType);
+  const listed = await call('GET', `/overrides?user_id=${alice}&from=${day}&to=${day}`);
+  assert.deepEqual(listed.body.data[0].entries.map((/** @type {any} */ e) => [e.shift_type_id, e.start_time]), [[pmType, null]]);
+  assert.deepEqual(scheduleData(db, day, day, alice).entries.map((/** @type {any} */ e) => e.shift_type.id), [pmType]);
+});
