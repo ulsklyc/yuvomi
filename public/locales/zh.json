@@ -482,7 +482,14 @@
         "todayTimelineNext": "下一个",
         "todayAlsoTitle": "今天还有",
         "todayNothingPlanned": "尚无任何安排",
-        "todayNothingPlannedSub": "今天的约会、任务和餐食会显示在这里。"
+        "todayNothingPlannedSub": "今天的约会、任务和餐食会显示在这里。",
+        "customizeDisplayTitle": "{{name}} 的布局",
+        "customizeDisplayScopeHint": "仅适用于“{{name}}”。预览使用你自己的数据；平板仅显示其有权读取的内容。",
+        "customizeDisplayFollowsDefault": "此平板当前跟随家庭默认布局。",
+        "customizeDisplaySaved": "已保存“{{name}}”的布局。",
+        "customizeDisplayResetConfirm": "将“{{name}}”重置为家庭默认布局吗？",
+        "customizeDisplayResetDetail": "其独立布局将被删除。此平板将重新跟随家庭默认布局 - 包括之后的更改。",
+        "customizeDisplayResetDone": "“{{name}}”已重新跟随家庭默认布局。"
     },
     "tasks": {
         "saveAsTemplate": "另存为模板",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "你自己的视图、周期和预防类型。",
         "displaysTitle": "壁挂平板",
         "displaysLead": "壁挂平板会获得一个专属账户，只有这台设备能使用。它不是家庭成员，不会登录，只能看到对家庭公开的内容。",
-        "displaysMore": "它的概览跟随家庭默认布局，未设置时使用标准布局。壁挂模式不跟随它：始终显示时间、今日安排、今天轮到谁以及天气。",
+        "displaysMore": "默认情况下，它的概览跟随家庭默认布局，未设置时使用标准布局。你可以在下方卡片中为每台壁挂平板设置独立布局。壁挂模式不跟随它：始终显示时间、今日安排、今天轮到谁以及天气。",
         "hintMore": "了解更多",
         "weatherHouseholdLinkHint": "作为管理员，你可以设置家庭位置。",
         "wallDisplaysLinkHint": "只作为壁挂屏幕使用的平板会有自己的账号，无需登录。",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "“{{app}}”已撤销。",
             "childOwn": "孩子需要单独授予的权限。角色允许的内容在此不算。",
             "childRole": "对孩子而言，角色在此不算。请在“按成员”中为每个孩子单独允许。"
-        }
+        },
+        "displayOverviewLabel": "概览",
+        "displayOverviewDefault": "跟随家庭默认布局",
+        "displayOverviewCustom": "使用独立布局",
+        "displayOverviewCustomize": "自定义"
     },
     "login": {
         "tagline": "欢迎回来。您的家，尽在一处。",

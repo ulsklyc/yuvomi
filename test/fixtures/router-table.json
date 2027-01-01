@@ -640,6 +640,8 @@
  "GET /api/v1/displays [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/displays [validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/displays/:id [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/displays/:id/overview [validateRequestMiddleware, <anonymous>]",
+ "PUT /api/v1/displays/:id/overview [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/displays/:id [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/displays/:id/pairing-code [validateRequestMiddleware, <anonymous>]",
  "POST /api/v1/displays/:id/devices/:deviceId/revoke [validateRequestMiddleware, <anonymous>]",

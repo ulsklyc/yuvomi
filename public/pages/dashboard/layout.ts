@@ -34,6 +34,7 @@ import { PROGRAM_ROW_CAP } from './today/program.ts';
 import { renderWeatherUnavailable, renderWeatherWidget } from './weather.ts';
 import { MODULE_FOR_WIDGET, isWidgetModuleEnabled, widgetLabel } from './widgets.ts';
 import type { DashboardUser, WidgetConfig, WidgetOptions } from './widgets.ts';
+import type { PermissionPayload } from '/permissions.ts';
 import type { OverviewData, OverviewEvent } from './state.ts';
 import type { WeatherData } from './weather.ts';
 import type { Task } from './tiles/tasks.ts';
@@ -101,7 +102,7 @@ interface SkeletonHead {
  * Anpassen-Geste nur die, die sie aendert (patchCustomize in render()) - aus
  * DENSELBEN drei Teilen, damit Geste und Aufbau nie zwei Fassungen einer Kachel
  * zeichnen: die Renderer je Widget, der Koerper einer Kachel, ihr Rahmen. */
-export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, now }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; now?: Date } = {}): TileRenderers {
+export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, now, targetPermissions = null }: { visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; now?: Date; targetPermissions?: PermissionPayload | null } = {}): TileRenderers {
   const healthOptions = cfg.find((w) => w.id === 'health')?.options;
   return {
     tasks: (size) => renderUrgentTasks(data.urgentTasks ?? [], data.openTaskCount as null, size),
@@ -136,14 +137,14 @@ export function dashboardTileRenderers(cfg: WidgetConfig[], data: DashboardData,
     // Kein-Echo-Regel gilt auch zwischen Blatt und Kachel. Ein ausgeblendetes
     // Blatt nennt nichts.
     metrics: (size) => renderMetricTiles(data, currency, new Set(
-      cfg.filter((w) => w.visible && w.id !== 'metrics' && isWidgetModuleEnabled(w.id)).map((w) => w.id),
-    ), glanceHidden ? new Set() : todaySheetSpeaks(data, cfg), size, healthOptions),
+      cfg.filter((w) => w.visible && w.id !== 'metrics' && isWidgetModuleEnabled(w.id, targetPermissions)).map((w) => w.id),
+    ), glanceHidden ? new Set() : todaySheetSpeaks(data, cfg), size, healthOptions, targetPermissions),
   };
 }
 
 /** Steht die Kachel im Raster? (Sichtbar, Modul an, ein Renderer da.) */
-export function dashboardTileListed(w: WidgetConfig, renderers: TileRenderers) {
-  return Boolean(w.visible && isWidgetModuleEnabled(w.id) && (renderers[w.id] || isExtensionWidget(w.id)));
+export function dashboardTileListed(w: WidgetConfig, renderers: TileRenderers, targetPermissions: PermissionPayload | null = null) {
+  return Boolean(w.visible && isWidgetModuleEnabled(w.id, targetPermissions) && (renderers[w.id] || isExtensionWidget(w.id)));
 }
 
 /** Der Koerper einer Kachel; leer heisst: keine Kachel (der Renderer hat nichts). */
@@ -174,11 +175,11 @@ export function renderWidgetWrapper(w: WidgetConfig, body: Markup, { editing = f
       </div>`;
 }
 
-export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { editing = false, visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, drawn = null, bodies = null, phoneCustomize = false }: { editing?: boolean; visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; drawn?: WidgetConfig[] | null; bodies?: Map<string, Markup> | null; phoneCustomize?: boolean } = {}) {
-  const widgetById = dashboardTileRenderers(cfg, data, weather, currency, { visibleMealTypes, glanceHidden, familyManage });
+export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, weather: WeatherData | null, currency: string, { editing = false, visibleMealTypes = MEAL_ORDER, glanceHidden = false, familyManage = null, drawn = null, bodies = null, phoneCustomize = false, targetPermissions = null }: { editing?: boolean; visibleMealTypes?: readonly string[]; glanceHidden?: boolean; familyManage?: string | null; drawn?: WidgetConfig[] | null; bodies?: Map<string, Markup> | null; phoneCustomize?: boolean; targetPermissions?: PermissionPayload | null } = {}) {
+  const widgetById = dashboardTileRenderers(cfg, data, weather, currency, { visibleMealTypes, glanceHidden, familyManage, targetPermissions });
 
   const tiles = cfg
-    .filter((w) => dashboardTileListed(w, widgetById))
+    .filter((w) => dashboardTileListed(w, widgetById, targetPermissions))
     .map((w, index, arr) => {
       const body = renderWidgetBody(w, widgetById);
       if (isEmptyMarkup(body)) return nothing;
@@ -216,7 +217,7 @@ export function renderDashboardLayout(cfg: WidgetConfig[], data: DashboardData, 
   // Chips unter 3924px Raster, und wer eine Kachel zurueckholen wollte, musste
   // an allen anderen vorbei. Sie bleibt der Ausweg aus der Sackgasse
   // „ausgeblendet", nur jetzt am Anfang des Wegs.
-  return html`${heading}${editing ? html`${renderHiddenWidgetsTray(cfg, glanceHidden)}${grid}` : grid}`;
+  return html`${heading}${editing ? html`${renderHiddenWidgetsTray(cfg, glanceHidden, { targetPermissions })}${grid}` : grid}`;
 }
 
 /* DAS SKELETT VERSPRICHT DAS LAYOUT, DAS GLEICH KOMMT (Critique R1, A10).

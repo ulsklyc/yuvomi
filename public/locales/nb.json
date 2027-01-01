@@ -482,7 +482,14 @@
         "todayTimelineNext": "neste",
         "todayAlsoTitle": "Også i dag",
         "todayNothingPlanned": "Ingenting planlagt ennå",
-        "todayNothingPlannedSub": "Dagens avtaler, oppgaver og måltider vises her."
+        "todayNothingPlannedSub": "Dagens avtaler, oppgaver og måltider vises her.",
+        "customizeDisplayTitle": "Oppsett for {{name}}",
+        "customizeDisplayScopeHint": "Gjelder bare for \"{{name}}\". Kortene forhåndsvises med dine egne data; nettbrettet viser bare det det har lov til å lese.",
+        "customizeDisplayFollowsDefault": "Dette nettbrettet følger for øyeblikket husstandens standard.",
+        "customizeDisplaySaved": "Oppsett for \"{{name}}\" lagret.",
+        "customizeDisplayResetConfirm": "Tilbakestille \"{{name}}\" til husstandens standard?",
+        "customizeDisplayResetDetail": "Det egne oppsettet slettes. Dette nettbrettet følger husstandens standard igjen - inkludert senere endringer.",
+        "customizeDisplayResetDone": "\"{{name}}\" følger husstandens standard igjen."
     },
     "tasks": {
         "saveAsTemplate": "Lagre som mal",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Egne visninger, syklusen og forebyggingstypene.",
         "displaysTitle": "Nettbrett",
         "displaysLead": "Et nettbrett får sin egen konto som kun denne enheten kan bruke. Det er ikke et familiemedlem, det logger ikke inn, og det ser bare det som er synlig for husholdningen.",
-        "displaysMore": "Oversikten følger husstandens standard, eller standardoppsettet hvis ingen er satt. Veggmodus følger den ikke: den viser alltid klokken, dagens program, hvem som er på vakt i dag og været.",
+        "displaysMore": "Som standard følger oversikten husstandens standard, eller standardoppsettet hvis ingen er satt. Du kan gi hvert veggnettbrett sitt eget oppsett fra kortet nedenfor. Veggmodus følger den ikke: den viser alltid klokken, dagens program, hvem som er på vakt i dag og været.",
         "hintMore": "Les mer",
         "weatherHouseholdLinkHint": "Som administrator angir du husstandens posisjon.",
         "wallDisplaysLinkHint": "Et nettbrett som bare brukes som veggskjerm, får sin egen konto uten innlogging.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "«{{app}}» er trukket tilbake.",
             "childOwn": "Barn trenger en egen tillatelse til dette. Det rollen tillater, teller ikke.",
             "childRole": "For barn teller ikke rollen her. Tillat det for hvert barn under «Etter medlem»."
-        }
+        },
+        "displayOverviewLabel": "Oversikt",
+        "displayOverviewDefault": "Følger husstandens standard",
+        "displayOverviewCustom": "Har eget oppsett",
+        "displayOverviewCustomize": "Tilpass"
     },
     "login": {
         "tagline": "Velkommen tilbake. Hjemmet ditt samlet på ett sted.",

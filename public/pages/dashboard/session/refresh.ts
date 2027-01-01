@@ -9,6 +9,10 @@ import { localizeEventLists } from '../events.ts';
 import { setCountdownAvailability } from '../widgets.ts';
 import { expandIn } from '/utils/collapse.ts';
 import { loadWallPeople } from '../wall/tick-off.ts';
+import { dashboardQuery, sameWidgetConfig } from '/utils/dashboard-widgets.ts';
+import { buildDefaultWidgetConfig, normalizeDashboardConfigWithExtensions } from '/utils/extension-widgets.ts';
+import { rememberLayoutHint } from '/utils/dashboard-layout-hint.ts';
+import { drawnSpanOf } from '../tile-grid.ts';
 
 export function installRefresh(ses: OverviewSession): void {
   /** The day whose "today" and "tomorrow" are on screen. */
@@ -39,13 +43,15 @@ export function installRefresh(ses: OverviewSession): void {
     const load = async (): Promise<boolean | void> => {
       const requestDay = householdToday();
       const query = storedQuery(ses);
+      const isDisplay = ses.user?.access_scope === 'display';
       // Die Erinnerungen haengen an nichts davon: sie laufen neben der
       // Uebersicht, nicht danach - nach einer Blatt-Aktion wartet die Flaeche
       // sonst eine Runde laenger auf ihren neuen Stand.
-      const [{ data: fresh, fromCache }, pendingReminders, wallPeople] = await Promise.all([
+      const [{ data: fresh, fromCache }, pendingReminders, wallPeople, displayPrefsRes] = await Promise.all([
         api.getWithSource(ses.overviewRequest(query)),
         loadPendingReminders(ses.overviewRequest),
         ses.wallMode ? loadWallPeople(ses.user) : null,
+        isDisplay ? api.get('/preferences').catch(() => null) : null,
       ]);
       if (ses.signal.aborted) return;
       // The service worker's copy is older than what is on screen, or the same (#3936).
@@ -56,6 +62,24 @@ export function installRefresh(ses: OverviewSession): void {
           ses.rebuildDashboard(ses.widgetConfig);
         }
         return false;
+      }
+      // A display re-reads its arrangement on each silent refresh and rebuilds
+      // only when it changed; a member's device never polls or rebuilds (#1833).
+      let arrangementChanged = false;
+      if (isDisplay && displayPrefsRes?.data && !displayPrefsRes.offlineSnapshot && !interrupted()) {
+        const nextWidgets = normalizeDashboardConfigWithExtensions(displayPrefsRes.data.dashboard_widgets ?? buildDefaultWidgetConfig());
+        const nextGlance = displayPrefsRes.data.dashboard_today_glance !== false;
+        if (!sameWidgetConfig(ses.savedWidgetConfig, nextWidgets) || ses.savedGlanceVisible !== nextGlance) {
+          ses.takeArrangement(displayPrefsRes.data);
+          // The remembered state (back from another page) is drawn from these.
+          ses.weatherPrefs = displayPrefsRes.data;
+          rememberLayoutHint(ses.widgetConfig, dashboardQuery(ses.widgetConfig), drawnSpanOf);
+          arrangementChanged = true;
+          if (storedQuery(ses) !== query) {
+            ses.refreshAgain = true;
+            return;
+          }
+        }
       }
       localizeEventLists(fresh);
       if (wallPeople) ses.wallPeople = wallPeople;
@@ -107,7 +131,7 @@ export function installRefresh(ses: OverviewSession): void {
       const sameDay = drawnDay === requestDay;
       drawnDay = requestDay;
       ses.rememberOverview();
-      if (unchanged && sameDay) return;
+      if (unchanged && sameDay && !arrangementChanged) return;
       const scrollTop = ses.container.querySelector('#dashboard-shell')?.closest?.('.app-content')?.scrollTop ?? null;
       await ses.closeLeavingRows(ses.widgetConfig);
       // Waehrenddessen verlassen oder ins Anpassen gewechselt: dort hat der

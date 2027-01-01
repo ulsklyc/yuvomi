@@ -411,7 +411,7 @@
                       </summary>
                       <div class="settings-hint-fold__body">
                         <p class="form-hint">
-                          Seine Übersicht folgt der Vorgabe des Haushalts, sonst der Standardanordnung. Der Wand-Modus folgt ihr nicht: Er zeigt immer Uhrzeit, Tagesprogramm, wer heute dran ist und das Wetter.
+                          Standardmäßig folgt seine Übersicht der Vorgabe des Haushalts, sonst der Standardanordnung. Über die Karte unten kannst du jedem Wandtablett eine eigene Anordnung geben. Der Wand-Modus folgt ihr nicht: Er zeigt immer Uhrzeit, Tagesprogramm, wer heute dran ist und das Wetter.
                         </p>
                         <p class="form-hint" id="display-areas-hint">
                           Es zeigt Kalender, Aufgaben, Belohnungen und Wetter.
@@ -461,6 +461,21 @@
                         </li>
                       </ul>
                       <div class="row-divided settings-group">
+                        <div class="form-row settings-setting-row">
+                          <div class="form-row__copy settings-setting-row__copy">
+                            <span class="form-row__label settings-setting-row__label">
+                              Übersicht
+                            </span>
+                            <p class="form-row__description settings-setting-row__description" id="display-overview-state-8">
+                              Folgt der Vorgabe des Haushalts
+                            </p>
+                          </div>
+                          <div class="form-row__control settings-setting-row__control">
+                            <a aria-describedby="display-overview-state-8" class="btn btn--secondary btn--sm" data-display-overview="8" href="/?display-overview=8">
+                              Anpassen
+                            </a>
+                          </div>
+                        </div>
                         <div class="settings-setting-row settings-setting-row--switch">
                           <label class="toggle-row toggle-row--switch">
                             <i aria-hidden="true" class="module-glyph" data-lucide="image">

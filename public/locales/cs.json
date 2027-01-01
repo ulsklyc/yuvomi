@@ -531,7 +531,14 @@
         "todayTimelineNext": "jako další",
         "todayAlsoTitle": "Dnes také",
         "todayNothingPlanned": "Zatím nic naplánováno",
-        "todayNothingPlannedSub": "Dnešní události, úkoly a jídla se objeví tady."
+        "todayNothingPlannedSub": "Dnešní události, úkoly a jídla se objeví tady.",
+        "customizeDisplayTitle": "Rozvržení pro {{name}}",
+        "customizeDisplayScopeHint": "Platí jen pro \"{{name}}\". Dlaždice se zobrazují v náhledu s vašimi daty; tablet zobrazí jen to, co smí číst.",
+        "customizeDisplayFollowsDefault": "Tento tablet se aktuálně řídí výchozím nastavením domácnosti.",
+        "customizeDisplaySaved": "Rozvržení pro \"{{name}}\" uloženo.",
+        "customizeDisplayResetConfirm": "Obnovit \"{{name}}\" na výchozí nastavení domácnosti?",
+        "customizeDisplayResetDetail": "Jeho vlastní rozvržení bude smazáno. Tablet se bude znovu řídit výchozím nastavením domácnosti - včetně budoucích změn.",
+        "customizeDisplayResetDone": "\"{{name}}\" se znovu řídí výchozím nastavením domácnosti."
     },
     "tasks": {
         "saveAsTemplate": "Uložit jako šablonu",
@@ -3838,7 +3845,7 @@
         "sheetHealthDescription": "Vlastní zobrazení, cyklus a druhy prevence.",
         "displaysTitle": "Nástěnné tablety",
         "displaysLead": "Nástěnný tablet dostane vlastní účet, který může používat jen toto zařízení. Není členem rodiny, nepřihlašuje se a vidí jen to, co je viditelné pro domácnost.",
-        "displaysMore": "Jeho přehled se řídí výchozím rozvržením domácnosti, a pokud není nastaveno, standardním rozvržením. Nástěnný režim se jím neřídí: vždy ukazuje čas, program dne, kdo je dnes na řadě a počasí.",
+        "displaysMore": "Ve výchozím nastavení se jeho přehled řídí výchozím rozvržením domácnosti, a pokud není nastaveno, standardním rozvržením. Každému nástěnnému tabletu můžete nastavit vlastní rozvržení na jeho kartě níže. Nástěnný režim se jím neřídí: vždy ukazuje čas, program dne, kdo je dnes na řadě a počasí.",
         "hintMore": "Více informací",
         "weatherHouseholdLinkHint": "Jako správce nastavuješ polohu domácnosti.",
         "wallDisplaysLinkHint": "Tablet, který slouží jen jako nástěnný displej, dostane vlastní účet bez přihlašování.",
@@ -4159,7 +4166,11 @@
             "clientRevokeDone": "Aplikace „{{app}}“ je odvolaná.",
             "childOwn": "Děti k tomu potřebují vlastní oprávnění. To, co dovoluje role, se nepočítá.",
             "childRole": "U dětí se zde role nepočítá. Povolte to každému dítěti zvlášť v části „Podle člena“."
-        }
+        },
+        "displayOverviewLabel": "Přehled",
+        "displayOverviewDefault": "Řídí se výchozím nastavením domácnosti",
+        "displayOverviewCustom": "Má vlastní rozvržení",
+        "displayOverviewCustomize": "Přizpůsobit"
     },
     "login": {
         "tagline": "Vítejte zpět. Váš domov na jednom místě.",

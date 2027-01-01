@@ -501,7 +501,14 @@
         "todayTimelineNext": "als Nächstes",
         "todayAlsoTitle": "Außerdem heute",
         "todayNothingPlanned": "Noch nichts geplant",
-        "todayNothingPlannedSub": "Termine, Aufgaben und Mahlzeiten von heute erscheinen hier."
+        "todayNothingPlannedSub": "Termine, Aufgaben und Mahlzeiten von heute erscheinen hier.",
+        "customizeDisplayTitle": "Anordnung für {{name}}",
+        "customizeDisplayScopeHint": "Gilt nur für „{{name}}“. Die Kacheln zeigen deine eigenen Daten als Vorschau; das Tablett zeigt nur, was es lesen darf.",
+        "customizeDisplayFollowsDefault": "Dieses Tablett folgt derzeit der Vorgabe des Haushalts.",
+        "customizeDisplaySaved": "Anordnung für „{{name}}“ gespeichert.",
+        "customizeDisplayResetConfirm": "„{{name}}“ auf die Vorgabe des Haushalts zurücksetzen?",
+        "customizeDisplayResetDetail": "Die eigene Anordnung wird gelöscht. Das Tablett folgt wieder der Vorgabe des Haushalts - auch bei späteren Änderungen.",
+        "customizeDisplayResetDone": "„{{name}}“ folgt wieder der Vorgabe des Haushalts."
     },
     "tasks": {
         "saveAsTemplate": "Als Vorlage speichern",
@@ -3741,7 +3748,7 @@
         "sheetHealthDescription": "Eigene Ansichten, den Zyklus und die Vorsorge-Arten festlegen.",
         "displaysTitle": "Wandtabletts",
         "displaysLead": "Ein Wandtablett bekommt ein eigenes Konto, das nur dieses Gerät benutzen kann. Es ist kein Familienmitglied, meldet sich nicht an und sieht nur, was für den Haushalt sichtbar ist.",
-        "displaysMore": "Seine Übersicht folgt der Vorgabe des Haushalts, sonst der Standardanordnung. Der Wand-Modus folgt ihr nicht: Er zeigt immer Uhrzeit, Tagesprogramm, wer heute dran ist und das Wetter.",
+        "displaysMore": "Standardmäßig folgt seine Übersicht der Vorgabe des Haushalts, sonst der Standardanordnung. Über die Karte unten kannst du jedem Wandtablett eine eigene Anordnung geben. Der Wand-Modus folgt ihr nicht: Er zeigt immer Uhrzeit, Tagesprogramm, wer heute dran ist und das Wetter.",
         "hintMore": "Mehr dazu",
         "weatherHouseholdLinkHint": "Den Haushaltsstandort legst du als Admin fest.",
         "wallDisplaysLinkHint": "Ein Tablett, das nur als Wand dient, bekommt ein eigenes Konto ohne Anmeldung.",
@@ -4049,7 +4056,11 @@
             "clientRevokeDone": "„{{app}}“ ist widerrufen.",
             "childOwn": "Kinder brauchen dafür ein eigenes Recht. Was die Rolle erlaubt, zählt nicht.",
             "childRole": "Bei Kindern zählt die Rolle hier nicht. Erlaube es jedem Kind einzeln unter „Nach Mitglied“."
-        }
+        },
+        "displayOverviewLabel": "Übersicht",
+        "displayOverviewDefault": "Folgt der Vorgabe des Haushalts",
+        "displayOverviewCustom": "Hat eine eigene Anordnung",
+        "displayOverviewCustomize": "Anpassen"
     },
     "login": {
         "tagline": "Willkommen zurück. Dein Zuhause an einem Ort.",

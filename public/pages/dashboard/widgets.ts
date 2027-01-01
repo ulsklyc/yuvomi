@@ -1,4 +1,5 @@
 import { moduleAccess, canSeeWidget, canUseFasting } from '/permissions.ts';
+import type { PermissionPayload } from '/permissions.ts';
 import { t } from '/i18n.js';
 import { isSoloHousehold } from '/utils/household.ts';
 import { getExtensionWidgetMeta, isExtensionWidget } from '/utils/extension-widgets.ts';
@@ -165,12 +166,30 @@ export function visibleCountdowns<T extends CountdownItem>(items: T[] | null | u
   return (Array.isArray(items) ? items : []).filter((c) => !isModuleDisabled(COUNTDOWN_MODULE[c.source]));
 }
 
-export function isWidgetModuleEnabled(id: string) {
+function targetModuleAccess(moduleKey: string, perms: PermissionPayload | null | undefined) {
+  if (!perms) return moduleAccess(moduleKey);
+  if (perms.admin === true) return 'write';
+  return perms.modules?.[moduleKey] ?? 'write';
+}
+
+function targetCanSeeWidget(widgetId: string, perms: PermissionPayload | null | undefined) {
+  if (!perms) return canSeeWidget(widgetId);
+  if (perms.admin === true) return true;
+  return (perms.widgets?.[widgetId] ?? 'allow') !== 'none';
+}
+
+function targetCanUseFasting(perms: PermissionPayload | null | undefined) {
+  if (!perms) return canUseFasting();
+  if (perms.admin === true) return true;
+  return perms.capabilities?.health_use_fasting === 'allow';
+}
+
+export function isWidgetModuleEnabled(id: string, targetPermissions: PermissionPayload | null = null) {
   if (isExtensionWidget(id)) {
     const meta = getExtensionWidgetMeta(id);
     if (!meta) return false;
-    if (meta.permissionModuleKey && moduleAccess(meta.permissionModuleKey) === 'none') return false;
-    if (!canSeeWidget(id)) return false;
+    if (meta.permissionModuleKey && targetModuleAccess(meta.permissionModuleKey, targetPermissions) === 'none') return false;
+    if (!targetCanSeeWidget(id, targetPermissions)) return false;
     return true;
   }
   const mod = MODULE_FOR_WIDGET[id];
@@ -178,7 +197,7 @@ export function isWidgetModuleEnabled(id: string) {
   // Rollen-/Mitglied-Rechte (#467): serverseitig gesperrtes Widget (bzw. Widget
   // eines Moduls ohne Zugriff — die Modulsperre wird bereits serverseitig auf die
   // Widget-Map durchgereicht) hier nicht anbieten.
-  if (!canSeeWidget(id)) return false;
+  if (!targetCanSeeWidget(id, targetPermissions)) return false;
   // Im Solo-Haushalt ist das Familien-Widget kein VERFUEGBARES Widget, kein
   // leer gerendertes. Der Unterschied ist die „Anpassen"-Ablage: ein Renderer,
   // der '' zurueckgibt, verschwindet aus dem Raster, bleibt aber `visible: true`
@@ -186,7 +205,7 @@ export function isWidgetModuleEnabled(id: string) {
   // waere aus der Oberflaeche heraus nicht mehr erreichbar. Hier faellt es aus
   // beiden Listen, so wie ein abgeschaltetes Modul auch.
   if (id === 'family' && isSoloHousehold()) return false;
-  if (id === 'fasting' && !canUseFasting()) return false;
+  if (id === 'fasting' && !targetCanUseFasting(targetPermissions)) return false;
   if (id === 'countdown' && !countdownAvailable) return false;
   if (id === 'weather' && !weatherAvailable) return false;
   return true;

@@ -34,7 +34,7 @@ function renderCustomizeScopeActions({ followsDefault = true, canPublish = false
  * Unter dem Raster beantwortet er dieselbe Frage ("gilt das fuer alle?") vor
  * dem Tipp auf "Fertig", ohne das Bearbeitete wegzuschieben. Sichtbar nur auf
  * schmaler Buehne (dashboard.css) - breit steht er im Kopf. */
-export function renderCustomizeFootnote({ followsDefault = true, canPublish = false, phoneCustomize = false, followsPhoneDefault = true } = {}) {
+export function renderCustomizeFootnote({ followsDefault = true, canPublish = false, phoneCustomize = false, followsPhoneDefault = true, displayTarget = null }: { followsDefault?: boolean; canPublish?: boolean; phoneCustomize?: boolean; followsPhoneDefault?: boolean; displayTarget?: { id: number; name: string } | null } = {}) {
   if (phoneCustomize) {
     // Im Telefon-Anpassen-Modus: eigener Hinweis und "Wie Desktop"-Knopf (#2109).
     const resetBtn = !followsPhoneDefault ? html`
@@ -50,11 +50,13 @@ export function renderCustomizeFootnote({ followsDefault = true, canPublish = fa
       ${resetBtn}
     </section>`;
   }
+  const allowPublish = canPublish && !displayTarget;
   // Ohne Knopf (folgt der Vorgabe, darf sie nicht setzen) keine leere Leiste.
-  const actions = canPublish || !followsDefault ? renderCustomizeScopeActions({ followsDefault, canPublish }) : null;
+  const actions = allowPublish || !followsDefault ? renderCustomizeScopeActions({ followsDefault, canPublish: allowPublish }) : null;
+  const title = displayTarget ? t('dashboard.customizeDisplayTitle', { name: displayTarget.name }) : t('dashboard.customizeTitle');
   return html`
-    <section class="dashboard-customize-footnote" aria-label=${t('dashboard.customizeTitle')}>
-      ${renderCustomizeScopeHint(followsDefault)}
+    <section class="dashboard-customize-footnote" aria-label=${title}>
+      ${renderCustomizeScopeHint(followsDefault, { displayTarget })}
       ${actions ? html`<div class="dashboard-customize-footnote__actions">${actions}</div>` : nothing}
     </section>`;
 }
@@ -66,14 +68,16 @@ export function renderCustomizeFootnote({ followsDefault = true, canPublish = fa
  * aktuelle Stand kommt (die Vorgabe des Haushalts), steht hinter "Mehr dazu" -
  * dasselbe native `<details>` wie die Erklaerungen der Einstellungen
  * (hintFoldHtml, R22 D13). Ohne Vorgabe gibt es nichts aufzuklappen. */
-function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = false } = {}) {
+function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = false, displayTarget = null }: { phoneCustomize?: boolean; displayTarget?: { id: number; name: string } | null } = {}) {
   if (phoneCustomize) return html`<p>${t('dashboard.customizePhoneScopeHint')}</p>`;
+  const lead = displayTarget ? t('dashboard.customizeDisplayScopeHint', { name: displayTarget.name }) : t('dashboard.customizeScopeHint');
+  const state = displayTarget ? t('dashboard.customizeDisplayFollowsDefault') : t('dashboard.customizeFollowsDefault');
   const more = followsDefault ? html`
       <details class="dashboard-customize-scope__more">
         <summary class="dashboard-customize-scope__summary">${t('settings.hintMore')}<i data-lucide="chevron-down" class="dashboard-customize-scope__icon" aria-hidden="true"></i></summary>
-        <p class="dashboard-customize-scope__state">${t('dashboard.customizeFollowsDefault')}</p>
+        <p class="dashboard-customize-scope__state">${state}</p>
       </details>` : nothing;
-  return html`<p class="dashboard-customize-scope__lead">${t('dashboard.customizeScopeHint')}</p>${more}`;
+  return html`<p class="dashboard-customize-scope__lead">${lead}</p>${more}`;
 }
 
 /* DER KOPF DER UEBERSICHT: Datumszeile mit Werkzeugen, darunter der Large
@@ -92,12 +96,14 @@ function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = fa
  * (`.wall__updated`, renderWallSurface). Auf dem Telefon und am Schreibtisch
  * kostete er eine Zeile Kopf fuer eine Frage, die dort niemand stellt: wer die
  * Seite in der Hand hat, laedt sie im Zweifel selbst neu. */
-export function renderDashboardOverview(user: DashboardUser | null, editing = false, weather: WeatherData | null = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean } = {}) {
+export function renderDashboardOverview(user: DashboardUser | null, editing = false, weather: WeatherData | null = null, scope: { followsDefault?: boolean; canPublish?: boolean; offerNew?: boolean; weatherCard?: boolean; phoneCustomize?: boolean; displayTarget?: { id: number; name: string } | null } = {}) {
   // Wer der Vorgabe des Haushalts folgt, hat nichts zurueckzusetzen; wer sie
   // setzen darf, ist Admin (#827).
   // `offerNew: false` im Fehlerzustand: wie der Speed-Dial dort (#634-Kommentar
   // bei initFab) kein Anlegen in Module, deren Daten nicht geladen sind.
-  const { followsDefault = true, canPublish = false, offerNew = true, weatherCard = false, phoneCustomize = false } = scope;
+  const { followsDefault = true, canPublish = false, offerNew = true, weatherCard = false, phoneCustomize = false, displayTarget = null } = scope;
+  const allowPublish = canPublish && !displayTarget;
+  const displayTitle = displayTarget ? t('dashboard.customizeDisplayTitle', { name: displayTarget.name }) : null;
   const dateLabel = mastheadDateLabel();
   // EIN WANDTABLETT BEKOMMT ZWEI KNOEPFE NICHT, WEIL BEIDE NUR SCHEITERN
   // KOENNEN (#1808). "Anpassen" endet in `PUT /preferences`, und ein Display
@@ -109,13 +115,13 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
   // verweigert. Die Suche daneben ist derselbe Fall (`search` steht nicht in
   // DISPLAY_SCOPES); die Seitenleiste laesst sie am Display schon weg
   // (shell/router/app-shell.ts), dieser Kopf tat es nicht. Das Brett eines Tabletts ordnet ein
-  // Administrator ueber die Haushaltsvorgabe: ein Display speichert nie etwas
-  // Eigenes und folgt ihr deshalb immer.
+  // Administrator: ueber die Haushaltsvorgabe oder je Display (#1833). Das
+  // Tablett selbst schreibt nichts davon.
   const onDisplay = user?.access_scope === 'display';
 
   return html`
     <section class="dashboard-overview">
-      <div class="dashboard-overview__header${editing ? ' dashboard-overview__header--editing' : ''}">
+      <div class="dashboard-overview__header${editing ? ' dashboard-overview__header--editing' : ''}${editing && displayTarget ? ' dashboard-overview__header--display' : ''}">
         <span class="dashboard-overview__date">${dateLabel}</span>
         <h2 class="dashboard-overview__title dashboard-overview__title--${greetingPeriod()}">${greeting(user!.display_name)}</h2>
         ${mastheadWeather(weather, { card: weatherCard })}
@@ -127,7 +133,7 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
                2026-08-16). Ein Satz im Anpassen-Modus beantwortet sie im
                richtigen Moment. -->
           <div class="dashboard-customize-scope">
-            ${renderCustomizeScopeHint(followsDefault, { phoneCustomize })}
+            ${renderCustomizeScopeHint(followsDefault, { phoneCustomize, displayTarget })}
           </div>
           <!-- MOBIL EINE ZEILE: [Abbrechen] Titel [Fertig] (R9 M7, iOS-Muster).
                Der Titel ist nur dort sichtbar (dashboard.css); am Desktop steht
@@ -135,9 +141,9 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
                stehen mobil mit dem Reichweiten-Satz als Fussnote unter dem
                Raster (renderCustomizeFootnote) - hier bleiben sie fuer die
                breite Buehne. -->
-          <div class="dashboard-customize-toolbar" role="toolbar" aria-label=${t('dashboard.customizeTitle')}>
-            ${phoneCustomize ? nothing : renderCustomizeScopeActions({ followsDefault, canPublish, id: true })}
-            <span class="dashboard-customize-toolbar__title" aria-hidden="true">${t(phoneCustomize ? 'dashboard.customizePhoneTitle' : 'dashboard.customizeTitle')}</span>
+          <div class="dashboard-customize-toolbar" role="toolbar" aria-label=${displayTitle ?? t('dashboard.customizeTitle')}>
+            ${phoneCustomize ? nothing : renderCustomizeScopeActions({ followsDefault, canPublish: allowPublish, id: true })}
+            <span class="dashboard-customize-toolbar__title" aria-hidden="true">${displayTitle ?? t(phoneCustomize ? 'dashboard.customizePhoneTitle' : 'dashboard.customizeTitle')}</span>
             <button class="btn btn--secondary" id="dashboard-customize-cancel">${t('common.cancel')}</button>
             <button class="btn btn--primary" id="dashboard-customize-save">${t('dashboard.customizeDone')}</button>
           </div>` : nothing}

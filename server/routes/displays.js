@@ -31,6 +31,7 @@ import { householdMemberSql, memberOrderSql, memberPositionSql } from '../servic
 import { resolvePermissions } from '../authorize/index.ts';
 import { DISPLAY_AREA_MODULES } from '../display-scopes.js';
 import { isEnrolled } from '../services/rewards.js';
+import { hasCustomOverview, readDisplayOverview, writeDisplayOverview } from '../settings/registry.ts';
 import { CURRENT_ONBOARDING_VERSION, LEGACY_SESSION_COOKIE, SESSION_COOKIE } from '../auth.js';
 import {
   DISPLAY_COOKIE,
@@ -263,6 +264,7 @@ router.get('/', validateRequest(), (_req, res) => {
     ...row,
     show_screensaver: row.show_screensaver === 1,
     device_settings: parseDisplayDeviceSettings(row.device_settings),
+    has_custom_overview: hasCustomOverview(database, row.id),
     devices: listDisplayDevices(database, row.id),
   }));
   // `area_modules` steht NEBEN der Liste, nicht in jedem Eintrag: es ist eine
@@ -353,14 +355,67 @@ router.patch('/:id', validateRequest(), (req, res) => {
   return res.json({ data });
 });
 
+/** @param {any} database @param {number} id */
+function loadDisplayRow(database, id) {
+  return database.prepare(`
+    SELECT u.id, u.display_name, u.role, u.family_role
+      FROM users u
+      JOIN display_accounts da ON da.user_id = u.id
+     WHERE u.id = ?
+  `).get(id);
+}
+
+/** @param {any} database @param {any} row */
+function displayOverviewPayload(database, row) {
+  return {
+    id: row.id,
+    display_name: row.display_name,
+    ...readDisplayOverview(database, row.id),
+    permissions: resolvePermissions(database, row, { isDisplay: true }),
+  };
+}
+
+/**
+ * Read a paired display's effective overview arrangement and the permissions
+ * used to decide which tiles it may display (#1833).
+ */
+router.get('/:id/overview', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id.', code: 400 });
+  const database = db.get();
+  const row = loadDisplayRow(database, id);
+  if (!row) return res.status(404).json({ error: 'Display not found.', code: 404, reason: 'displays_display_not_found' });
+  return res.json({ data: displayOverviewPayload(database, row) });
+});
+
+/**
+ * Save or reset a paired display's own overview arrangement (#1833).
+ * Accepts `{ dashboard_widgets?, dashboard_today_glance? }`; `null` removes
+ * the per-display key so the display follows the household default again.
+ */
+router.put('/:id/overview', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id.', code: 400 });
+  const database = db.get();
+  const row = loadDisplayRow(database, id);
+  if (!row) return res.status(404).json({ error: 'Display not found.', code: 404, reason: 'displays_display_not_found' });
+  const refusal = withTx(database, () => writeDisplayOverview(database, id, req.body || {}));
+  if (refusal?.kind === 'invalid') return res.status(400).json({ error: refusal.message, code: 400 });
+  return res.json({ data: displayOverviewPayload(database, row) });
+});
+
 /** Ein Display samt Geraeten entfernen. Die users-Zeile geht mit; die
  *  Nebentabellen haengen per ON DELETE CASCADE daran. */
 router.delete('/:id', validateRequest(), (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id.', code: 400 });
-  const row = db.get().prepare('SELECT 1 FROM display_accounts WHERE user_id = ?').get(id);
+  const database = db.get();
+  const row = database.prepare('SELECT 1 FROM display_accounts WHERE user_id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Display not found.', code: 404, reason: 'displays_display_not_found' });
-  db.get().prepare('DELETE FROM users WHERE id = ?').run(id);
+  withTx(database, () => {
+    database.prepare("DELETE FROM sync_config WHERE key LIKE '%:user:' || ?").run(String(id));
+    database.prepare('DELETE FROM users WHERE id = ?').run(id);
+  });
   return res.json({ data: { id, deleted: true } });
 });
 

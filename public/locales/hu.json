@@ -482,7 +482,14 @@
         "todayTimelineNext": "következik",
         "todayAlsoTitle": "Ma még",
         "todayNothingPlanned": "Még nincs semmi tervezve",
-        "todayNothingPlannedSub": "A mai időpontok, feladatok és étkezések itt jelennek meg."
+        "todayNothingPlannedSub": "A mai időpontok, feladatok és étkezések itt jelennek meg.",
+        "customizeDisplayTitle": "Elrendezés ehhez: {{name}}",
+        "customizeDisplayScopeHint": "Csak erre vonatkozik: \"{{name}}\". A csempék a saját adataiddal jelennek meg előnézetben; a táblagép csak azt mutatja, amit olvashat.",
+        "customizeDisplayFollowsDefault": "Ez a táblagép jelenleg a háztartás alapértelmezését követi.",
+        "customizeDisplaySaved": "\"{{name}}\" elrendezése mentve.",
+        "customizeDisplayResetConfirm": "Visszaállítod \"{{name}}\" elrendezését a háztartás alapértelmezésére?",
+        "customizeDisplayResetDetail": "A saját elrendezése törlődik. Ez a táblagép újra a háztartás alapértelmezését követi - a későbbi módosításokkal együtt.",
+        "customizeDisplayResetDone": "\"{{name}}\" újra a háztartás alapértelmezését követi."
     },
     "tasks": {
         "saveAsTemplate": "Mentés sablonként",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Saját nézetek, a ciklus és a megelőzési típusok.",
         "displaysTitle": "Fali táblagépek",
         "displaysLead": "A fali táblagép saját fiókot kap, amelyet csak ez az eszköz használhat. Nem családtag, nem jelentkezik be, és csak azt látja, ami a háztartás számára látható.",
-        "displaysMore": "Az áttekintése a háztartás alapértelmezését követi, ha pedig nincs beállítva, a szokásos elrendezést. A fali mód nem ezt követi: mindig az órát, a napi programot, azt, hogy ma kin a sor, és az időjárást mutatja.",
+        "displaysMore": "Alapértelmezés szerint az áttekintése a háztartás alapértelmezését követi, ha pedig nincs beállítva, a szokásos elrendezést. Az alábbi kártyájáról minden fali táblagéphez saját elrendezést állíthatsz be. A fali mód nem ezt követi: mindig az órát, a napi programot, azt, hogy ma kin a sor, és az időjárást mutatja.",
         "hintMore": "Bővebben",
         "weatherHouseholdLinkHint": "Adminként te állítod be a háztartás helyét.",
         "wallDisplaysLinkHint": "A csak fali kijelzőként használt táblagép saját fiókot kap bejelentkezés nélkül.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "„{{app}}” visszavonva.",
             "childOwn": "A gyermekeknek ehhez saját engedély kell. Amit a szerep megenged, az nem számít.",
             "childRole": "Gyermekeknél a szerep itt nem számít. Engedélyezd minden gyermeknek külön a „Tag szerint” nézetben."
-        }
+        },
+        "displayOverviewLabel": "Áttekintés",
+        "displayOverviewDefault": "A háztartás alapértelmezését követi",
+        "displayOverviewCustom": "Saját elrendezéssel rendelkezik",
+        "displayOverviewCustomize": "Testreszabás"
     },
     "login": {
         "tagline": "Üdv újra! Az otthon ügyei egy helyen.",

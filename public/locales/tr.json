@@ -482,7 +482,14 @@
         "todayTimelineNext": "sıradaki",
         "todayAlsoTitle": "Bugün ayrıca",
         "todayNothingPlanned": "Henüz bir şey planlanmadı",
-        "todayNothingPlannedSub": "Bugünün randevuları, görevleri ve öğünleri burada görünecek."
+        "todayNothingPlannedSub": "Bugünün randevuları, görevleri ve öğünleri burada görünecek.",
+        "customizeDisplayTitle": "{{name}} için düzen",
+        "customizeDisplayScopeHint": "Yalnızca \"{{name}}\" için geçerlidir. Kartlar kendi verilerinizle önizlenir; tablet yalnızca okuyabildiği öğeleri gösterir.",
+        "customizeDisplayFollowsDefault": "Bu tablet şu anda hane varsayılanını izliyor.",
+        "customizeDisplaySaved": "\"{{name}}\" düzeni kaydedildi.",
+        "customizeDisplayResetConfirm": "\"{{name}}\" hane varsayılanına sıfırlansın mı?",
+        "customizeDisplayResetDetail": "Kendi düzeni silinir. Bu tablet sonraki değişiklikler de dahil olmak üzere yeniden hane varsayılanını izler.",
+        "customizeDisplayResetDone": "\"{{name}}\" yeniden hane varsayılanını izliyor."
     },
     "tasks": {
         "saveAsTemplate": "Şablon olarak kaydet",
@@ -3722,7 +3729,7 @@
         "sheetHealthDescription": "Kendi görünümlerin, döngü ve önleme türleri.",
         "displaysTitle": "Duvar tabletleri",
         "displaysLead": "Duvar tableti, yalnızca bu cihazın kullanabileceği kendi hesabını alır. Aile üyesi değildir, oturum açmaz ve yalnızca ev halkına görünen şeyleri görür.",
-        "displaysMore": "Genel bakışı hane varsayılanını, ayarlanmamışsa standart düzeni izler. Duvar modu bunu izlemez: her zaman saati, günün programını, bugün kimin sırası olduğunu ve hava durumunu gösterir.",
+        "displaysMore": "Varsayılan olarak genel bakışı hane varsayılanını, ayarlanmamışsa standart düzeni izler. Aşağıdaki karttan her duvar tabletine kendi düzenini verebilirsiniz. Duvar modu bunu izlemez: her zaman saati, günün programını, bugün kimin sırası olduğunu ve hava durumunu gösterir.",
         "hintMore": "Daha fazla bilgi",
         "weatherHouseholdLinkHint": "Yönetici olarak hane konumunu sen belirlersin.",
         "wallDisplaysLinkHint": "Yalnızca duvar ekranı olarak kullanılan bir tablet, oturum açmadan kendi hesabını alır.",
@@ -4030,7 +4037,11 @@
             "clientRevokeDone": "“{{app}}” iptal edildi.",
             "childOwn": "Çocukların bunun için kendi iznine ihtiyacı vardır. Rolün izin verdikleri sayılmaz.",
             "childRole": "Çocuklarda rol burada sayılmaz. “Üyeye göre” altında her çocuk için ayrı izin ver."
-        }
+        },
+        "displayOverviewLabel": "Genel bakış",
+        "displayOverviewDefault": "Hane varsayılanını izliyor",
+        "displayOverviewCustom": "Kendi düzeni var",
+        "displayOverviewCustomize": "Özelleştir"
     },
     "login": {
         "tagline": "Tekrar hoş geldin. Evin tek bir yerde.",
