@@ -807,9 +807,16 @@ test('4c: every window answers a tap on a push message, and one without a sessio
 
 /**
  * Scrolls the open page down, presses its own entry in the sidebar and tells whether the page stayed.
+ * The page gets room below it: how long it is depends on the visits of the current month, and in
+ * the first days of a month there was nothing to scroll.
  * @param {Awaited<ReturnType<typeof openRouterApp>>} tab
  */
 async function pressOwnEntry(tab) {
+  await tab.page.evaluate(() => {
+    const room = document.createElement('div');
+    room.style.height = '1000px';
+    document.querySelector('main#main-content')?.append(room);
+  });
   await tab.page.evaluate('window.__page = document.querySelector("main#main-content").firstElementChild; document.querySelector("main#main-content").scrollTop = 120; undefined');
   assert.ok(Number(await tab.page.evaluate('document.querySelector("main#main-content").scrollTop')) > 60, 'scrolled down');
   await tab.page.click('.nav-sidebar [data-route="/housekeeping"]');
