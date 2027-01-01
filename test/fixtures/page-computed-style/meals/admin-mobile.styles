@@ -34,7 +34,7 @@ main#component-root.has-kitchen-tabs
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+      background-color: rgba(108, 58, 237, 0.12)
       pointer-events: none
       user-select: none
     span.module-seal.module-seal--head
@@ -99,7 +99,7 @@ main#component-root.has-kitchen-tabs
       row-gap: 4px
       column-gap: 4px
       user-select: none
-      color: color(srgb 0.330588 0.19098 0.677647)
+      color: rgb(84, 49, 173)
       font-size: 14px
       font-weight: 600
       line-height: 20.58px
@@ -170,7 +170,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -220,7 +220,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -269,7 +269,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -5115,7 +5115,7 @@ main#component-root.has-kitchen-tabs
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center

@@ -22,7 +22,7 @@ body
     padding-left: 16px
     border-bottom-width: 1px
     border-bottom-style: solid
-    border-bottom-color: color(srgb 0.658824 0.364706 0 / 0.5)
+    border-bottom-color: rgba(168, 93, 0, 0.5)
     background-color: rgb(255, 240, 217)
     align-items: center
     row-gap: 8px
@@ -304,15 +304,15 @@ body
           border-right-style: solid
           border-bottom-style: solid
           border-left-style: solid
-          border-top-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-right-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-bottom-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-left-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
+          border-top-color: rgba(108, 58, 237, 0.18)
+          border-right-color: rgba(108, 58, 237, 0.18)
+          border-bottom-color: rgba(108, 58, 237, 0.18)
+          border-left-color: rgba(108, 58, 237, 0.18)
           border-top-left-radius: 10px
           border-top-right-radius: 10px
           border-bottom-right-radius: 10px
           border-bottom-left-radius: 10px
-          background-color: color(srgb 0.794993 0.7262 0.955388 / 0.710902)
+          background-color: rgba(203, 185, 244, 0.711)
           box-shadow: rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.06) 0px 2px 10px 0px
           backdrop-filter: blur(6px) saturate(1.5)
           pointer-events: none
@@ -384,7 +384,7 @@ body
                 min-height: auto
                 flex-shrink: 0
                 user-select: none
-                fill: color(srgb 0.423529 0.227451 0.929412 / 0.3)
+                fill: rgba(108, 58, 237, 0.3)
                 stroke: rgb(108, 58, 237)
                 stroke-width: 1.5px
                 rect
@@ -409,7 +409,7 @@ body
             overflow-y: hidden
             text-overflow: ellipsis
             user-select: none
-            color: color(srgb 0.330588 0.19098 0.677647)
+            color: rgb(84, 49, 173)
             line-height: 16.8px
             white-space: nowrap
       a.nav-item.nav-item--pinned-end
@@ -453,15 +453,15 @@ body
           border-right-style: solid
           border-bottom-style: solid
           border-left-style: solid
-          border-top-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-right-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-bottom-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
-          border-left-color: color(srgb 0.423529 0.227451 0.929412 / 0.18)
+          border-top-color: rgba(108, 58, 237, 0.18)
+          border-right-color: rgba(108, 58, 237, 0.18)
+          border-bottom-color: rgba(108, 58, 237, 0.18)
+          border-left-color: rgba(108, 58, 237, 0.18)
           border-top-left-radius: 10px
           border-top-right-radius: 10px
           border-bottom-right-radius: 10px
           border-bottom-left-radius: 10px
-          background-color: color(srgb 0.794993 0.7262 0.955388 / 0.710902)
+          background-color: rgba(203, 185, 244, 0.711)
           box-shadow: rgba(255, 255, 255, 0.18) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.06) 0px 2px 10px 0px
           opacity: 0
           backdrop-filter: blur(6px) saturate(1.5)
@@ -484,7 +484,7 @@ body
             border-top-right-radius: 10px
             border-bottom-right-radius: 10px
             border-bottom-left-radius: 10px
-            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+            background-color: rgba(29, 27, 23, 0.08)
             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
             flex-shrink: 0
             justify-content: center
@@ -2379,7 +2379,7 @@ body
                 max-width: 100%
                 flex-shrink: 0
                 user-select: none
-                fill: color(srgb 0.423529 0.227451 0.929412 / 0.3)
+                fill: rgba(108, 58, 237, 0.3)
                 stroke: rgb(108, 58, 237)
                 stroke-width: 1.5px
                 rect
@@ -2402,7 +2402,7 @@ body
             overflow-y: hidden
             text-overflow: ellipsis
             user-select: none
-            color: color(srgb 0.330588 0.19098 0.677647)
+            color: rgb(84, 49, 173)
             font-size: 12px
             font-weight: 600
             line-height: 13.2px
@@ -2496,7 +2496,7 @@ body
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+        background-color: rgba(108, 58, 237, 0.16)
         opacity: 0
         user-select: none
         ::before content: ""
@@ -2900,7 +2900,7 @@ body
       padding-right: 24px
       padding-bottom: 24px
       padding-left: 24px
-      background-color: color(srgb 0.100793 0.0541297 0.221185 / 0.336157)
+      background-color: rgba(26, 14, 56, 0.336)
       opacity: 0
       backdrop-filter: blur(6px) saturate(1.2)
       flex-direction: column

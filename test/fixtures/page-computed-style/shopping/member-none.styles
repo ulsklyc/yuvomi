@@ -34,7 +34,7 @@ main#component-root.has-kitchen-tabs
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+      background-color: rgba(108, 58, 237, 0.12)
       pointer-events: none
       user-select: none
     span.module-seal.module-seal--head
@@ -128,7 +128,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -177,7 +177,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -202,7 +202,7 @@ main#component-root.has-kitchen-tabs
       row-gap: 4px
       column-gap: 4px
       user-select: none
-      color: color(srgb 0.330588 0.19098 0.677647)
+      color: rgb(84, 49, 173)
       font-size: 14px
       font-weight: 600
       line-height: 20.58px
@@ -274,7 +274,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -417,8 +417,8 @@ main#component-root.has-kitchen-tabs
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.760784 0.254902 0.0470588 / 0.16)
-          color: color(srgb 0.786275 0.521569 0.392157)
+          background-color: rgba(194, 65, 12, 0.16)
+          color: rgb(201, 133, 100)
           font-style: italic
         h2.empty-state__title
           box-sizing: border-box

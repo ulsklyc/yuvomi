@@ -2899,7 +2899,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -3011,7 +3011,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -3355,7 +3355,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -3686,7 +3686,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -4019,7 +4019,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -4352,7 +4352,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -4708,7 +4708,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -5524,7 +5524,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -5855,7 +5855,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -6188,7 +6188,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -6523,7 +6523,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -6847,7 +6847,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -6955,7 +6955,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -7289,7 +7289,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -7628,7 +7628,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center
@@ -7990,7 +7990,7 @@ main#component-root
                             border-top-right-radius: 12px
                             border-bottom-right-radius: 12px
                             border-bottom-left-radius: 12px
-                            background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                            background-color: rgba(29, 27, 23, 0.08)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
                             align-items: center
                             justify-items: center

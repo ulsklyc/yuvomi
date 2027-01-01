@@ -40,8 +40,8 @@ main#component-root
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.0823529 0.498039 0.239216 / 0.16)
-        color: color(srgb 0.447059 0.643137 0.488235)
+        background-color: rgba(21, 127, 61, 0.16)
+        color: rgb(114, 164, 124)
         font-style: italic
       h2.empty-state__title
         box-sizing: border-box

@@ -94,7 +94,7 @@ main#component-root
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          background-color: rgba(108, 58, 237, 0.12)
           pointer-events: none
           user-select: none
         button.housekeeping-tab.sub-tab
@@ -243,7 +243,7 @@ main#component-root
           row-gap: 4px
           column-gap: 4px
           user-select: none
-          color: color(srgb 0.330588 0.19098 0.677647)
+          color: rgb(84, 49, 173)
           font-size: 14px
           font-weight: 600
           line-height: 20.58px
@@ -484,7 +484,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center
@@ -3058,7 +3058,7 @@ dialog#shared-modal-overlay.modal-overlay
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.379294 0.206275 0.823059)
+        background-color: rgb(97, 53, 210)
         box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
         justify-content: center
         align-items: center

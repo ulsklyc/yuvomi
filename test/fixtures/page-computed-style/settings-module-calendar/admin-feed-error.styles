@@ -4042,7 +4042,7 @@ main#component-root
                             border-top-right-radius: 9999px
                             border-bottom-right-radius: 9999px
                             border-bottom-left-radius: 9999px
-                            background-color: color(srgb 0.379294 0.206275 0.823059)
+                            background-color: rgb(97, 53, 210)
                             box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                             justify-content: center
                             align-items: center
@@ -5287,7 +5287,7 @@ main#component-root
                           border-top-right-radius: 9999px
                           border-bottom-right-radius: 9999px
                           border-bottom-left-radius: 9999px
-                          background-color: color(srgb 0.379294 0.206275 0.823059)
+                          background-color: rgb(97, 53, 210)
                           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                           justify-content: center
                           align-items: center
@@ -6067,7 +6067,7 @@ main#component-root
                             align-items: center
                             row-gap: 4px
                             column-gap: 4px
-                            color: color(srgb 0.316863 0.339216 0.359216)
+                            color: rgb(81, 87, 92)
                             font-size: 14px
                             font-weight: 500
                             line-height: 20.58px
@@ -8497,7 +8497,7 @@ main#component-root
                           border-top-right-radius: 9999px
                           border-bottom-right-radius: 9999px
                           border-bottom-left-radius: 9999px
-                          background-color: color(srgb 0.379294 0.206275 0.823059)
+                          background-color: rgb(97, 53, 210)
                           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                           justify-content: center
                           align-items: center

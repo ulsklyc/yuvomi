@@ -377,7 +377,7 @@ main#component-root
             border-top-right-radius: 9999px
             border-bottom-right-radius: 9999px
             border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+            background-color: rgba(108, 58, 237, 0.12)
             font-size: 12px
             font-variant-numeric: tabular-nums
             line-height: 17.64px
@@ -740,8 +740,8 @@ main#component-root
             border-top-right-radius: 9999px
             border-bottom-right-radius: 9999px
             border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
-            color: color(srgb 0.435294 0.62549 0.584314)
+            background-color: rgba(15, 118, 110, 0.16)
+            color: rgb(111, 159, 149)
             font-style: italic
           h2.empty-state__title
             box-sizing: border-box

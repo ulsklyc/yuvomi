@@ -1348,7 +1348,7 @@ main#component-root
                 padding-right: 12px
                 padding-bottom: 8px
                 padding-left: 12px
-                background-color: color(srgb 0.954353 0.894118 0.944)
+                background-color: rgb(243, 228, 241)
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
@@ -1542,8 +1542,8 @@ main#component-root
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.619608 0.117647 0.533333 / 0.16)
-              color: color(srgb 0.715686 0.452941 0.635294)
+              background-color: rgba(158, 30, 136, 0.16)
+              color: rgb(182, 115, 162)
               font-style: italic
             h2.empty-state__title
               box-sizing: border-box
@@ -4886,7 +4886,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center

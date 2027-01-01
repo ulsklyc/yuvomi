@@ -427,7 +427,7 @@ main#component-root
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          background-color: rgba(108, 58, 237, 0.12)
           pointer-events: none
           user-select: none
         button.sub-tab.sub-tab--active
@@ -456,7 +456,7 @@ main#component-root
           row-gap: 4px
           column-gap: 4px
           user-select: none
-          color: color(srgb 0.330588 0.19098 0.677647)
+          color: rgb(84, 49, 173)
           font-size: 14px
           font-weight: 600
           line-height: 20.58px
@@ -543,7 +543,7 @@ main#component-root
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          background-color: rgba(108, 58, 237, 0.12)
           pointer-events: none
           user-select: none
         button#budget-tab-budget.sub-tab
@@ -612,7 +612,7 @@ main#component-root
           row-gap: 4px
           column-gap: 4px
           user-select: none
-          color: color(srgb 0.330588 0.19098 0.677647)
+          color: rgb(84, 49, 173)
           font-size: 14px
           font-weight: 600
           line-height: 20.58px
@@ -1056,15 +1056,15 @@ main#component-root
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
-                  border-right-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
-                  border-bottom-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
-                  border-left-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
+                  border-top-color: rgba(37, 99, 235, 0.5)
+                  border-right-color: rgba(37, 99, 235, 0.5)
+                  border-bottom-color: rgba(37, 99, 235, 0.5)
+                  border-left-color: rgba(37, 99, 235, 0.5)
                   border-top-left-radius: 12px
                   border-top-right-radius: 12px
                   border-bottom-right-radius: 12px
                   border-bottom-left-radius: 12px
-                  background-color: color(srgb 0.145098 0.388235 0.921569 / 0.16)
+                  background-color: rgba(37, 99, 235, 0.16)
                   overflow-x: hidden
                   overflow-y: hidden
                   flex-shrink: 0
@@ -1293,15 +1293,15 @@ main#component-root
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.858824 0.152941 0.466667 / 0.5)
-                  border-right-color: color(srgb 0.858824 0.152941 0.466667 / 0.5)
-                  border-bottom-color: color(srgb 0.858824 0.152941 0.466667 / 0.5)
-                  border-left-color: color(srgb 0.858824 0.152941 0.466667 / 0.5)
+                  border-top-color: rgba(219, 39, 119, 0.5)
+                  border-right-color: rgba(219, 39, 119, 0.5)
+                  border-bottom-color: rgba(219, 39, 119, 0.5)
+                  border-left-color: rgba(219, 39, 119, 0.5)
                   border-top-left-radius: 12px
                   border-top-right-radius: 12px
                   border-bottom-right-radius: 12px
                   border-bottom-left-radius: 12px
-                  background-color: color(srgb 0.858824 0.152941 0.466667 / 0.16)
+                  background-color: rgba(219, 39, 119, 0.16)
                   overflow-x: hidden
                   overflow-y: hidden
                   flex-shrink: 0
@@ -1542,15 +1542,15 @@ main#component-root
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
-                  border-right-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
-                  border-bottom-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
-                  border-left-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-top-color: rgba(15, 118, 110, 0.5)
+                  border-right-color: rgba(15, 118, 110, 0.5)
+                  border-bottom-color: rgba(15, 118, 110, 0.5)
+                  border-left-color: rgba(15, 118, 110, 0.5)
                   border-top-left-radius: 12px
                   border-top-right-radius: 12px
                   border-bottom-right-radius: 12px
                   border-bottom-left-radius: 12px
-                  background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
+                  background-color: rgba(15, 118, 110, 0.16)
                   overflow-x: hidden
                   overflow-y: hidden
                   flex-shrink: 0
@@ -1755,7 +1755,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center

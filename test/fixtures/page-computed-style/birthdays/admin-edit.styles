@@ -573,7 +573,7 @@ main#component-root
                   padding-right: 12px
                   padding-bottom: 8px
                   padding-left: 12px
-                  background-color: color(srgb 0.976941 0.899765 0.926588)
+                  background-color: rgb(249, 229, 236)
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
@@ -5636,8 +5636,8 @@ main#component-root
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
                   border-bottom-left-radius: 9999px
-                  background-color: color(srgb 0.807843 0.164706 0.388235 / 0.16)
-                  color: color(srgb 0.809804 0.476471 0.562745)
+                  background-color: rgba(206, 42, 99, 0.16)
+                  color: rgb(207, 122, 143)
                   font-style: italic
                 h2.empty-state__title
                   box-sizing: border-box
@@ -5982,7 +5982,7 @@ main#component-root
                     border-top-right-radius: 9999px
                     border-bottom-right-radius: 9999px
                     border-bottom-left-radius: 9999px
-                    background-color: color(srgb 0.379294 0.206275 0.823059)
+                    background-color: rgb(97, 53, 210)
                     box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
                     flex-shrink: 0
                     justify-content: center
@@ -6029,7 +6029,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center
@@ -6102,7 +6102,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
   div.modal-overlay__scrim
     position: absolute
     box-sizing: border-box
-    background-color: color(srgb 0 0 0 / 0.1)
+    background-color: rgba(0, 0, 0, 0.1)
     pointer-events: none
     user-select: text
   div.modal-panel
@@ -6273,7 +6273,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 border-top-right-radius: 9999px
                 border-bottom-right-radius: 9999px
                 border-bottom-left-radius: 9999px
-                background-color: color(srgb 0.969255 0.866353 0.902118)
+                background-color: rgb(247, 221, 230)
                 overflow-x: hidden
                 overflow-y: hidden
                 justify-content: center
@@ -6287,7 +6287,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                   min-width: auto
                   min-height: auto
                   user-select: text
-                  color: color(srgb 0.599608 0.147059 0.298824)
+                  color: rgb(153, 38, 76)
                   font-size: 20px
                   font-weight: 700
                   line-height: 29.4px
@@ -8546,7 +8546,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
           border-top-right-radius: 9999px
           border-bottom-right-radius: 9999px
           border-bottom-left-radius: 9999px
-          background-color: color(srgb 0.379294 0.206275 0.823059)
+          background-color: rgb(97, 53, 210)
           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
           justify-content: center
           align-items: center

@@ -34,7 +34,7 @@ main#component-root.has-kitchen-tabs
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+      background-color: rgba(108, 58, 237, 0.12)
       pointer-events: none
       user-select: none
     span.module-seal.module-seal--head
@@ -128,7 +128,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -177,7 +177,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -227,7 +227,7 @@ main#component-root.has-kitchen-tabs
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        background-color: rgba(29, 27, 23, 0.15)
         justify-content: center
         align-items: center
         user-select: none
@@ -252,7 +252,7 @@ main#component-root.has-kitchen-tabs
       row-gap: 4px
       column-gap: 4px
       user-select: none
-      color: color(srgb 0.330588 0.19098 0.677647)
+      color: rgb(84, 49, 173)
       font-size: 14px
       font-weight: 600
       line-height: 20.58px
@@ -605,20 +605,20 @@ main#component-root.has-kitchen-tabs
             border-right-style: solid
             border-bottom-style: solid
             border-left-style: solid
-            border-top-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-right-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-bottom-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
-            border-left-color: color(srgb 0.760784 0.254902 0.0470588 / 0.5)
+            border-top-color: rgba(194, 65, 12, 0.5)
+            border-right-color: rgba(194, 65, 12, 0.5)
+            border-bottom-color: rgba(194, 65, 12, 0.5)
+            border-left-color: rgba(194, 65, 12, 0.5)
             border-top-left-radius: 9999px
             border-top-right-radius: 9999px
             border-bottom-right-radius: 9999px
             border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.760784 0.254902 0.0470588 / 0.12)
+            background-color: rgba(194, 65, 12, 0.12)
             flex-shrink: 0
             align-items: center
             row-gap: 4px
             column-gap: 4px
-            color: color(srgb 0.566667 0.210196 0.06)
+            color: rgb(145, 54, 15)
             font-size: 14px
             font-weight: 500
             line-height: 20.58px
@@ -698,7 +698,7 @@ main#component-root.has-kitchen-tabs
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+              background-color: rgba(99, 97, 91, 0.12)
               font-size: 12px
               font-variant-numeric: tabular-nums
               line-height: 17.64px
@@ -762,7 +762,7 @@ main#component-root.has-kitchen-tabs
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+              background-color: rgba(99, 97, 91, 0.12)
               font-size: 12px
               font-variant-numeric: tabular-nums
               line-height: 17.64px
@@ -826,7 +826,7 @@ main#component-root.has-kitchen-tabs
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+              background-color: rgba(99, 97, 91, 0.12)
               font-size: 12px
               font-variant-numeric: tabular-nums
               line-height: 17.64px
@@ -890,7 +890,7 @@ main#component-root.has-kitchen-tabs
               border-top-right-radius: 9999px
               border-bottom-right-radius: 9999px
               border-bottom-left-radius: 9999px
-              background-color: color(srgb 0.388235 0.380392 0.356863 / 0.12)
+              background-color: rgba(99, 97, 91, 0.12)
               font-size: 12px
               font-variant-numeric: tabular-nums
               line-height: 17.64px
@@ -4955,7 +4955,7 @@ main#component-root.has-kitchen-tabs
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center
@@ -6449,7 +6449,7 @@ dialog#shared-modal-overlay.modal-overlay
         border-top-right-radius: 9999px
         border-bottom-right-radius: 9999px
         border-bottom-left-radius: 9999px
-        background-color: color(srgb 0.379294 0.206275 0.823059)
+        background-color: rgb(97, 53, 210)
         box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
         justify-content: center
         align-items: center

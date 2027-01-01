@@ -426,19 +426,19 @@ main#component-root
             border-right-style: solid
             border-bottom-style: solid
             border-left-style: solid
-            border-top-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-            border-right-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-            border-bottom-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-            border-left-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
+            border-top-color: rgba(66, 88, 126, 0.5)
+            border-right-color: rgba(66, 88, 126, 0.5)
+            border-bottom-color: rgba(66, 88, 126, 0.5)
+            border-left-color: rgba(66, 88, 126, 0.5)
             border-top-left-radius: 9999px
             border-top-right-radius: 9999px
             border-bottom-right-radius: 9999px
             border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.258824 0.345098 0.494118 / 0.12)
+            background-color: rgba(66, 88, 126, 0.12)
             align-items: center
             row-gap: 4px
             column-gap: 4px
-            color: color(srgb 0.215294 0.273333 0.372941)
+            color: rgb(55, 70, 95)
             font-size: 14px
             font-weight: 500
             line-height: 20.58px
@@ -599,19 +599,19 @@ main#component-root
             border-right-style: solid
             border-bottom-style: solid
             border-left-style: solid
-            border-top-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-            border-right-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-            border-bottom-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
-            border-left-color: color(srgb 0.258824 0.345098 0.494118 / 0.5)
+            border-top-color: rgba(66, 88, 126, 0.5)
+            border-right-color: rgba(66, 88, 126, 0.5)
+            border-bottom-color: rgba(66, 88, 126, 0.5)
+            border-left-color: rgba(66, 88, 126, 0.5)
             border-top-left-radius: 9999px
             border-top-right-radius: 9999px
             border-bottom-right-radius: 9999px
             border-bottom-left-radius: 9999px
-            background-color: color(srgb 0.258824 0.345098 0.494118 / 0.12)
+            background-color: rgba(66, 88, 126, 0.12)
             align-items: center
             row-gap: 4px
             column-gap: 4px
-            color: color(srgb 0.215294 0.273333 0.372941)
+            color: rgb(55, 70, 95)
             font-size: 14px
             font-weight: 500
             line-height: 20.58px
@@ -693,7 +693,7 @@ main#component-root
           border-top-right-radius: 16px
           border-bottom-right-radius: 16px
           border-bottom-left-radius: 16px
-          background-color: color(srgb 0.971765 0.979294 0.964235)
+          background-color: rgb(248, 250, 246)
           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
           cursor: pointer
           button.note-card__open
@@ -812,10 +812,10 @@ main#component-root
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-right-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-bottom-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-left-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
+                  border-top-color: rgba(29, 27, 23, 0.5)
+                  border-right-color: rgba(29, 27, 23, 0.5)
+                  border-bottom-color: rgba(29, 27, 23, 0.5)
+                  border-left-color: rgba(29, 27, 23, 0.5)
                   border-top-left-radius: 9999px
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
@@ -1154,7 +1154,7 @@ main#component-root
           border-top-right-radius: 16px
           border-bottom-right-radius: 16px
           border-bottom-left-radius: 16px
-          background-color: color(srgb 0.966745 0.975529 0.983059)
+          background-color: rgb(247, 249, 251)
           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
           cursor: pointer
           button.note-card__open
@@ -1225,10 +1225,10 @@ main#component-root
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-right-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-bottom-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-left-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
+                  border-top-color: rgba(29, 27, 23, 0.5)
+                  border-right-color: rgba(29, 27, 23, 0.5)
+                  border-bottom-color: rgba(29, 27, 23, 0.5)
+                  border-left-color: rgba(29, 27, 23, 0.5)
                   border-top-left-radius: 9999px
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
@@ -1377,7 +1377,7 @@ main#component-root
           border-top-right-radius: 16px
           border-bottom-right-radius: 16px
           border-bottom-left-radius: 16px
-          background-color: color(srgb 0.987451 0.971137 0.961725)
+          background-color: rgb(252, 248, 245)
           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
           cursor: pointer
           button.note-card__open
@@ -1703,7 +1703,7 @@ main#component-root
           border-top-right-radius: 16px
           border-bottom-right-radius: 16px
           border-bottom-left-radius: 16px
-          background-color: color(srgb 0.99749 0.996863 0.99498)
+          background-color: rgb(254, 254, 254)
           box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
           cursor: pointer
           button.note-card__open
@@ -1974,7 +1974,7 @@ main#component-root
       border-top-right-radius: 9999px
       border-bottom-right-radius: 9999px
       border-bottom-left-radius: 9999px
-      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      background-color: rgba(108, 58, 237, 0.78)
       box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
       backdrop-filter: blur(20px) saturate(2)
       justify-content: center
@@ -2202,7 +2202,7 @@ dialog#shared-modal-overlay.modal-overlay
           padding-right: 16px
           padding-bottom: 16px
           padding-left: 16px
-          background-color: color(srgb 0.792157 0.847059 0.894118 / 0.16)
+          background-color: rgba(202, 216, 228, 0.16)
           user-select: text
           p.form-hint.note-read__owner
             box-sizing: border-box
@@ -2248,10 +2248,10 @@ dialog#shared-modal-overlay.modal-overlay
                   border-right-style: solid
                   border-bottom-style: solid
                   border-left-style: solid
-                  border-top-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-right-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-bottom-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
-                  border-left-color: color(srgb 0.113725 0.105882 0.0901961 / 0.5)
+                  border-top-color: rgba(29, 27, 23, 0.5)
+                  border-right-color: rgba(29, 27, 23, 0.5)
+                  border-bottom-color: rgba(29, 27, 23, 0.5)
+                  border-left-color: rgba(29, 27, 23, 0.5)
                   border-top-left-radius: 9999px
                   border-top-right-radius: 9999px
                   border-bottom-right-radius: 9999px
