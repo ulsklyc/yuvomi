@@ -7651,7 +7651,13 @@
         "errorEntryGone": "此条目已不存在。",
         "overviewPeopleCount": "比较成员 ({{count}})",
         "addPlan": "添加排班周期",
-        "freeDaysCount": "休息日：{{count}}"
+        "freeDaysCount": "休息日：{{count}}",
+        "adjustDay": "调整当天",
+        "overrideEntries": "当天的班次",
+        "addOverrideEntry": "添加班次",
+        "removeOverrideEntry": "移除班次",
+        "overrideFreeDayHint": "没有班次 - 当天将标记为休息。",
+        "overrideTimesPaired": "请同时填写开始和结束时间，或两者都留空。"
     },
     "pairDisplay": {
         "title": "配对平板",

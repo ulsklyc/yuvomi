@@ -8039,7 +8039,13 @@
         "errorEntryGone": "Цього запису більше немає.",
         "overviewPeopleCount": "Порівняти людей ({{count}})",
         "addPlan": "Додати цикл змін",
-        "freeDaysCount": "Вихідні: {{count}}"
+        "freeDaysCount": "Вихідні: {{count}}",
+        "adjustDay": "Налаштувати день",
+        "overrideEntries": "Зміни на цей день",
+        "addOverrideEntry": "Додати зміну",
+        "removeOverrideEntry": "Видалити зміну",
+        "overrideFreeDayHint": "Немає змін - цей день буде позначено як вихідний.",
+        "overrideTimesPaired": "Вкажіть час початку і завершення або залиште обидва поля порожніми."
     },
     "pairDisplay": {
         "title": "Підключення планшета",

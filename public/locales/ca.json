@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Aquesta entrada ja no existeix.",
         "overviewPeopleCount": "Compara persones ({{count}})",
         "addPlan": "Afegeix un pla de torns",
-        "freeDaysCount": "Dies lliures: {{count}}"
+        "freeDaysCount": "Dies lliures: {{count}}",
+        "adjustDay": "Ajusta el dia",
+        "overrideEntries": "Torns per a aquest dia",
+        "addOverrideEntry": "Afegeix torn",
+        "removeOverrideEntry": "Elimina el torn",
+        "overrideFreeDayHint": "Sense torns - aquest dia es marcara com a lliure.",
+        "overrideTimesPaired": "Introdueix l'hora d'inici i la de finalitzacio, o deixa-les totes dues buides."
     },
     "pairDisplay": {
         "title": "Aparella la tauleta",

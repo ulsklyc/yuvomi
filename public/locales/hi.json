@@ -7651,7 +7651,13 @@
         "errorEntryGone": "यह प्रविष्टि अब मौजूद नहीं है।",
         "overviewPeopleCount": "लोगों की तुलना करें ({{count}})",
         "addPlan": "शिफ़्ट चक्र जोड़ें",
-        "freeDaysCount": "छुट्टी के दिन: {{count}}"
+        "freeDaysCount": "छुट्टी के दिन: {{count}}",
+        "adjustDay": "दिन समायोजित करें",
+        "overrideEntries": "इस दिन की शिफ्ट",
+        "addOverrideEntry": "शिफ्ट जोड़ें",
+        "removeOverrideEntry": "शिफ्ट हटाएं",
+        "overrideFreeDayHint": "कोई शिफ्ट नहीं - यह दिन खाली चिह्नित किया जाएगा।",
+        "overrideTimesPaired": "शुरू और समाप्ति समय दोनों दर्ज करें, या दोनों खाली छोड़ें।"
     },
     "pairDisplay": {
         "title": "टैबलेट जोड़ें",

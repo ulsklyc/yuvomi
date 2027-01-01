@@ -7651,7 +7651,13 @@
         "errorEntryGone": "이 항목은 더 이상 존재하지 않습니다.",
         "overviewPeopleCount": "사람 비교 ({{count}})",
         "addPlan": "근무 패턴 추가",
-        "freeDaysCount": "휴무일: {{count}}"
+        "freeDaysCount": "휴무일: {{count}}",
+        "adjustDay": "날짜 조정",
+        "overrideEntries": "이 날의 근무",
+        "addOverrideEntry": "근무 추가",
+        "removeOverrideEntry": "근무 삭제",
+        "overrideFreeDayHint": "근무 없음 - 이 날은 휴일로 표시됩니다.",
+        "overrideTimesPaired": "시작 시간과 종료 시간을 모두 입력하거나 모두 비워 두세요."
     },
     "pairDisplay": {
         "title": "태블릿 페어링",

@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Diesen Eintrag gibt es nicht mehr.",
         "overviewPeopleCount": "Personen vergleichen ({{count}})",
         "addPlan": "Schichtplan hinzufügen",
-        "freeDaysCount": "Freie Tage: {{count}}"
+        "freeDaysCount": "Freie Tage: {{count}}",
+        "adjustDay": "Tag anpassen",
+        "overrideEntries": "Schichten für diesen Tag",
+        "addOverrideEntry": "Schicht hinzufügen",
+        "removeOverrideEntry": "Schicht entfernen",
+        "overrideFreeDayHint": "Keine Schichten - dieser Tag wird als frei markiert.",
+        "overrideTimesPaired": "Start- und Endzeit gemeinsam angeben oder beide leer lassen."
     },
     "pairDisplay": {
         "title": "Tablet koppeln",

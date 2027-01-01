@@ -32,6 +32,9 @@ export const MAX_CYCLE_LENGTH = 366;
 /** Zeilen eines Zyklus (PUT /patterns/{id}/days). */
 export const MAX_PATTERN_DAY_ROWS = 500;
 
+/** Eintraege einer einzelnen Tagesausnahme (PUT /overrides/{dateKey}, POST /overrides/fill). */
+export const MAX_OVERRIDE_ENTRIES = 20;
+
 /** Vorlauf einer Schicht-Erinnerung in Minuten (eigene Einstellung und Zusatzschicht). */
 export const MAX_REMINDER_OFFSET_MINUTES = 24 * 60;
 

@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Cette entrée n’existe plus.",
         "overviewPeopleCount": "Comparer des personnes ({{count}})",
         "addPlan": "Ajouter un roulement",
-        "freeDaysCount": "Jours libres : {{count}}"
+        "freeDaysCount": "Jours libres : {{count}}",
+        "adjustDay": "Ajuster la journée",
+        "overrideEntries": "Créneaux pour cette journée",
+        "addOverrideEntry": "Ajouter un créneau",
+        "removeOverrideEntry": "Retirer le créneau",
+        "overrideFreeDayHint": "Aucun créneau - cette journée sera marquée comme libre.",
+        "overrideTimesPaired": "Saisissez l'heure de début et de fin, ou laissez les deux vides."
     },
     "pairDisplay": {
         "title": "Appairer la tablette",

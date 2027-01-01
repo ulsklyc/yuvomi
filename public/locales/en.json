@@ -7651,7 +7651,13 @@
         "errorEntryGone": "This entry no longer exists.",
         "overviewPeopleCount": "Compare people ({{count}})",
         "addPlan": "Add schedule",
-        "freeDaysCount": "Free days: {{count}}"
+        "freeDaysCount": "Free days: {{count}}",
+        "adjustDay": "Adjust day",
+        "overrideEntries": "Shifts for this day",
+        "addOverrideEntry": "Add shift",
+        "removeOverrideEntry": "Remove shift",
+        "overrideFreeDayHint": "No shifts - this day will be marked free.",
+        "overrideTimesPaired": "Enter both start and end time, or leave both blank."
     },
     "pairDisplay": {
         "title": "Pair tablet",

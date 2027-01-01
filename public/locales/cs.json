@@ -7863,7 +7863,13 @@
         "errorEntryGone": "Tento záznam už neexistuje.",
         "overviewPeopleCount": "Porovnat osoby ({{count}})",
         "addPlan": "Přidat cyklus směn",
-        "freeDaysCount": "Volné dny: {{count}}"
+        "freeDaysCount": "Volné dny: {{count}}",
+        "adjustDay": "Upravit den",
+        "overrideEntries": "Směny pro tento den",
+        "addOverrideEntry": "Přidat směnu",
+        "removeOverrideEntry": "Odebrat směnu",
+        "overrideFreeDayHint": "Žádné směny - tento den bude označen jako volný.",
+        "overrideTimesPaired": "Zadejte čas začátku i konce, nebo nechte obě pole prázdná."
     },
     "pairDisplay": {
         "title": "Spárovat tablet",

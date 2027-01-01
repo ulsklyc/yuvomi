@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Esta entrada já não existe.",
         "overviewPeopleCount": "Comparar pessoas ({{count}})",
         "addPlan": "Adicionar escala",
-        "freeDaysCount": "Dias livres: {{count}}"
+        "freeDaysCount": "Dias livres: {{count}}",
+        "adjustDay": "Ajustar dia",
+        "overrideEntries": "Turnos para este dia",
+        "addOverrideEntry": "Adicionar turno",
+        "removeOverrideEntry": "Remover turno",
+        "overrideFreeDayHint": "Sem turnos - este dia será marcado como livre.",
+        "overrideTimesPaired": "Indique a hora de início e de fim, ou deixe ambas em branco."
     },
     "pairDisplay": {
         "title": "Emparelhar tablet",

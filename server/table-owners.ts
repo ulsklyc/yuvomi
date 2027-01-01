@@ -203,6 +203,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   schedule_custom_field_values: 'schedule',
   schedule_custom_fields: 'schedule',
   schedule_extra_shifts: 'schedule',
+  schedule_override_entries: 'schedule',
   schedule_overrides: 'schedule',
   schedule_pattern_days: 'schedule',
   schedule_patterns: 'schedule',

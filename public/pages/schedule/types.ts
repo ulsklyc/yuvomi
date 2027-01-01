@@ -78,12 +78,23 @@ export interface SchedulePattern {
   [key: string]: any;
 }
 
+/** One entry of a per-day override (GET /schedule/overrides, `entries`). */
+export interface ScheduleOverrideEntry {
+  id?: number;
+  override_id?: number;
+  position?: number;
+  shift_type_id: number;
+  start_time?: string | null;
+  end_time?: string | null;
+}
+
 /** A one-day replacement (GET /schedule/overrides). */
 export interface ScheduleOverride {
   id: number;
   user_id: number;
   date_key: string;
   shift_type_id: number | null;
+  entries?: ScheduleOverrideEntry[];
   note?: string | null;
   field_values?: Record<string, string>;
   [key: string]: any;
@@ -111,6 +122,7 @@ export interface ScheduleEntry {
   pattern_id?: number | null;
   pattern_day_id?: number | null;
   override_id?: number | null;
+  override_entry_id?: number | null;
   extra_id?: number | null;
   note?: string | null;
   field_values?: Record<string, string>;

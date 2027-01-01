@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Esta entrada ya no existe.",
         "overviewPeopleCount": "Comparar personas ({{count}})",
         "addPlan": "Añadir rotación",
-        "freeDaysCount": "Días libres: {{count}}"
+        "freeDaysCount": "Días libres: {{count}}",
+        "adjustDay": "Ajustar día",
+        "overrideEntries": "Turnos para este día",
+        "addOverrideEntry": "Añadir turno",
+        "removeOverrideEntry": "Quitar turno",
+        "overrideFreeDayHint": "Sin turnos - este día se marcará como libre.",
+        "overrideTimesPaired": "Indica la hora de inicio y la de fin, o deja ambas en blanco."
     },
     "pairDisplay": {
         "title": "Vincular tableta",

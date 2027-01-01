@@ -3137,8 +3137,8 @@ delete. A hand-set reminder of any derived type is therefore replaced by the own
 Four of the eleven additionally have no user-supplyable `entity_id`: a pattern-derived shift, a predicted
 period, "not logged today" and a Waste occurrence are computed on read and have no stored row of their
 own, so `entity_id` points at an anchor row the sync maintains - `schedule_reminder_entries`
-(migration v184, UNIQUE on `(user_id, date_key, COALESCE(pattern_day_id, 0))`, so one anchor per
-qualifying pattern-day row and at most one override anchor per day), `cycle_reminder_anchors`
+(migration v184, UNIQUE on `(user_id, date_key, COALESCE(pattern_day_id, 0),
+COALESCE(override_entry_id, 0))`, so one anchor per qualifying pattern-day row or override entry), `cycle_reminder_anchors`
 (migration v177, UNIQUE on `(user_id, anchor_date, kind)`) and `waste_reminder_entries` (migration v203).
 None of them is something a caller could construct even if the type were settable.
 `schedule_extra_entry` points directly at its `schedule_extra_shifts` row, and `pantry_item` at its
@@ -5990,7 +5990,8 @@ several unrelated series.
 **Entries are computed on read, never materialized.** Nothing is copied into Calendar Events, so
 editing a pattern cannot leave stale appointments behind, and a two-year rotation costs one row
 instead of ~700. Resolution priority per day: an override beats the newest applicable pattern (by
-`valid_from`) beats nothing. A `NULL` override is an explicit free day, not a missing one.
+`valid_from`) beats nothing. An override replaces the whole day with its own ordered list of
+shifts; an empty list is an explicit free day, not a missing one.
 
 The module ships **disabled by default**, the same way Inventory does.
 
@@ -6049,11 +6050,20 @@ resolved read, so an uncapped save would be stored read amplification, not sched
 |--------|------|-----------|
 | user_id | INTEGER | NOT NULL, FK → Users (CASCADE), `UNIQUE (user_id, date_key)` |
 | date_key | TEXT | NOT NULL, YYYY-MM-DD |
-| shift_type_id | INTEGER | FK → Schedule Shift Types (RESTRICT) — **NULL is an explicit free day**, which is why deleting the override is the only way back to the pattern |
+| shift_type_id | INTEGER | FK → Schedule Shift Types (RESTRICT) — the first entry's type, **NULL is an explicit free day**, which is why deleting the override is the only way back to the pattern |
 | note | TEXT | optional |
 | created_at | TEXT | ISO 8601 |
 
-`POST /overrides/fill` (`user_id`, `from`, `to`, `shift_type_id`, `note`) writes the same upsert
+The shifts of the day are rows of `schedule_override_entries` (migration 336): `override_id`
+(CASCADE), `position`, `shift_type_id` (RESTRICT) and an optional `start_time`/`end_time` pair that
+replaces the type's times for that entry only, at most 20 per day. Rows are matched by shift type on
+save and keep their id, because reminders and feed UIDs hang on it. Writes take `entries`; a body
+without it (a client that knows one type per day) keeps the stored list when its `shift_type_id` is
+the one the day already starts with, and replaces the list otherwise. Custom field values and the
+note belong to the day; the fields are those of the first entry's type. Extra shifts stay a separate,
+additive layer.
+
+`POST /overrides/fill` (`user_id`, `from`, `to`, `entries`, `note`) writes the same upsert
 across an inclusive date range in one call, for covering an absence (vacation, a temporary
 reassignment) instead of one `PUT` per day. Its cap is a separate constant from `/entries`'
 `MAX_RANGE_DAYS` (731 days) — `MAX_FILL_DAYS` (100 days) is deliberately smaller, because a fill

@@ -48,20 +48,22 @@ function overlayMeta(entry) {
   return [entry.note, ...overlayFields.map((field) => `${field.name}: ${entry.field_values[field.id]}`)].filter(Boolean).join(' · ');
 }
 
-function buildVEvent(entry, dtstamp, feedZone) {
+function buildVEvent(entry, dtstamp, feedZone, /** @type {Set<string>} */ multiOverrideDates) {
   const type = entry.shift_type;
   const summary = type.short_code ? `${type.short_code} · ${type.name}` : type.name;
+  const uidSuffix = entry.source === 'extra'
+    ? `-extra-${entry.extra_id}`
+    : entry.source === 'pattern'
+      ? `-pattern-${entry.pattern_day_id}`
+      : (entry.source === 'override' && entry.override_entry_id != null && multiOverrideDates.has(`${entry.user_id}:${entry.date_key}`)
+        ? `-override-${entry.override_entry_id}`
+        : '');
   const lines = [
     'BEGIN:VEVENT',
-    // Ein Override bleibt bei hoechstens einem Eintrag je (Nutzer, Tag), der
-    // UID braucht dort nichts weiter. Ein Extra steht NEBEN dem primaeren
-    // Eintrag, auch mehrfach am selben Tag, und ein Musterzyklus-Tag kann
-    // selbst mehrere Klassen tragen (Stundenplan) - in beiden Faellen traegt
-    // die UID die jeweils eigene, stabile Id (extra_id bzw. pattern_day_id).
-    // Ohne das traegen zwei VEVENTs desselben Tages dieselbe UID, und ein
-    // Kalender-Client (Google/Apple/Outlook) dedupliziert per RFC 5545
-    // danach: eine der beiden Schichten verschwaende beim Abonnenten spurlos.
-    `UID:schedule-entry-${entry.user_id}-${entry.date_key}${entry.source === 'extra' ? `-extra-${entry.extra_id}` : entry.source === 'pattern' ? `-pattern-${entry.pattern_day_id}` : ''}@yuvomi`,
+    // Ein einzelner Override bleibt bei der kurzen UID. Sobald derselbe Tag
+    // mehrere Override-Eintraege traegt (oder Extras / mehrere Muster-Bloecke),
+    // disambiguiert die eigene Zeilen-Id, damit RFC-5545-Clients nichts verwerfen.
+    `UID:schedule-entry-${entry.user_id}-${entry.date_key}${uidSuffix}@yuvomi`,
     `DTSTAMP:${dtstamp}`,
   ];
   // Ein Schichttyp ohne Zeiten (z.B. Urlaub, Krank) ist ein GANZTAGS-Eintrag,
@@ -133,11 +135,18 @@ function buildScheduleFeed(conn, userId, now = new Date()) {
   if (feedZone && timedEntries.length) {
     out.push(...vtimezoneFor(feedZone, now.getUTCFullYear()).map(foldLine));
   }
+  const overrideCounts = new Map();
+  for (const entry of entries) {
+    if (entry.source !== 'override' || !entry.shift_type) continue;
+    const key = `${entry.user_id}:${entry.date_key}`;
+    overrideCounts.set(key, (overrideCounts.get(key) ?? 0) + 1);
+  }
+  const multiOverrideDates = new Set([...overrideCounts.entries()].filter(([, count]) => count > 1).map(([key]) => key));
   // Freie Tage bleiben aussen vor - ein Feed voller "nichts los" waere Rauschen
   // im abonnierten Kalender, den Zweck (die Schichten sehen) verfehlte er.
   for (const entry of entries) {
     if (!entry.shift_type) continue;
-    out.push(...buildVEvent(entry, dtstamp, feedZone));
+    out.push(...buildVEvent(entry, dtstamp, feedZone, multiOverrideDates));
   }
   out.push('END:VCALENDAR');
   return out.join('\r\n') + '\r\n';

@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Questa voce non esiste più.",
         "overviewPeopleCount": "Confronta persone ({{count}})",
         "addPlan": "Aggiungi rotazione",
-        "freeDaysCount": "Giorni liberi: {{count}}"
+        "freeDaysCount": "Giorni liberi: {{count}}",
+        "adjustDay": "Modifica giornata",
+        "overrideEntries": "Turni per questa giornata",
+        "addOverrideEntry": "Aggiungi turno",
+        "removeOverrideEntry": "Rimuovi turno",
+        "overrideFreeDayHint": "Nessun turno - questa giornata verrà segnata come libera.",
+        "overrideTimesPaired": "Inserisci sia l'orario di inizio che di fine, oppure lasciali entrambi vuoti."
     },
     "pairDisplay": {
         "title": "Associa tablet",

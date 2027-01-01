@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Bu kayıt artık yok.",
         "overviewPeopleCount": "Kişileri karşılaştır ({{count}})",
         "addPlan": "Vardiya düzeni ekle",
-        "freeDaysCount": "Boş günler: {{count}}"
+        "freeDaysCount": "Boş günler: {{count}}",
+        "adjustDay": "Günü düzenle",
+        "overrideEntries": "Bu günün vardiyaları",
+        "addOverrideEntry": "Vardiya ekle",
+        "removeOverrideEntry": "Vardiyayı kaldır",
+        "overrideFreeDayHint": "Vardiya yok - bu gün boş olarak işaretlenecek.",
+        "overrideTimesPaired": "Başlangıç ve bitiş saatlerinin ikisini de girin veya ikisini de boş bırakın."
     },
     "pairDisplay": {
         "title": "Tableti eşleştir",

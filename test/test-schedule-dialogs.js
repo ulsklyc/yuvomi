@@ -74,7 +74,7 @@ test('ein verkuerzter Ausnahme-Bereich fragt ueber dem Formular, fuellt die neue
       'DELETE /schedule/overrides?user_id=1&from=2026-10-20&to=2026-10-21',
       'DELETE /schedule/overrides?user_id=1&from=2026-10-27&to=2026-10-29',
     ]);
-    assert.deepEqual(page.bodies[0][2], { user_id: 1, from: '2026-10-22', to: '2026-10-26', shift_type_id: 1, note: '', field_values: {} });
+    assert.deepEqual(page.bodies[0][2], { user_id: 1, from: '2026-10-22', to: '2026-10-26', entries: [{ shift_type_id: 1, start_time: null, end_time: null }], note: '', field_values: {} });
     assert.equal(page.closed.length, 1, 'erst der Erfolg schliesst');
   });
 });
@@ -89,6 +89,116 @@ test('ein fehlgeschlagenes Speichern eines Ausnahme-Bereichs laesst den Dialog o
     assert.deepEqual(writes(page), ['POST /schedule/overrides/fill']);
     assert.equal(page.closed.length, 0, 'der Dialog bleibt mit der Eingabe offen');
     assert.equal(page.toasts.at(-1)?.[1], 'danger');
+  });
+});
+
+test('Adjust day pre-fills current entries, allows add/remove/retime, and saves entries or free day', async () => {
+  const types = [
+    shiftTypeRow({ id: 1, name: 'AM', short_code: 'AM', start_time: '09:00', end_time: '12:00' }),
+    shiftTypeRow({ id: 2, name: 'PM', short_code: 'PM', start_time: '14:00', end_time: '18:00' }),
+    shiftTypeRow({ id: 3, name: 'Vacation', short_code: 'V', start_time: null, end_time: null }),
+  ];
+  const entries = [
+    { date_key: '2026-10-14', user_id: 1, source: 'pattern', pattern_id: 5, pattern_day_id: 101, shift_type_id: 1, shift_type: types[0], note: null, field_values: {} },
+    { date_key: '2026-10-14', user_id: 1, source: 'pattern', pattern_id: 5, pattern_day_id: 102, shift_type_id: 2, shift_type: types[1], note: null, field_values: {} },
+  ];
+  await withSchedule({ types, path: '/schedule/overview', answers: { '/schedule/entries': { data: { entries, warnings: [] } } } }, async (page) => {
+    await page.tap('[data-action="view-schedule-entry"]');
+    const detail = await page.dialog();
+    const adjustBtn = at(detail, '[data-action="adjust-day"]');
+    adjustBtn.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('click', { bubbles: true }));
+    await settle(30);
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    const rows = form.querySelectorAll('[data-override-entry-row]');
+    assert.equal(rows.length, 2, 'pre-filled with both current pattern entries');
+
+    // Change first row to Vacation 09:00-12:00.
+    const firstSelect = rows[0].querySelector('[data-override-shift-type]');
+    firstSelect.value = '3';
+    firstSelect.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+    const firstStart = rows[0].querySelector('[data-override-start]');
+    const firstEnd = rows[0].querySelector('[data-override-end]');
+    firstStart.value = '09:00';
+    firstEnd.value = '12:00';
+
+    await submit(form);
+    assert.deepEqual(page.asks, [], 'single-day adjust saves without range confirm dialog');
+    assert.deepEqual(writes(page), ['POST /schedule/overrides/fill']);
+    assert.deepEqual(page.bodies[0][2], {
+      user_id: 1,
+      from: '2026-10-14',
+      to: '2026-10-14',
+      entries: [
+        { shift_type_id: 3, start_time: '09:00', end_time: '12:00' },
+        { shift_type_id: 2, start_time: null, end_time: null },
+      ],
+      note: '',
+      field_values: {},
+    });
+  });
+
+  // Half-filled time blocks save with danger toast.
+  await withSchedule({ types, path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [overrideRow('2026-10-20')] } } }, async (page) => {
+    await page.tap('[data-action="edit-override"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    const startEl = at(form, '[data-override-start]');
+    startEl.value = '10:00';
+    await submit(form);
+    assert.deepEqual(writes(page), [], 'half-filled time does not write');
+    assert.equal(page.toasts.at(-1)?.[1], 'danger');
+  });
+
+  // Removing all entries saves an explicit free day (entries: []).
+  await withSchedule({ types, path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [overrideRow('2026-10-20')] } } }, async (page) => {
+    await page.tap('[data-action="edit-override"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    at(form, '[data-action="remove-override-entry-row"]').dispatchEvent(new (/** @type {any} */ (globalThis).Event)('click', { bubbles: true }));
+    await settle(20);
+    assert.equal(form.querySelectorAll('[data-override-entry-row]').length, 0);
+    assert.equal(at(form, '[data-override-free-hint]').hidden, false);
+    await submit(form);
+    assert.deepEqual(page.bodies[0][2], {
+      user_id: 1,
+      from: '2026-10-20',
+      to: '2026-10-20',
+      entries: [],
+      note: '',
+      field_values: {},
+    });
+  });
+});
+
+test('another member\'s shift offers no Adjust day to a member who may not write it', async () => {
+  const type = shiftTypeRow();
+  const entries = [{ date_key: '2026-10-14', user_id: 1, source: 'pattern', pattern_id: 5, pattern_day_id: 101, shift_type_id: 1, shift_type: type, note: null, field_values: {} }];
+  for (const [user, access, offered] of [[{ id: 1, role: 'member' }, 'write', true], [{ id: 2, role: 'member' }, 'write', false], [{ id: 1, role: 'member' }, 'read', false]]) {
+    await withSchedule({ types: [type], user: /** @type {any} */ (user), access: /** @type {any} */ (access), path: '/schedule/overview' }, async (page) => {
+      // Opened directly: the overview only draws the people chosen in its picker.
+      const { openScheduleEntryDetailModal } = await import('../public/pages/schedule/entry-detail.ts');
+      openScheduleEntryDetailModal(/** @type {any} */ (entries[0]));
+      const detail = await page.dialog();
+      assert.equal(Boolean(detail.querySelector('[data-action="adjust-day"]')), offered, `${/** @type {any} */ (user).id} ${access}`);
+    });
+  }
+});
+
+test('override edit syncs custom fields when the first entry changes type or is removed', async () => {
+  const types = [
+    shiftTypeRow({ id: 1, name: 'AM', fields: [{ id: 10, name: 'Room', position: 0, show_in_overlay: false }] }),
+    shiftTypeRow({ id: 2, name: 'PM', fields: [] }),
+  ];
+  const ov = overrideRow('2026-10-20', { shift_type_id: 1, entries: [{ shift_type_id: 1, start_time: null, end_time: null }], field_values: { 10: 'Room 1' } });
+  await withSchedule({ types, path: '/schedule/patterns', answers: { '/schedule/overrides': { data: [ov] } } }, async (page) => {
+    await page.tap('[data-action="edit-override"]');
+    const form = /** @type {any} */ ((await page.dialog()).querySelector('form'));
+    assert.ok(form.querySelector('[data-field-value="10"]'), 'custom field starts visible for first entry');
+    const select = at(form, '[data-override-shift-type]');
+    select.value = '2';
+    select.dispatchEvent(new (/** @type {any} */ (globalThis).Event)('change', { bubbles: true }));
+    await settle(20);
+    assert.equal(form.querySelector('[data-field-value="10"]'), null, 'custom field disappears when first entry switches type');
+    await submit(form);
+    assert.deepEqual(/** @type {any} */ (page.bodies[0][2]).field_values, {});
   });
 });
 
@@ -168,7 +278,7 @@ test('Ersetzen ueber mehrere Tage fragt ueber dem geparkten Formular; ein Tag sc
     await replace(page, '2026-10-16');
     assert.deepEqual(page.asks.map((a) => [a.kind, a.opts.closeOnConfirm]), [['over', false]]);
     assert.deepEqual(writes(page), ['POST /schedule/overrides/fill']);
-    assert.deepEqual(page.bodies[0][2], { user_id: 1, from: '2026-10-14', to: '2026-10-16', shift_type_id: 1, note: '', field_values: {} });
+    assert.deepEqual(page.bodies[0][2], { user_id: 1, from: '2026-10-14', to: '2026-10-16', entries: [{ shift_type_id: 1 }], note: '', field_values: {} });
     assert.equal(page.closed.length, 1);
   });
   await withSchedule({ types: [shiftTypeRow()], path: '/schedule/patterns', confirm: false }, async (page) => {

@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Deze vermelding bestaat niet meer.",
         "overviewPeopleCount": "Personen vergelijken ({{count}})",
         "addPlan": "Roosterpatroon toevoegen",
-        "freeDaysCount": "Vrije dagen: {{count}}"
+        "freeDaysCount": "Vrije dagen: {{count}}",
+        "adjustDay": "Dag aanpassen",
+        "overrideEntries": "Diensten voor deze dag",
+        "addOverrideEntry": "Dienst toevoegen",
+        "removeOverrideEntry": "Dienst verwijderen",
+        "overrideFreeDayHint": "Geen diensten - deze dag wordt als vrij gemarkeerd.",
+        "overrideTimesPaired": "Vul zowel begin- als eindtijd in, of laat beide leeg."
     },
     "pairDisplay": {
         "title": "Tablet koppelen",

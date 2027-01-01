@@ -8039,7 +8039,13 @@
         "errorEntryGone": "Ten wpis już nie istnieje.",
         "overviewPeopleCount": "Porównaj osoby ({{count}})",
         "addPlan": "Dodaj cykl zmian",
-        "freeDaysCount": "Dni wolne: {{count}}"
+        "freeDaysCount": "Dni wolne: {{count}}",
+        "adjustDay": "Dostosuj dzień",
+        "overrideEntries": "Zmiany w tym dniu",
+        "addOverrideEntry": "Dodaj zmianę",
+        "removeOverrideEntry": "Usuń zmianę",
+        "overrideFreeDayHint": "Brak zmian - ten dzień zostanie oznaczony jako wolny.",
+        "overrideTimesPaired": "Podaj godzinę rozpoczęcia i zakończenia albo pozostaw oba pola puste."
     },
     "pairDisplay": {
         "title": "Sparuj tablet",
