@@ -1470,7 +1470,7 @@ There is no tool that deletes something. The app can add and change entries, tic
 
 ### Claude (Web, Desktop and Mobile)
 
-> **Status:** Not tried against a real instance yet. The steps come from Anthropic's documentation.
+> **Status:** Tried on 1 January 2027 against a public test instance. In the browser: connecting, asking for the calendar, a refused change while only reading was allowed, and adding a task once changing was allowed. On an iPhone: connecting and reading. Not tried: the desktop app, and renewing the access.
 
 1. In Claude, open the [connectors](https://claude.ai/customize/connectors) and choose **Add → Add custom connector**. On a Team or Enterprise plan an owner adds it for the organization first.
 2. Enter the address ending in `/mcp`. If you are asked how to sign in, keep OAuth and **Claude's OAuth client (CIMD)**.
@@ -1502,7 +1502,7 @@ Try: "Add milk and 500 g of flour to the shopping list." Two items appear in the
 
 ### ChatGPT
 
-> **Status:** Not tried against a real instance yet. The steps come from OpenAI's documentation.
+> **Status:** Tried on 1 January 2027 in the browser against a public test instance: connecting with CIMD and reading. Not tried: changing entries, and renewing the access.
 
 1. Open ChatGPT in the browser and go to **Plugins**.
 2. Choose the plus button, then **Add custom MCP server**.
@@ -1526,7 +1526,7 @@ Google's [help page](https://support.google.com/gemini/answer/17209137?hl=en&co=
 
 ### Other Apps
 
-> **Status:** No other app has been tried yet.
+> **Status:** Tried on 1 January 2027 with Codex on macOS against a public test instance: it signs in by the address of its description, as in the first way below. An app registered by hand has only been tried with a test program.
 
 An app fits if it speaks MCP over HTTP and signs in with OAuth and PKCE (S256). There are two ways it can identify itself:
 
@@ -1640,7 +1640,7 @@ Only for servers that reach the internet through a proxy (`NODE_USE_ENV_PROXY=1`
 
 **After a restore with the Docker Compose command** under [Restore](#restore), do this yourself: that command copies the file into place, so connections and registered apps are as open as they were in the backup. Use **Disconnect all AI apps** and revoke the registered apps you no longer want; the list of these apps only appears while **Allow AI apps** is on.
 
-A connection also ends on its own: one year after you agreed, or after 90 days without use. What was ended does not come back; connect the app again. If you remove Yuvomi only in the AI app, look in Yuvomi whether the connection is gone too.
+A connection also ends on its own: one year after you agreed, or after 90 days without use. What was ended does not come back; connect the app again. Removing Yuvomi in the AI app does not always end the connection in Yuvomi: in our test with Claude the old one stayed open, and connecting again added another entry. Disconnect the old one in Yuvomi.
 
 Everybody in the household sees which person has connected which app, but not what it may do.
 
