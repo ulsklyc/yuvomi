@@ -283,33 +283,36 @@ test('swapPage: tauscht im Callback der View Transition und benennt den Kopf nur
 // Uebersichtskachel -> Modulkopf (#1803): das benannte Paar `module-seal`.
 // --------------------------------------------------------
 
-/** Ein Siegel mit Lage: was travelSeal liest (Rect) und schreibt (Name). */
+/** Ein Siegel mit Lage: was travelSeal liest (Rect) und schreibt (Name).
+ * @param {number} left @param {number} top @param {number} size @returns {any} */
 const sealAt = (left, top, size) => ({
   style: {}, isConnected: true,
   getBoundingClientRect: () => ({ left, top, width: size, height: size, right: left + size, bottom: top + size }),
 });
 
-/** Dokument mit Kacheln und Seitenkopf; `bearers` sind alle Siegel, die gerade den Namen tragen. */
+/** Dokument mit Kacheln und Seitenkopf; `bearers` sind alle Siegel, die gerade den Namen tragen.
+ * @param {{ reduce?: boolean, api?: boolean, headSeal?: any, dialog?: boolean }} [options] @returns {any} */
 function sealEnv({ reduce = false, api = true, headSeal = sealAt(16, 20, 32), dialog = false } = {}) {
-  const env = stubDocument({ api });
+  const env = /** @type {any} */ (stubDocument({ api }));
   const tile = sealAt(200, 300, 24);
   const other = sealAt(200, 500, 24);
   const classes = new Set();
   const props = new Map();
   env.doc.documentElement = {
-    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) },
-    style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) },
+    classList: { add: (/** @type {string} */ c) => classes.add(c), remove: (/** @type {string} */ c) => classes.delete(c), contains: (/** @type {string} */ c) => classes.has(c) },
+    style: { setProperty: (/** @type {string} */ k, /** @type {string} */ v) => props.set(k, v), removeProperty: (/** @type {string} */ k) => props.delete(k) },
   };
   env.doc.querySelector = () => (dialog ? {} : null);
-  const content = { querySelector: (sel) => (sel.includes('module-seal--head') ? env.head : null) };
+  const content = { querySelector: (/** @type {string} */ sel) => (sel.includes('module-seal--head') ? env.head : null) };
   env.head = null;
   const all = [tile, other, headSeal].filter(Boolean);
   const bearers = () => all.filter((el) => el.style.viewTransitionName === 'module-seal');
   globalThis.document = env.doc;
   globalThis.innerWidth = 390;
   globalThis.innerHeight = 844;
-  globalThis.matchMedia = (q) => ({ matches: reduce && /reduce/.test(q) });
-  const restore = () => { delete globalThis.document; delete globalThis.matchMedia; delete globalThis.innerWidth; delete globalThis.innerHeight; };
+  const globals = /** @type {any} */ (globalThis);
+  globals.matchMedia = (/** @type {string} */ q) => ({ matches: reduce && /reduce/.test(q) });
+  const restore = () => { delete globals.document; delete globals.matchMedia; delete globals.innerWidth; delete globals.innerHeight; };
   const arrive = () => { env.head = headSeal; };
   return { ...env, doc: env.doc, tile, other, headSeal, content, classes, props, bearers, arrive, restore, finish: env.finish };
 }
@@ -339,7 +342,7 @@ test('Siegel-Paar module-seal: Kachel im alten Bild, Kopf im neuen, nie zwei Tra
 
 test('Siegel-Paar module-seal: kein Siegel im neuen Kopf, offener Dialog oder ausserhalb des Bilds - keine Reise, kein Rest', async () => {
   const { swapPage } = await import('../public/utils/view-transition.ts');
-  for (const [what, opts] of [['ohne Kopf-Siegel', { headSeal: null }], ['Dialog ueber der neuen Seite', { dialog: true }], ['Kopf-Siegel ausserhalb', { headSeal: sealAt(16, -60, 32) }]]) {
+  for (const [what, opts] of /** @type {[string, any][]} */ ([['ohne Kopf-Siegel', { headSeal: null }], ['Dialog ueber der neuen Seite', { dialog: true }], ['Kopf-Siegel ausserhalb', { headSeal: sealAt(16, -60, 32) }]])) {
     const env = sealEnv(opts);
     try {
       const { finished } = await swapPage(env.arrive, { content: env.content, seal: env.tile });
@@ -355,7 +358,7 @@ test('Siegel-Paar module-seal: kein Siegel im neuen Kopf, offener Dialog oder au
 
 test('Siegel-Paar module-seal: reduzierte Bewegung, ohne API, Kachel ausserhalb - kein Name', async () => {
   const { swapPage } = await import('../public/utils/view-transition.ts');
-  for (const [what, opts, seal] of [['reduzierte Bewegung', { reduce: true }], ['ohne API', { api: false }], ['Kachel aus dem Bild gescrollt', {}, sealAt(200, -10, 24)]]) {
+  for (const [what, opts, seal] of /** @type {[string, any, any?][]} */ ([['reduzierte Bewegung', { reduce: true }], ['ohne API', { api: false }], ['Kachel aus dem Bild gescrollt', {}, sealAt(200, -10, 24)]])) {
     const env = sealEnv(opts);
     try {
       const from = seal ?? env.tile;
@@ -401,8 +404,8 @@ test('Siegel-Paar module-seal: abgebrochen, ueberholt oder gescheitert bleibt ke
   // Ueberholt, waehrend der erste noch auf den Render wartet: er benennt danach nichts mehr.
   env = sealEnv();
   try {
-    let release;
-    const first = swapPage(() => { env.arrive(); return new Promise((r) => { release = r; }); }, { content: env.content, seal: env.tile });
+    let release = () => {};
+    const first = swapPage(() => { env.arrive(); return new Promise((r) => { release = () => r(undefined); }); }, { content: env.content, seal: env.tile });
     await new Promise((r) => setTimeout(r, 0));
     const { finished } = await swapPage(() => {}, { content: env.content });
     release();
@@ -419,7 +422,7 @@ test('Siegel-Paar module-seal: abgebrochen, ueberholt oder gescheitert bleibt ke
 test('Siegel-Paar module-seal: das Angebot gilt nur dem Ziel, das angetippt wurde, und faellt mit der naechsten Eingabe', async () => {
   const { offerSealTravel, takeSealTravel } = await import('../public/utils/view-transition.ts');
   const env = sealEnv();
-  const fire = (type) => { for (const l of env.listeners.filter((x) => x.type === type)) l.fn({}); };
+  const fire = (/** @type {string} */ type) => { for (const l of env.listeners.filter((/** @type {any} */ x) => x.type === type)) l.fn({}); };
   try {
     offerSealTravel(env.tile, '/tasks');
     assert.equal(takeSealTravel('/tasks'), env.tile);
