@@ -5,9 +5,9 @@
  *
  * WHY ROWS AND NOT A COMPUTATION AT DELIVERY TIME. Dismissing, `pushed_at`, the
  * delivery log, `/pending` and `/upcoming` all hang on a row. So the rows are
- * stored, and reconciled in one place before anything reads them: every
- * notification run and every reminder read. No write path of a task has to
- * know about them, and one that is missed cannot leave them stale.
+ * stored, and reconciled in one place: with every notification run and before the
+ * reminder routes read them. The write paths of a task do not move them, so a
+ * row can be one run behind.
  *
  * A reminder set by hand always wins: a task with such a row gets none from
  * here, and a removed one is remembered in `task_reminder_optouts`.
