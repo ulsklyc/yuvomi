@@ -893,6 +893,32 @@ test('normaliser: a computed-style label reads a form id from the attribute, not
   }
 });
 
+test('normaliser: color(srgb ...) and rgb() of the same colour give the same computed-style master (#3069)', { skip: !SHARED }, async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const [asSrgb, asRgb, asRgba] = /** @type {[string, string, string]} */ (await page.evaluate(`(() => {
+      const root = document.getElementById('component-root');
+      const draw = (backgroundColor) => {
+        root.replaceChildren();
+        const el = document.createElement('span');
+        el.style.backgroundColor = backgroundColor;
+        root.append(el);
+        return (${serializeComputedStyle.toString()})(['background-color'], []);
+      };
+      return [draw('color(srgb 1 0 0)'), draw('rgb(255, 0, 0)'), draw('color(srgb 1 0 0 / 0.5)')];
+    })()`));
+    assert.equal(asSrgb, asRgb, 'color(srgb 1 0 0) and rgb(255, 0, 0) serialise identically after normalisation');
+    assert.match(asSrgb, /background-color: rgb\(255, 0, 0\)$/m);
+    assert.match(asRgba, /background-color: rgba\(255, 0, 0, 0\.5\)$/m);
+  } finally {
+    await context.close();
+  }
+});
+
 test('widths: the notes masters see every column step of notes.css (#3274)', { skip: UPDATE || !SHARED }, () => {
   // The grid steps by its container (public/styles/notes.css, `@container notes-page`):
   // 2 columns from 520 px, 3 from 720, 4 from 1200. A state per step range, or a mutant on
