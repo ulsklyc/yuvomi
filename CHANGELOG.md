@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.105.0] - 2027-01-02
+
+### Added
+- **AI apps such as Claude and ChatGPT can connect to Yuvomi with your consent** (#4183, #4198,
+  #4199, #4204). No API token has to be copied: you enter the address of your Yuvomi in the app, sign
+  in, and choose for tasks, shopping, calendar and meals whether the app may read, read and change, or
+  do neither. The app acts within your own rights and always as an ordinary member, also if you are an
+  administrator. It is off until an administrator switches it on under Settings > API access, and it
+  needs a public https address in `BASE_URL`. Setup for each app, what was tried with it, and the reverse
+  proxy: [Connect AI Apps](https://github.com/ulsklyc/yuvomi/blob/main/docs/installation.md#connect-ai-apps).
+- **You decide how long a connection lasts** (#4204). Settings > Account > AI apps lists your
+  connected apps, what each may do and when it was last used, and ends a connection at once. One also
+  ends after 90 days without use, after a year, when you change your password or sign out your other
+  devices, when the account is deactivated, and when a backup is restored. Administrators can pause all
+  connections or end them together, and keep apps that were registered by hand.
+- **Connecting an AI app is a permission of its own** (#4171, #4176). Administrators always have it,
+  other members need it, and a child needs it given to the child itself: allowing it for the role is not
+  enough.
+- **An assistant connected over MCP can change things, not only add them** (#4178). It can edit and
+  tick off tasks, tick off shopping items, change calendar events, read and plan meals, and search. For a
+  repeating event it has to say whether one occurrence or the whole series is meant, otherwise nothing is
+  changed.
+- **MCP tools say whether they read or write** (#4159). Every tool at `/mcp` has a readable title and
+  hints, so an assistant can read without asking and ask before it writes. The new tool
+  `read_api_operation` runs `GET` operations only and hands out neither credentials nor the database
+  backup.
+- **New API routes for AI app connections** (#4204). Administrators get `GET /api/v1/oauth/status` and
+  `DELETE /api/v1/oauth/connections`, and `GET /api/v1/preferences` answers `ai_apps_visible`.
+
+### Changed
+- **The MCP endpoint speaks protocol version 2025-11-25** (#4169). Older versions keep working. An
+  unknown version in `MCP-Protocol-Version` is answered with 400, a request from a foreign website
+  (`Origin` header) with 403. Unknown addresses under `/.well-known/` are a 404 instead of the app.
+- **The addresses of a connected account are only in answers to callers who may edit the module.** For a
+  member or token with read access, `external_object_url`, `target_caldav_list_url`,
+  `target_caldav_calendar_url`, `target_google_calendar_id`, `target_outlook_calendar_id`,
+  `outbound_move_to` and `carddav_addressbook_url` are `null` in tasks, events, shopping items, contacts
+  and the overview. The keys stay in the answer.
+- **A search looks for up to 32 different words.** A repeated word counts once.
+
+### Fixed
+- **Assistants see repeating events that have their own time zone** (#4188). The list of upcoming
+  events over MCP left out every series with a time zone, such as those synced from another calendar.
+
+### Security
+- **An assistant's call over MCP always reaches exactly the operation it names.** A path value such as
+  `..` or the name of a neighbouring route could lead `call_api_operation` to a different route, so
+  removing a comment could delete the whole task or event. Such values are now refused. The token's
+  permissions applied throughout.
+- **One very long search no longer blocks the server.** A signed-in account could stop all other requests
+  for many seconds with a search of several hundred words. Reported by cblly.
+- **Read access no longer shows where a connected calendar, list or address book lives.** See Changed.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

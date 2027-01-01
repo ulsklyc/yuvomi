@@ -125,7 +125,7 @@ All 20 modules, one line each<br>
 | **Budget** | Income, expenses, accounts, loans, subscriptions, bank export files (CSV) and shared expenses with debt simplification. |
 | **Family** | Member profiles with roles, and invite links where new members pick their own password. |
 | **Reminders** | For tasks, events, planned meals, shifts, medications, warranties, best-before dates, expiring documents, subscription renewals and pickups - in-app, push, Gotify, ntfy, webhook or email. |
-| **API Tokens** | Bearer tokens with an OpenAPI 3.1 spec and a built-in MCP endpoint for AI agents. |
+| **API Tokens** | Bearer tokens with an OpenAPI 3.1 spec and a built-in MCP endpoint for AI agents. Apps such as Claude and ChatGPT can also [connect with your consent](docs/installation.md#connect-ai-apps) (off by default). |
 | **Backup** | Manual and scheduled backups with optional WebDAV upload and pre-restore rollback; a backup from another installation restores right in the browser. |
 
 </details>

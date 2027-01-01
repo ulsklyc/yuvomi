@@ -126,7 +126,7 @@ Alle 20 Module, je in einer Zeile<br>
 | **Budget** | Einnahmen, Ausgaben, Konten, Darlehen, Abos, Bank-Exportdateien (CSV) und gemeinsame Ausgaben mit vereinfachten Schulden. |
 | **Familie** | Mitgliedsprofile mit Rollen und Einladungslinks, über die neue Mitglieder ihr Passwort selbst wählen. |
 | **Erinnerungen** | An Aufgaben, Termine, geplante Mahlzeiten, Schichten, Medikamente, Garantien, Mindesthaltbarkeit, ablaufende Dokumente, Abo-Verlängerungen und Abfuhr - in der App, per Push, Gotify, ntfy, Webhook oder E-Mail. |
-| **API-Tokens** | Bearer-Tokens mit OpenAPI-3.1-Spezifikation und eingebautem MCP-Endpunkt für KI-Agenten. |
+| **API-Tokens** | Bearer-Tokens mit OpenAPI-3.1-Spezifikation und eingebautem MCP-Endpunkt für KI-Agenten. Apps wie Claude und ChatGPT lassen sich auch [mit eurer Zustimmung verbinden](docs/installation.md#connect-ai-apps) (standardmäßig aus). |
 | **Backup** | Manuelle und geplante Sicherungen mit optionalem WebDAV-Upload und Rollback vor dem Wiederherstellen; auch das Backup einer anderen Installation spielt ihr direkt im Browser zurück. |
 
 </details>
