@@ -1084,6 +1084,40 @@
             </div>
           </div>
         </div>
+        <div class="doc-attach form-group" data-doc-attach data-doc-attach-initial="[]" data-doc-attach-max="0">
+          <span class="form-label" id="doc-attach-label">
+            Anhänge
+          </span>
+          <div aria-labelledby="doc-attach-label" class="doc-attach__chips" data-doc-attach-chips role="list">
+          </div>
+          <p class="doc-attach__empty" data-doc-attach-empty>
+            <i aria-hidden="true" data-lucide="paperclip">
+            </i>
+            <span>
+              Noch nichts angehängt
+            </span>
+          </p>
+          <div class="doc-attach__actions">
+            <button class="btn btn--secondary doc-attach__action" data-doc-attach-upload type="button">
+              <i aria-hidden="true" data-lucide="upload">
+              </i>
+              <span>
+                Datei hochladen
+              </span>
+            </button>
+            <button class="btn btn--secondary doc-attach__action" data-doc-attach-pick type="button">
+              <i aria-hidden="true" data-lucide="folder-open">
+              </i>
+              <span>
+                Vorhandenes Dokument
+              </span>
+            </button>
+          </div>
+          <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,.odt,.ods,.odp" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
+          <p class="form-hint">
+            Vorhandene Dokumente verknüpfen oder neue Dateien hochladen (max. 5 MB).
+          </p>
+        </div>
         <p class="health-disclaimer health-disclaimer--modal">
           Nur zur persönlichen Dokumentation. Kein Ersatz für ärztliche Beratung, Diagnose oder Behandlung.
         </p>
