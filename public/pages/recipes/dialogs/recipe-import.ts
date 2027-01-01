@@ -4,13 +4,14 @@
  */
 
 import { api } from '/api.js';
-import { t } from '/i18n.js';
+import { t, getNumberFormat } from '/i18n.js';
 import { html, nothing } from 'lit-html';
 import { confirmOverModal, whenModalClosed } from '/components/modal/index.ts';
 import type { DialogHandle } from '/components/modal/index.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.ts';
 import { ingredientRowHTML, numberIngredientRows } from '/utils/ingredient-row.ts';
 import { errorSentence } from '/utils/friendly-error.ts';
+import { NUTRIENT_KEYS } from '/utils/health-nutrition.ts';
 import { isImeComposing } from '/utils/tactile.ts';
 import { readOnly } from '../access.ts';
 import { mealCategories } from '../data.ts';
@@ -24,26 +25,36 @@ export type RecipeDraft = {
   preparation: string | null,
   recipe_url: string,
   ingredients: RecipeIngredient[],
+  servings?: number | null,
+  nutrition?: Record<string, number | null> | null,
   image_data: string | null,
   truncated?: string[],
   duplicate?: { title: string } | null,
 };
 
 /** The fields an import fills, each as one string; '' is an empty field. */
-export type ImportFields = { title: string, preparation: string, url: string, image: string, ingredients: string };
-type Field = keyof ImportFields;
+export type ImportFields = Record<Field, string>;
+type Field = 'title' | 'preparation' | 'url' | 'image' | 'ingredients' | 'servings' | `nutrition_${string}`;
 
 /** The picture of the dialog: `null` removed, `undefined` not touched. */
 type Picture = { get: () => string | null | undefined, set: (dataUrl: string | undefined) => void };
 
-const FIELDS: Field[] = ['title', 'preparation', 'url', 'image', 'ingredients'];
+/** Each nutrient on its own: the page often names only some of the eight. */
+const NUTRITION_FIELDS = NUTRIENT_KEYS.map((key) => `nutrition_${key}` as const);
+const FIELDS: Field[] = ['title', 'preparation', 'url', 'image', 'ingredients', 'servings', ...NUTRITION_FIELDS];
+
+/** A nutrient as the form shows it: with the separator of the region, or `parseAmountInput` refuses "0.125" under de. */
+export const nutrientText = (value: number | null | undefined) => (
+  value == null ? '' : getNumberFormat({ useGrouping: false, maximumFractionDigits: 20 }).format(value));
+/** Reads each nutrient field through `read`. */
+const nutrientFields = (read: (key: string) => string) => Object.fromEntries(NUTRIENT_KEYS.map((key) => [`nutrition_${key}`, read(key)]));
 
 /**
  * The fields the person filled and the import would replace. Not one of them: an empty
  * field, one that still holds what the import before (`last`) wrote, and one the page
  * says nothing about (`offered` is '').
  */
-export const typedFields = (now: ImportFields, offered: ImportFields, last: ImportFields | null) => FIELDS
+export const typedFields = (now: Partial<ImportFields>, offered: Partial<ImportFields>, last: Partial<ImportFields> | null) => FIELDS
   .filter((field) => now[field] && now[field] !== last?.[field] && offered[field] && now[field] !== offered[field]);
 
 export function recipeImportSection(isEdit: boolean) {
@@ -107,6 +118,8 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
   const titleInput = find<HTMLInputElement>('recipe-title');
   const preparationInput = find<HTMLTextAreaElement>('recipe-preparation');
   const linkInput = find<HTMLInputElement>('recipe-url');
+  const servingsInput = find<HTMLInputElement>('recipe-servings');
+  const nutrientInput = (key: string) => find<HTMLInputElement>(`recipe-nutrition-${key}`);
   const status = find('recipe-import-status');
   const lines = [status, find('recipe-import-error'), find('recipe-import-truncated'), find('recipe-import-duplicate')];
   const [, error, truncated, duplicate] = lines;
@@ -120,6 +133,8 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
     url: linkInput.value.trim(),
     image: picture.get() ?? '',
     ingredients: ingredientRows(ingList),
+    servings: servingsInput.value.trim(),
+    ...nutrientFields((key) => nutrientInput(key).value.trim()),
   });
   /** The form as the last import left it. */
   let last: ImportFields | null = null;
@@ -131,6 +146,10 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
     if (replaces('title')) titleInput.value = offered.title;
     if (replaces('preparation')) preparationInput.value = offered.preparation;
     if (replaces('url')) linkInput.value = offered.url;
+    if (replaces('servings')) servingsInput.value = offered.servings;
+    for (const key of NUTRIENT_KEYS) {
+      if (replaces(`nutrition_${key}`)) nutrientInput(key).value = offered[`nutrition_${key}`];
+    }
     if (replaces('image')) picture.set(draft.image_data ?? undefined);
     if (replaces('ingredients')) {
       ingList.replaceChildren();
@@ -185,6 +204,8 @@ export function wireRecipeImport(panel: HTMLElement, ingList: HTMLElement, getDi
       url: draft.recipe_url,
       image: draft.image_data ?? '',
       ingredients: draft.ingredients.length ? JSON.stringify(draft.ingredients) : '',
+      servings: draft.servings ? String(draft.servings) : '',
+      ...nutrientFields((key) => nutrientText(draft.nutrition?.[key])),
     };
     // Asked now and not before the fetch: only now is known what the page would replace, and
     // what was typed while it loaded counts as well.
