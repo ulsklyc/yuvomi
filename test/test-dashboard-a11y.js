@@ -357,10 +357,11 @@ test('Codex an #1485: gemischte verdeckte Zeilen klappen an Ort und Stelle auf, 
     assert.match(more[0], /aria-expanded="false"/);
     const controls = more[0].match(/aria-controls="([^"]+)"/)?.[1];
     assert.ok(controls, 'der Knopf nennt, was er aufklappt');
-    // Der Knopf steht seit dem Entwurf „Heute wichtig" in der Fussleiste, rechts neben der Coda.
-    const region = html.match(new RegExp(`<div\\b[^>]*id="${controls}"[^>]*>([\\s\\S]*?)</div>\\s*<div class="today-cockpit__foot">\\s*(?:<span class="today-cockpit__coda">[^<]*</span>)?\\s*<button`));
+    // Breit steht der Knopf in der Fussleiste UEBER den Zeilen, die er zeigt:
+    // so bleibt er beim Aufklappen unter dem Zeiger (#2297).
+    const region = html.match(new RegExp(`<div class="today-cockpit__foot">\\s*(?:<span class="today-cockpit__coda">[^<]*</span>)?\\s*<button[\\s\\S]*?</button>\\s*</div>\\s*<div\\b[^>]*id="${controls}"[^>]*>([\\s\\S]*?)</div>`));
     assert.ok(region, 'die verdeckten Zeilen stehen im Markup');
-    assert.match(region[0], /\bhidden\b/, 'zugeklappt');
+    assert.match(region[0], new RegExp(`id="${controls}"[^>]*\\bhidden\\b`), 'zugeklappt');
     assert.match(region[1], /Elternabend/, 'der verdeckte Termin');
     assert.match(region[1], /Aufgabe 7/, 'die verdeckte Aufgabe');
     assert.doesNotMatch(html, /<a\b[^>]*today-cockpit__more/);

@@ -156,6 +156,7 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
   // nebeneinander, eine Zeile im Raster gibt es nicht.
   const moreRow = wide ? '' : ' today-cockpit__more--row';
   let more: TemplateResult | null = null;
+  let moreRegion: TemplateResult | null = null;
   let peek: { route?: string | null; open?: boolean; target?: string } | null = null;
   if (model.overflow > 0 && model.moreRoute) {
     peek = { route: model.moreRoute };
@@ -176,19 +177,24 @@ export function renderTodayCockpit(data: OverviewData | null | undefined, cfg: W
     const moreText = t('dashboard.todayMore', { count: hidden.length });
     const lessText = t('dashboard.todayLess');
     peek = { open: moreOpen, target: todayPeekTarget(hidden, now) };
-    parts.push(html`<div class="today-cockpit__rows today-cockpit__rows--more${wide ? ' today-cockpit__rows--next' : ''}" id="today-cockpit-more" style=${wide ? `--today-next-cols:${Math.min(PROGRAM_STRIP_CAP, hidden.length)}` : nothing} ?hidden=${!moreOpen}>${
-      hiddenRowsHtml(hidden)}</div>`);
+    moreRegion = html`<div class="today-cockpit__rows today-cockpit__rows--more${wide ? ' today-cockpit__rows--next' : ''}" id="today-cockpit-more" style=${wide ? `--today-next-cols:${Math.min(PROGRAM_STRIP_CAP, hidden.length)}` : nothing} ?hidden=${!moreOpen}>${
+      hiddenRowsHtml(hidden)}</div>`;
     more = html`<button type="button" class="today-cockpit__more today-cockpit__more--link${moreRow}" data-today-more
           aria-expanded=${moreOpen ? 'true' : 'false'} aria-controls="today-cockpit-more"
           data-more-label=${moreText} data-less-label=${lessText}>
           <span>${moreOpen ? lessText : moreText}</span><i data-lucide="chevron-down" class="icon-sm today-cockpit__more-icon" aria-hidden="true"></i>
         </button>`;
   }
+  // Unter der breiten Buehne steht der Knopf unter den Zeilen, die er zeigt;
+  // breit steht sein Fuss ueber ihnen, damit er beim Aufklappen unter dem
+  // Zeiger bleibt (#2297).
+  if (!wide && moreRegion) parts.push(moreRegion);
   if (!wide && more) parts.push(more);
   const footMore = wide ? more : null;
   if (model.coda || footMore) {
     parts.push(html`<div class="today-cockpit__foot">${model.coda ? html`<span class="today-cockpit__coda">${model.coda}</span>` : nothing}${footMore ?? nothing}</div>`);
   }
+  if (wide && moreRegion) parts.push(moreRegion);
   if (picture !== nothing) parts.unshift(renderTodayPeek(picture, peek));
 
   // Deckt der Nutzer alle vier Domänen über Widgets ab, wäre das Cockpit leer —

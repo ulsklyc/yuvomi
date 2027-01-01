@@ -358,12 +358,13 @@
   }
 }
 
-/* Ring aussen wie am Kalenderblock: innen laege er auf der Toenung. */
+/* Fokusring und Auswahlring liegen IM Block: zwischen zwei Bloecken sind 2px,
+ * ein Ring aussen lief in den des Nachbarn (#2297). */
 .today-timeline__event:focus-visible {
   position: relative;
   z-index: 3;
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
+  outline-offset: var(--focus-ring-offset-inset);
 }
 
 .today-timeline__title,
@@ -489,8 +490,8 @@
 /* DAS NAECHSTE SPRICHT IN DER LEISTE (Critique 2026-10-26, Befund 2; Lauf 2,
  * D2): eine Sprosse hoeher und am Anfang eine 2px-Kante in seinem Ton - der
  * Mast unter der Fahne, die seine Zeit nennt. Vorher stand es nur eine Sprosse
- * ueber dem Nachbarn (1,14:1) und sah aus wie der gewaehlte Block. Die Kante
- * steht innen, der Ring der Auswahl aussen: beide zugleich bleiben lesbar. */
+ * ueber dem Nachbarn (1,14:1) und sah aus wie der gewaehlte Block. Der Ring der
+ * Auswahl laeuft innen an ihr entlang. */
 .today-timeline__event--upnext {
   background: color-mix(in srgb, var(--c) var(--tint-raised), var(--color-surface));
   border-inline-start: 2px solid var(--c);
@@ -591,28 +592,26 @@
   }
 }
 
-/* DER GEWAEHLTE BLOCK TRAEGT EINEN RING AUSSEN in seinem Ton, mit einer
- * Fuge in der Flaechenfarbe - der Zeiger auf die Zeile darunter (Critique
- * 2026-10-26, Lauf 2: er war dieselbe Optik wie das Naechste). Vergangenes
- * bleibt grau und bekommt denselben Ring. Er hebt sich ueber die Nachbarn,
- * deren Kante er sonst unterliefe. */
+/* DER GEWAEHLTE BLOCK TRAEGT EINEN RING in seinem Ton, mit einer Fuge in der
+ * Flaechenfarbe - der Zeiger auf die Zeile darunter (Critique 2026-10-26, Lauf
+ * 2: er war dieselbe Optik wie das Naechste). Vergangenes bleibt grau und
+ * bekommt denselben Ring. */
 .today-timeline__event[aria-expanded="true"] {
   position: relative;
   z-index: 2;
   background: color-mix(in srgb, var(--c) var(--tint-raised), var(--color-surface));
-  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--c);
+  box-shadow: inset 0 0 0 2px var(--c), inset 0 0 0 3px var(--color-surface);
 }
 
 .today-timeline__event--past[aria-expanded="true"] {
   background: var(--color-surface-elevated-hover);
 }
 
-/* Gewaehlt UND fokussiert: der Fokusring liegt genau dort, wo der Ring der
- * Auswahl laege. Die Auswahl rueckt deshalb an die Kante, der Fokusring
- * umschliesst sie - zwei Ringe, zwei Farben, keiner verdeckt den anderen. */
+/* Gewaehlt UND fokussiert: der Fokusring liegt an der Kante, die Auswahl
+ * rueckt nach innen - zwei Ringe, zwei Farben, keiner verdeckt den anderen. */
 .today-timeline__event[aria-expanded="true"]:focus-visible {
   z-index: 3;
-  box-shadow: 0 0 0 2px var(--c);
+  box-shadow: inset 0 0 0 3px var(--color-surface), inset 0 0 0 5px var(--c);
 }
 
 /* Das Vergangene und der Strich liegen ueber den Spuren, unter den Bloecken

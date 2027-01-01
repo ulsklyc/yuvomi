@@ -437,7 +437,8 @@ export function wireTodayOverdue(root: ParentNode) {
  * Region (renderTodayPeek, `data-today-peek`): beide Knoepfe sagen
  * denselben Zustand, und nur der Tipp aufs Bild fuehrt danach zur ersten
  * kommenden Zeile. `+N weitere` behaelt den Fokus: das Aufgeklappte steht
- * direkt ueber ihm, das Bild dagegen liegt ueber allen Zeilen.
+ * direkt an ihm (schmal darueber, breit darunter), das Bild dagegen liegt
+ * ueber allen Zeilen.
  */
 export function wireTodayMore(root: ParentNode) {
   const toggles = [...root.querySelectorAll<HTMLElement>('[data-today-more]')];
@@ -446,15 +447,19 @@ export function wireTodayMore(root: ParentNode) {
       const open = btn.getAttribute('aria-expanded') !== 'true';
       const controls = btn.getAttribute('aria-controls');
       const region = root.querySelector<HTMLElement>(`#${controls}`);
-      toggleRegion(region, open);
+      const shown = toggleRegion(region, open);
       for (const toggle of toggles) {
         if (toggle !== btn && toggle.getAttribute('aria-controls') !== controls) continue;
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        const label = toggle.dataset.lessLabel ? toggle.querySelector('span') : null;
-        if (label) label.textContent = (open ? toggle.dataset.lessLabel : toggle.dataset.moreLabel) as string;
+        if (!toggle.dataset.lessLabel) continue;
+        const text = (open ? toggle.dataset.lessLabel : toggle.dataset.moreLabel) as string;
+        const label = toggle.querySelector('span');
+        // Das Bild traegt keinen Text, nur seinen Namen.
+        if (label) label.textContent = text;
+        else toggle.setAttribute('aria-label', text);
       }
       todayMoreOpen = open;
-      if (open && btn.dataset.todayPeek != null) revealTodayPeekTarget(region, btn.dataset.peekTarget);
+      if (open && btn.dataset.todayPeek != null) revealTodayPeekTarget(region, btn.dataset.peekTarget, shown);
     });
   });
 }

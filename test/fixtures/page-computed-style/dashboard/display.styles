@@ -495,6 +495,61 @@ main#component-root
                     font-variant-numeric: tabular-nums
                     line-height: 15.73px
                     white-space: nowrap
+            div.today-cockpit__foot
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 24px
+              padding-bottom: 14px
+              padding-left: 24px
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              button.today-cockpit__more.today-cockpit__more--link
+                display: flex
+                min-width: auto
+                min-height: 44px
+                margin-left: auto
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                justify-content: space-between
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-variant-numeric: tabular-nums
+                line-height: 19.11px
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                i.icon-sm.today-cockpit__more-icon
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  pointer-events: none
+                  font-style: italic
             div#today-cockpit-more.today-cockpit__rows.today-cockpit__rows--more.today-cockpit__rows--next
               display: none
               box-sizing: border-box
@@ -1595,61 +1650,6 @@ main#component-root
                   font-variant-numeric: tabular-nums
                   line-height: 19.11px
                   white-space: nowrap
-            div.today-cockpit__foot
-              display: flex
-              box-sizing: border-box
-              min-width: auto
-              min-height: 40px
-              padding-top: 12px
-              padding-right: 24px
-              padding-bottom: 14px
-              padding-left: 24px
-              border-top-width: 1px
-              border-top-style: solid
-              border-top-color: rgb(237, 234, 227)
-              align-items: center
-              row-gap: 12px
-              column-gap: 12px
-              button.today-cockpit__more.today-cockpit__more--link
-                display: flex
-                min-width: auto
-                min-height: 44px
-                margin-left: auto
-                padding-top: 0px
-                padding-right: 0px
-                padding-bottom: 0px
-                padding-left: 0px
-                border-top-width: 0px
-                border-right-width: 0px
-                border-bottom-width: 0px
-                border-left-width: 0px
-                border-top-style: none
-                border-right-style: none
-                border-bottom-style: none
-                border-left-style: none
-                background-color: rgba(0, 0, 0, 0)
-                justify-content: space-between
-                align-items: center
-                row-gap: 8px
-                column-gap: 8px
-                color: rgb(99, 97, 91)
-                font-size: 13px
-                font-variant-numeric: tabular-nums
-                line-height: 19.11px
-                cursor: pointer
-                span
-                  display: block
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                i.icon-sm.today-cockpit__more-icon
-                  display: block
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  flex-shrink: 0
-                  pointer-events: none
-                  font-style: italic
       h2#dashboard-widgets-title.sr-only
         position: absolute
         box-sizing: border-box

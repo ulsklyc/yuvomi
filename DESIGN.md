@@ -5485,7 +5485,9 @@ erreicht.** Vorher trugen die Bloecke in Woche und Tag nur `cursor: pointer`, un
   `aria-hidden`.
 - **Der Fokusring liegt aussen, wo Platz ist, innen, wo geschnitten wird.** Auf den getoenten
   Bloecken aussen (`--focus-ring-offset`, `z-index` ueber die Nachbar-Lanes): innen laege der
-  Akzent auf einer Toenung und schnitte die Vollton-Kante. In `.allday-cell` (schneidet ab)
+  Akzent auf einer Toenung und schnitte die Vollton-Kante. Die Bloecke der Zeitleiste in
+  „Heute wichtig" liegen dagegen 2px nebeneinander: dort sitzen Fokus- und Auswahlring innen,
+  sonst laufen zwei Nachbarringe ineinander (#2297). In `.allday-cell` (schneidet ab)
   und an der Monatszelle innen (`--focus-ring-offset-inset`, auf `::after` ueber den Baendern).
 - **Die Auswahl im Telefon-Monat wird angesagt, das Zeichnen nicht.** Eine polite Live-Region
   (`#cal-live`) ausserhalb von `#cal-body` - eine Region, die mit ihrem Inhalt entsteht, sagt
