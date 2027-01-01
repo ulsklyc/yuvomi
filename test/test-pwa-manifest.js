@@ -166,3 +166,42 @@ test('die Route wird wirklich ausgelesen', () => {
   assert.ok(Object.keys(server).length >= 10, 'die Route liefert auffaellig wenige Schluessel');
   assert.ok(server.icons.length >= 4, 'die Route fuehrt keine Icons');
 });
+
+// --------------------------------------------------------
+// App-Shortcuts (#3009): langes Druecken auf das installierte Symbol
+// --------------------------------------------------------
+
+const EXPECTED_SHORTCUTS = [
+  { name: 'Neuer Termin', short_name: 'Termin', url: '/calendar?new' },
+  { name: 'Einkaufsliste', short_name: 'Einkauf', url: '/shopping' },
+  { name: 'Neue Aufgabe', short_name: 'Aufgabe', url: '/tasks?new' },
+  { name: 'Kalender heute', short_name: 'Heute', url: '/calendar?date=today' },
+];
+
+test('beide Manifest-Quellen tragen genau die vier Shortcuts (#3009)', () => {
+  assert.deepEqual(staticManifest.shortcuts, EXPECTED_SHORTCUTS, 'public/manifest.json');
+  assert.deepEqual(serverManifest().shortcuts, EXPECTED_SHORTCUTS, 'Route /manifest.webmanifest');
+});
+
+// Gelesen statt importiert (wie serverManifestSource oben): routes.ts liegt unter
+// einem Browser-absoluten Pfad (`/settings/registry.ts` u.a.) und laesst sich
+// ausserhalb des Browser-Loaders der anderen Router-Tests nicht importieren.
+test('jede Shortcut-Adresse bleibt im Scope und fuehrt zu einer bekannten Route (#3009)', () => {
+  const routesSource = readFileSync(path.join(HERE, '..', 'public', 'shell', 'router', 'routes.ts'), 'utf8');
+  const knownPaths = new Set([...routesSource.matchAll(/path:\s*'([^']+)'/g)].map((m) => m[1]));
+  for (const { url } of EXPECTED_SHORTCUTS) {
+    const shortcutPath = url.split('?')[0];
+    assert.ok(shortcutPath.startsWith('/'), `${url}: ausserhalb des Scope "/"`);
+    assert.ok(knownPaths.has(shortcutPath), `${url}: "${shortcutPath}" ist keine bekannte Route`);
+  }
+});
+
+// Die beiden Erstellen-Shortcuts tragen `?new` - denselben Parameter, den
+// consumeNewShortcut() (utils/fab.ts) nach der Navigation ausliest, um die
+// Primaeraktion der Seite auszuloesen (Details und Verhalten: test-fab.js).
+test('die beiden Erstellen-Shortcuts tragen ?new, "heute" traegt ?date=today (#3009)', () => {
+  const byName = Object.fromEntries(EXPECTED_SHORTCUTS.map((s) => [s.name, s.url]));
+  assert.equal(new URLSearchParams(byName['Neuer Termin'].split('?')[1]).has('new'), true);
+  assert.equal(new URLSearchParams(byName['Neue Aufgabe'].split('?')[1]).has('new'), true);
+  assert.equal(new URLSearchParams(byName['Kalender heute'].split('?')[1]).get('date'), 'today');
+});

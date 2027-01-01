@@ -5820,6 +5820,25 @@ test('Agenda: ein geteilter Auswahl-Link <id>.<Tag> positioniert Cursor und Term
   eq('', null);
 });
 
+// App-Shortcut "Kalender heute" (#3009): ein Manifest-Eintrag traegt eine
+// feste Adresse, und `today` waere als YYYY-MM-DD erst am Installationstag
+// richtig - er meint das Heute DES HAUSHALTS (state.today), jeder andere Wert
+// behaelt seine bisherige Bedeutung.
+test('?date=today oeffnet die Tagesansicht auf state.today (#3009)', () => {
+  const previousToday = calendarHelpers.state.today;
+  try {
+    calendarHelpers.state.today = '2026-07-04';
+    assert(calendarHelpers.dayDeepLinkDate(new URLSearchParams('date=today')) === '2026-07-04',
+      'today meint state.today, nicht ein hartes Datum');
+    assert(calendarHelpers.dayDeepLinkDate(new URLSearchParams('date=2026-01-01')) === '2026-01-01',
+      'ein fester Tag behaelt seine Bedeutung');
+    assert(calendarHelpers.dayDeepLinkDate(new URLSearchParams('open=12&date=today')) === '',
+      'mit ?open= gewinnt das Vorkommen, "today" zaehlt dort nicht');
+  } finally {
+    calendarHelpers.state.today = previousToday;
+  }
+});
+
 test('Rasterbloecke nennen im Namen den Tag ihrer Spalte, die Agenda nicht (A2 P2-2)', () => {
   // Im Wochen- und Tagesraster tragen die Spalten kein Label: "Fussball,
   // 14:00" sagte nicht, an welchem der sieben Tage. Die Agenda-Zeile steht

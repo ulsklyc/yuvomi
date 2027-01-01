@@ -195,7 +195,7 @@
   "test-popover-menu.js": {"class":"V","sBlocks":0,"targets":["public/styles/","public/styles/tokens.css"],"fate":"stays:cascade"},
   "test-preferences-module-colors.js": {"class":"V","sBlocks":0,"targets":["public/","public/styles/tokens.css"],"fate":"stays:executed"},
   "test-push.js": {"class":"M","sBlocks":3,"targets":["public/router.ts","public/shell/"],"fate":"falls-with:public/router.ts"},
-  "test-pwa-manifest.js": {"class":"M","sBlocks":6,"targets":["public/index.html","public/manifest.json","public/styles/tokens.css","server/index.js"],"fate":"falls-with:public/index.html"},
+  "test-pwa-manifest.js": {"class":"M","sBlocks":6,"targets":["public/index.html","public/manifest.json","public/shell/router/routes.ts","public/styles/tokens.css","server/index.js"],"fate":"falls-with:public/index.html"},
   "test-quick-add-parser.js": {"class":"V","sBlocks":0,"targets":["public/utils/quick-add/"],"fate":"stays:contract"},
   "test-quick-links-browser.js": {"class":"V","sBlocks":0,"targets":["public/components/modal/dead-time.ts","public/components/modal/index.ts"],"fate":"stays:coupling"},
   "test-readme-consistency.js": {"class":"M","sBlocks":3,"targets":["public/pages/shopping/dialogs/meal-import.ts","public/pages/shopping/dialogs/pantry-transfer.ts","public/router.ts","public/shell/","public/sw.js","server/authorize/catalog.ts","server/db.js","server/display-scopes.js","server/migrations/","server/routes/backup.js","server/routes/shopping/handover.ts","server/services/invites.js","server/services/kitchen-handover.js","server/services/reminder-origins.js","server/services/rewards.js","server/services/two-factor.js"],"fate":"falls-with:public/pages/shopping/"},

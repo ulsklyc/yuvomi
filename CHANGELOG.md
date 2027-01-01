@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **App shortcuts on the installed icon** (#3009). Long-pressing (or right-clicking, on desktop
+  Chrome/Edge) the installed Yuvomi icon now offers four shortcuts: Neuer Termin, Einkaufsliste,
+  Neue Aufgabe and Kalender heute. The two "new" shortcuts open their page and immediately trigger
+  its create dialog, like the `n` key; "Kalender heute" opens the day view on the household's
+  today. No new icons - the browser falls back to the app icon.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

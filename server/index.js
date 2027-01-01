@@ -571,6 +571,19 @@ app.get('/manifest.webmanifest', apiLimiter, (req, res) => {
     },
     lang: 'de-DE',
     categories: ['productivity', 'lifestyle'],
+    // App-Shortcuts (#3009): langes Druecken auf das installierte Symbol.
+    // Dieselben vier Eintraege wie public/manifest.json - test:pwa-manifest
+    // haelt beide Quellen zusammen. `/calendar?new` und `/tasks?new` loesen
+    // nach der Navigation die Primaeraktion der Seite aus (consumeNewShortcut
+    // in utils/fab.ts), weil ein Manifest-Eintrag nur eine Adresse tragen
+    // kann, keinen Klick. Keine eigenen Icons: der Browser faellt auf die
+    // App-Icons zurueck.
+    shortcuts: [
+      { name: 'Neuer Termin', short_name: 'Termin', url: '/calendar?new' },
+      { name: 'Einkaufsliste', short_name: 'Einkauf', url: '/shopping' },
+      { name: 'Neue Aufgabe', short_name: 'Aufgabe', url: '/tasks?new' },
+      { name: 'Kalender heute', short_name: 'Heute', url: '/calendar?date=today' },
+    ],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

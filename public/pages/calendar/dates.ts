@@ -121,9 +121,18 @@ export function openDeepLink(params: URLSearchParams): { id: string; date: strin
   return { id: m[1], date: validDateParam(m[2]) || validDateParam(params.get('date')) };
 }
 
+/**
+ * `?date=today` (App-Shortcut des Manifests, #3009): der Manifest-Eintrag
+ * traegt eine feste Adresse, und `today` waere als `YYYY-MM-DD` erst am Tag
+ * der Installation richtig. Er meint das Heute DES HAUSHALTS (`state.today`,
+ * nicht das des Geraets) - jeder andere Wert behaelt seine bisherige
+ * Bedeutung und laeuft weiter durch validDateParam().
+ */
 export function dayDeepLinkDate(params: URLSearchParams): string {
   if (params.get('open')) return '';
-  return validDateParam(params.get('date'));
+  const raw = params.get('date');
+  if (raw === 'today') return state.today;
+  return validDateParam(raw);
 }
 
 export function deepLinkTargetDate(initialEvent: CalendarEvent | null | undefined, dateParam: string | null | undefined): string {

@@ -5,12 +5,13 @@
  * zuvor pro Seite handgeschriebene `<button class="page-fab">`-Markup und gibt
  * Tab-Modulen einen Kontext-FAB, dessen Aktion dem aktiven Tab folgt.
  *
- * Fuenf Wege:
+ * Sechs Wege:
  *   - pageFabHtml()      → HTML-String für Template-Literal-Seiten (eigene Klick-Verdrahtung).
  *   - createPageFab()    → DOM-Element mit onClick, für DOM-basierte / dynamische Seiten.
  *   - findPageFab()      → den FAB der aktuellen Seite finden (dokumentweit, siehe dort).
  *   - setPageFabAction() → Aktion/Label/Sichtbarkeit eines Kontext-FAB je Tab aktualisieren.
  *   - triggerPageFab()   → der `n`-Kurzbefehl: den FAB auslösen, wenn die Seite ihn anbietet.
+ *   - consumeNewShortcut() → `?new` (App-Shortcut des Manifests, #3009): derselbe Auslöser.
  *
  * WO DER FAB LEBT: Eine Seite legt ihn in ihrem Page-Root an, aber dort bleibt er
  * nicht - der Router hebt ihn nach dem Rendern in die Shell-Layer neben dem
@@ -181,5 +182,33 @@ export function triggerPageFab(doc: Document = document): boolean {
     fab.focus?.({ preventScroll: true });
   }
   fab.click();
+  return true;
+}
+
+/**
+ * `?new` (App-Shortcut des Manifests, #3009): ein Manifest-Eintrag kann nur
+ * eine Adresse tragen, keinen Klick. `/calendar?new` und `/tasks?new` lösen
+ * deshalb nach der ersten Navigation dieselbe Primäraktion aus wie der
+ * `n`-Kurzbefehl (triggerPageFab).
+ *
+ * Der Parameter faellt per replaceState aus der Adresse, BEVOR der Dialog
+ * aufgeht - sonst reicht ein Neuladen des fertigen Dialogs ihn weiter und
+ * oeffnet ihn erneut. Andere Parameter und der Hash bleiben unberuehrt.
+ * @param loc
+ * @param hist
+ * @param doc
+ * @returns ob `?new` vorlag
+ */
+export function consumeNewShortcut(
+  loc: Pick<Location, 'search' | 'pathname' | 'hash'> = location,
+  hist: Pick<History, 'replaceState' | 'state'> = history,
+  doc: Document = document,
+): boolean {
+  const params = new URLSearchParams(loc.search);
+  if (!params.has('new')) return false;
+  params.delete('new');
+  const qs = params.toString();
+  hist.replaceState(hist.state, '', `${loc.pathname}${qs ? `?${qs}` : ''}${loc.hash}`);
+  triggerPageFab(doc);
   return true;
 }
