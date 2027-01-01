@@ -11,7 +11,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { consumeNewShortcut } from '../public/utils/fab.ts';
 
-/** Ein Dokument mit genau einem `.page-fab`, fuer triggerPageFab() darin. */
+/**
+ * Ein Dokument mit genau einem `.page-fab`, fuer triggerPageFab() darin.
+ * @param {{ readonly?: boolean }} [opts]
+ */
 function fakeDoc({ readonly = false } = {}) {
   let clicked = 0;
   let focused = 0;
@@ -21,20 +24,21 @@ function fakeDoc({ readonly = false } = {}) {
   };
   const body = {};
   const doc = {
-    documentElement: { hasAttribute: (name) => readonly && name === 'data-module-readonly' },
+    documentElement: { hasAttribute: (/** @type {string} */ name) => readonly && name === 'data-module-readonly' },
     body,
     activeElement: body,
-    querySelector: (sel) => (sel === '.page-fab' ? fab : null),
+    querySelector: (/** @type {string} */ sel) => (sel === '.page-fab' ? fab : null),
   };
-  return { doc, clicks: () => clicked, focuses: () => focused };
+  return { doc: /** @type {any} */ (doc), clicks: () => clicked, focuses: () => focused };
 }
 
+/** @param {string} href */
 function fakeAddress(href) {
   const url = new URL(href);
   const loc = { get search() { return url.search; }, get pathname() { return url.pathname; }, get hash() { return url.hash; } };
-  const writes = [];
-  const hist = { state: { some: 'state' }, replaceState(state, _title, to) { writes.push({ state, to }); } };
-  return { loc, hist, writes };
+  const writes = /** @type {Array<{ state: unknown, to: string }>} */ ([]);
+  const hist = { state: /** @type {unknown} */ ({ some: 'state' }), replaceState(/** @type {unknown} */ state, /** @type {string} */ _title, /** @type {string} */ to) { writes.push({ state, to }); } };
+  return { loc: /** @type {any} */ (loc), hist: /** @type {any} */ (hist), writes };
 }
 
 test('?new: wird aus der Adresse genommen und loest den Seiten-FAB aus', () => {
