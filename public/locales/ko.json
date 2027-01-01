@@ -1335,6 +1335,7 @@
         "toggleHolidays": "공휴일",
         "toggleSchool": "방학",
         "toggleBirthdays": "생일",
+        "toggleTasks": "할 일",
         "toggleMonthTitles": "일정 제목",
         "monthOpenDay": "{{date}} 일 보기 열기",
         "monthShowWeek": "이번 주만 보기",

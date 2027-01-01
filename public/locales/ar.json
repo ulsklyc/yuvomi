@@ -1565,6 +1565,7 @@
         "toggleHolidays": "العطلات الرسمية",
         "toggleSchool": "العطلات المدرسية",
         "toggleBirthdays": "أعياد الميلاد",
+        "toggleTasks": "المهام",
         "toggleMonthTitles": "عناوين المواعيد",
         "monthOpenDay": "فتح عرض اليوم لـ {{date}}",
         "monthShowWeek": "عرض هذا الأسبوع فقط",

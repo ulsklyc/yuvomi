@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Ngày lễ",
         "toggleSchool": "Kỳ nghỉ học",
         "toggleBirthdays": "Sinh nhật",
+        "toggleTasks": "Nhiệm vụ",
         "toggleMonthTitles": "Tiêu đề sự kiện",
         "monthOpenDay": "Mở chế độ xem ngày cho {{date}}",
         "monthShowWeek": "Chỉ hiện tuần này",

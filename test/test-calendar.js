@@ -4174,8 +4174,51 @@ test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', ()
     mitFilterzustand({ ...basis, hiddenSources: new Map([['cal:5', {}], ['sub:7', {}]]) }, () => {
       assert(activeFilterCount() === 1, `zwei ausgeblendete Quellen sind EINE Achse, war ${activeFilterCount()}`);
     });
+    // #3180: die Aufgaben-Ebene zaehlt wie Geburtstage/Feiertage - an der Vorgabe nicht, ausgeschaltet EIN Filter.
+    mitFilterzustand({ ...basis, hiddenSources: new Map(), layerTasks: true }, () => {
+      assert(activeFilterCount() === 0, `an der Vorgabe kein Filter, war ${activeFilterCount()}`);
+    });
+    mitFilterzustand({ ...basis, hiddenSources: new Map(), layerTasks: false }, () => {
+      assert(activeFilterCount() === 1, `ausgeschaltet ist es EIN Filter, war ${activeFilterCount()}`);
+    });
   } finally {
     globalThis.window = previousWindow;
+  }
+});
+
+// --------------------------------------------------------
+// #3180: Ebene fuer die faelligen Aufgaben-Chips/-Zeilen
+// --------------------------------------------------------
+
+test('#3180: tasksOnDay() liefert nichts mehr, sobald die Ebene aus ist - Monat, Woche und Tag haengen alle an dieser einen Quelle (Agenda/Telefonliste: dayGroup() ruft dieselbe Funktion, test/test-calendar-page.js)', () => {
+  const { tasksOnDay } = calendarHelpers;
+  const aufgabe = /** @type {CalendarTask} */ (/** @type {unknown} */ ({ id: 81, title: 'Aufgabe 81', priority: 'high', status: 'open', due_date: RICH_DAY, due_time: null }));
+  mitFilterzustand({ tasks: [aufgabe], layerTasks: true, people: new Set() }, () => {
+    assert(tasksOnDay(RICH_DAY).length === 1, 'an der Vorgabe steht die Aufgabe');
+  });
+  mitFilterzustand({ tasks: [aufgabe], layerTasks: false, people: new Set() }, () => {
+    assert(tasksOnDay(RICH_DAY).length === 0, 'ausgeschaltet bleibt die Zelle leer');
+  });
+});
+
+test('#3180: restoreLayers() liest die Aufgaben-Ebene wie Feiertage/Geburtstage (Opt-out statt Opt-in)', () => {
+  const { restoreLayers, state } = calendarHelpers;
+  const vorher = state.layerTasks;
+  try {
+    mitSpeicher({}, () => {
+      restoreLayers();
+      assert(state.layerTasks === true, 'ohne gespeicherten Wert ist die Ebene an - kein Bestand verliert seine Chips');
+    });
+    mitSpeicher({ 'yuvomi:calendar:layer:tasks': 'false' }, () => {
+      restoreLayers();
+      assert(state.layerTasks === false, 'explizit ausgeschaltet bleibt es beim naechsten Laden so');
+    });
+    mitSpeicher({ 'yuvomi:calendar:layer:tasks': 'true' }, () => {
+      restoreLayers();
+      assert(state.layerTasks === true);
+    });
+  } finally {
+    state.layerTasks = vorher;
   }
 });
 

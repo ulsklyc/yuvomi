@@ -1316,6 +1316,7 @@
         "toggleHolidays": "法定節假日",
         "toggleSchool": "學校假期",
         "toggleBirthdays": "生日",
+        "toggleTasks": "任務",
         "toggleMonthTitles": "事件標題",
         "monthOpenDay": "開啟 {{date}} 的日檢視",
         "monthShowWeek": "只顯示本週",

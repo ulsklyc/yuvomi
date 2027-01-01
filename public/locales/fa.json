@@ -1335,6 +1335,7 @@
         "toggleHolidays": "تعطیلات رسمی",
         "toggleSchool": "تعطیلات مدرسه",
         "toggleBirthdays": "تولدها",
+        "toggleTasks": "کارها",
         "toggleMonthTitles": "عنوان رویدادها",
         "monthOpenDay": "باز کردن نمای روز برای {{date}}",
         "monthShowWeek": "فقط این هفته را نشان بده",

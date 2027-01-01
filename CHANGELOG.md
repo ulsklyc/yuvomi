@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A "Tasks" layer hides the due-date task chips and rows in the calendar** (#3180). Next to the
+  existing layer toggles for holidays, school holidays, schedule, waste and birthdays, the filter
+  sheet now has one for tasks. On by default, so nothing changes for existing installs; turn it off
+  to drop the due-date chips from month, week and day, and the task rows from the agenda and the
+  phone month's day list, everywhere `tasksOnDay()` feeds them. Stored per device in `localStorage`
+  (`yuvomi:calendar:layer:tasks`), counted by the filter button's badge, and restored by the filter
+  sheet's reset. The task list itself is untouched.
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

@@ -1335,6 +1335,7 @@
         "toggleHolidays": "Hari libur",
         "toggleSchool": "Libur sekolah",
         "toggleBirthdays": "Ulang tahun",
+        "toggleTasks": "Tugas",
         "toggleMonthTitles": "Judul acara",
         "monthOpenDay": "Buka tampilan hari untuk {{date}}",
         "monthShowWeek": "Tampilkan minggu ini saja",

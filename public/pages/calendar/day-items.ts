@@ -26,6 +26,7 @@ export function filterTasksForCalendar(tasks: CalendarTask[]): CalendarTask[] {
 
 /** Tasks, die an einem bestimmten Tag fällig sind. */
 export function tasksOnDay(dateStr: string): CalendarTask[] {
+  if (!state.layerTasks) return [];
   const list = _dayIndex.active
     ? (_dayIndex.tasks.get(dateStr) ?? [])
     : state.tasks.filter((t) => t.due_date === dateStr);

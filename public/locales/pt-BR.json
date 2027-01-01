@@ -1314,6 +1314,7 @@
         "toggleHolidays": "Feriados",
         "toggleSchool": "Férias escolares",
         "toggleBirthdays": "Aniversários",
+        "toggleTasks": "Tarefas",
         "toggleMonthTitles": "Títulos dos eventos",
         "monthOpenDay": "Abrir a visualização do dia {{date}}",
         "monthShowWeek": "Mostrar só esta semana",

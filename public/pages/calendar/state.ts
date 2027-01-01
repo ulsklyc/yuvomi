@@ -252,6 +252,7 @@ export interface CalendarPageState {
   layerBirthdays: boolean;
   layerSchedule: boolean;
   layerWaste: boolean;
+  layerTasks: boolean;
   wasteVisibleTypeIds: Set<number>;
   wasteOccurrences: CalendarWasteOccurrence[];
   /** Kept apart from loadError: a waste failure does not blank the other layers. */
@@ -350,6 +351,7 @@ export const state: CalendarPageState = {
   // (DEFAULT_HIDDEN_WIDGETS) - ein bestehender Haushalt bekommt beim Update
   // auf dieses Feature keinen ungefragt vollen Kalender voller Muelltermine.
   layerWaste:    false,    // computed Waste occurrence overlay (#1063 Phase 5) - opt-in
+  layerTasks:    true,     // toggle for the due-date task chip/row layer (#3180)
   wasteVisibleTypeIds: new Set(), // per-type visibility nested under the waste layer (#1063 Phase 10); empty = all
   wasteOccurrences: [],
   wasteLoadError: null,    // independent from loadError - a Waste fetch failure never blanks ordinary content

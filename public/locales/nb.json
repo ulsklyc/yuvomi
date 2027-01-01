@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Offisielle høytider",
         "toggleSchool": "Skoleferier",
         "toggleBirthdays": "Bursdager",
+        "toggleTasks": "Oppgaver",
         "toggleMonthTitles": "Hendelsesnavn",
         "monthOpenDay": "Oversikt over åpen dag for {{date}}",
         "monthShowWeek": "Vis kun denne uken",

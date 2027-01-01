@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Feestdagen",
         "toggleSchool": "Schoolvakanties",
         "toggleBirthdays": "Verjaardagen",
+        "toggleTasks": "Taken",
         "toggleMonthTitles": "Afspraaktitels",
         "monthOpenDay": "Dagweergave openen voor {{date}}",
         "monthShowWeek": "Alleen deze week tonen",

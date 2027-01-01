@@ -1482,6 +1482,7 @@
         "toggleHolidays": "Праздничные дни",
         "toggleSchool": "Школьные каникулы",
         "toggleBirthdays": "Дни рождения",
+        "toggleTasks": "Задачи",
         "toggleMonthTitles": "Названия событий",
         "monthOpenDay": "Открыть день {{date}}",
         "monthShowWeek": "Показать только эту неделю",

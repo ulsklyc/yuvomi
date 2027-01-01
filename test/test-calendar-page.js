@@ -856,6 +856,23 @@ test('the filter sheet: people first (mine, then chips), sources and layers as s
   });
 });
 
+// #3180: die Ebene schaltet sich am Filterblatt wie waste/birthdays, zaehlt am
+// Knopf und der Reset stellt sie zurueck. Die Gate-Logik selbst (alle Ansichten
+// haengen an tasksOnDay()) steht in test/test-calendar.js.
+test('#3180: die Aufgaben-Ebene schaltet den Monats-Chip ab, zaehlt am Knopf und der Reset stellt sie zurueck', async () => {
+  await withCalendar({ view: 'month', width: DESKTOP, tasks: [BINS] }, async (page) => {
+    assert.equal(page.at('#cal-filters').textContent.trim(), '', 'an der Vorgabe kein Filter');
+    flip(/** @type {FakeElement} */ (openFilters(page).querySelector('[data-filter-layer="tasks"]')), false);
+    await page.quiet();
+    assert.equal(page.container.querySelector('.month-day .cal-task-chip'), null, 'live aus');
+    assert.equal(page.at('#cal-filters').textContent.trim(), '1', 'aus zaehlt als Filter');
+    openFilters(page).querySelectorAll('button').find((el) => el.textContent.includes('common.filtersResetDefault'))?.click();
+    await page.quiet();
+    assert.ok(page.container.querySelector('.month-day .cal-task-chip'), 'der Reset bringt den Chip zurueck');
+    assert.equal(page.at('#cal-filters').textContent.trim(), '', 'und zaehlt wieder als kein Filter');
+  });
+});
+
 test('beside the sidebar the sheet carries layers only, the count and the reset leave the axes of the sidebar alone (R23)', async () => {
   /** @type {[string, string][]} */
   const local = [['yuvomi:calendar:layer:birthdays', 'false']];

@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Αργίες",
         "toggleSchool": "Σχολικές διακοπές",
         "toggleBirthdays": "Γενέθλια",
+        "toggleTasks": "Εργασίες",
         "toggleMonthTitles": "Τίτλοι συμβάντων",
         "monthOpenDay": "Άνοιγμα προβολής ημέρας για {{date}}",
         "monthShowWeek": "Εμφάνιση μόνο αυτής της εβδομάδας",

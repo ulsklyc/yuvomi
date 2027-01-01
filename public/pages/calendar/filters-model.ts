@@ -244,6 +244,7 @@ export function activeFilterCount() {
   if (hp.holiday_show_public && !state.layerHolidays) n += 1;
   if (hp.holiday_show_school && !state.layerSchool) n += 1;
   if (!state.layerBirthdays) n += 1;
+  if (!state.layerTasks) n += 1;
   if (scheduleEnabled() && !state.layerSchedule) n += 1;
   // Die AUS-Stellung der Waste-Ebene zaehlt NICHT: sie ist Opt-in und AUS ist
   // ihre Vorgabe (siehe state.layerWaste und #cal-filters-reset), also nimmt

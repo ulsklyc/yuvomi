@@ -12,7 +12,7 @@ import { toggleRowHtml } from '/components/toggle-row.ts';
 import { moduleAccess } from '/permissions.ts';
 import { calHooks, calState, state } from './state.ts';
 import type { CalendarUser, CalendarViewer } from './state.ts';
-import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_WASTE_KEY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED, WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
+import { ASSIGNED_TO_ME_KEY, HIDDEN_SOURCES_KEY, HOLIDAY_PUBLIC_FALLBACK, HOLIDAY_SCHOOL_FALLBACK, LAYER_BIRTHDAYS_KEY, LAYER_HOLIDAYS_KEY, LAYER_SCHEDULE_KEY, LAYER_SCHOOL_KEY, LAYER_TASKS_KEY, LAYER_WASTE_KEY, PEOPLE_FILTER_KEY, SCHEDULE_DISPLAY_KEY, UNASSIGNED, WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { calendarSources, railCarriesFilters, scheduleEnabled, wasteEnabled } from './filters-model.ts';
 import { persistWasteTypeFilter, scheduleLegendHtml, wasteTypeOptions } from './overlays.ts';
 import { openLocalCalendarsModal } from './local-calendars.ts';
@@ -85,6 +85,10 @@ export function availableLayers() {
   rows.push({
     key: 'birthdays', label: t('calendar.toggleBirthdays'),
     checked: state.layerBirthdays, color: null,
+  });
+  rows.push({
+    key: 'tasks', label: t('calendar.toggleTasks'),
+    checked: state.layerTasks, color: null,
   });
   return rows;
 }
@@ -206,7 +210,7 @@ export function calendarFilterParts({ people = state.users ?? [], sources = cale
 }
 
 /** The state field each toggleable layer writes (LAYER_STATE). */
-type LayerField = 'layerHolidays' | 'layerSchool' | 'layerSchedule' | 'layerWaste' | 'layerBirthdays';
+type LayerField = 'layerHolidays' | 'layerSchool' | 'layerSchedule' | 'layerWaste' | 'layerBirthdays' | 'layerTasks';
 
 const LAYER_STATE: Record<string, [LayerField, string]> = {
   holidays:  ['layerHolidays',  LAYER_HOLIDAYS_KEY],
@@ -214,6 +218,7 @@ const LAYER_STATE: Record<string, [LayerField, string]> = {
   schedule:  ['layerSchedule',  LAYER_SCHEDULE_KEY],
   waste:     ['layerWaste',     LAYER_WASTE_KEY],
   birthdays: ['layerBirthdays', LAYER_BIRTHDAYS_KEY],
+  tasks:     ['layerTasks',     LAYER_TASKS_KEY],
 };
 
 /**
@@ -350,6 +355,7 @@ export function openCalendarFilters() {
     state.layerWaste = false;
     state.wasteVisibleTypeIds.clear();
     state.layerBirthdays = true;
+    state.layerTasks = true;
     // Zurueckgesetzt wird, was das Blatt zeigt: neben der Seitenleiste
     // gehoeren Personen und Kalender ihr und bleiben stehen.
     if (!rail) {
@@ -366,6 +372,7 @@ export function openCalendarFilters() {
       const wasteKey = accountKey(WASTE_VISIBLE_TYPES_KEY, state.user?.id);
       if (wasteKey) localStorage.removeItem(wasteKey);
       localStorage.setItem(LAYER_BIRTHDAYS_KEY, 'true');
+      localStorage.setItem(LAYER_TASKS_KEY, 'true');
       if (!rail) persistAssignedToMe(false);
     } catch {}
     if (!rail) persistPeopleFilter();
@@ -424,6 +431,7 @@ export function restoreLayers() {
   state.layerSchool   = localStorage.getItem(LAYER_SCHOOL_KEY)   !== 'false';
   state.layerBirthdays = localStorage.getItem(LAYER_BIRTHDAYS_KEY) !== 'false';
   state.layerSchedule = localStorage.getItem(LAYER_SCHEDULE_KEY) !== 'false';
+  state.layerTasks     = localStorage.getItem(LAYER_TASKS_KEY)     !== 'false';
   // Opt-in statt Opt-out (siehe state.layerWaste): AN nur, wenn der Haushalt
   // die Ebene selbst schon einmal eingeschaltet hat.
   state.layerWaste     = localStorage.getItem(LAYER_WASTE_KEY)     === 'true';

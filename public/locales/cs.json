@@ -1402,6 +1402,7 @@
         "toggleHolidays": "Státní svátky",
         "toggleSchool": "Školní prázdniny",
         "toggleBirthdays": "Narozeniny",
+        "toggleTasks": "Úkoly",
         "toggleMonthTitles": "Názvy událostí",
         "monthOpenDay": "Otevřít denní zobrazení pro {{date}}",
         "monthShowWeek": "Zobrazit jen tento týden",

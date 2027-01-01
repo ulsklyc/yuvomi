@@ -1482,6 +1482,7 @@
         "toggleHolidays": "Святкові дні",
         "toggleSchool": "Шкільні канікули",
         "toggleBirthdays": "Дні народження",
+        "toggleTasks": "Завдання",
         "toggleMonthTitles": "Назви подій",
         "monthOpenDay": "Відкрити день {{date}}",
         "monthShowWeek": "Показати лише цей тиждень",
