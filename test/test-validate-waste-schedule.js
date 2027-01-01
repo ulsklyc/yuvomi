@@ -789,7 +789,11 @@ test('only guard: the bounds and types the handlers no longer check are the docu
   assert.deepEqual(wasteOverride.properties.replacement_date.type, ['string', 'null']);
   assert.deepEqual(shape(wasteOverride.properties.note), { type: ['string', 'null'] });
   const scheduleOverride = bodyOf('/api/v1/schedule/overrides/{dateKey}', 'put');
-  assert.deepEqual([...scheduleOverride.required].sort(), ['field_values', 'note', 'shift_type_id']);
+  assert.deepEqual([...scheduleOverride.required].sort(), ['field_values', 'note']);
+  assert.deepEqual(
+    scheduleOverride.anyOf.map((/** @type {any} */ branch) => [...branch.required].sort()),
+    [['entries'], ['shift_type_id']],
+  );
   assert.ok(scheduleOverride.properties.shift_type_id.anyOf.some((/** @type {any} */ s) => s.type === 'null'));
   // PUT /waste/feed/types: a list of integers or null, required.
   const feedTypes = schemas.WasteFeedTypeSelectionInput;

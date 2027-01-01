@@ -4,7 +4,7 @@
 
 import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { dateRangeText } from '/utils/date-format.ts';
+import { dateRangeText, shiftTimeText } from '/utils/date-format.ts';
 import { foreign } from '/utils/lit-draw.ts';
 import type { Markup } from '/utils/lit-draw.ts';
 import { shiftTypeLabel } from '/utils/shift-label.ts';
@@ -15,15 +15,41 @@ import { sameFieldValues } from '../model.ts';
 import { readOnly, userName, canWrite } from '../access.ts';
 import { editDeleteMenu } from '../form-fields.ts';
 import { byPersonThenDate } from './patterns.ts';
+import type { ScheduleOverrideEntry } from '../types.ts';
+
+export function normalizedOverrideEntries(row: { shift_type_id?: number | null; entries?: ScheduleOverrideEntry[] }): ScheduleOverrideEntry[] {
+  if (Array.isArray(row.entries)) {
+    return row.entries.map((entry) => ({
+      shift_type_id: Number(entry.shift_type_id),
+      start_time: entry.start_time ?? null,
+      end_time: entry.end_time ?? null,
+    }));
+  }
+  if (row.shift_type_id != null) {
+    return [{ shift_type_id: Number(row.shift_type_id), start_time: null, end_time: null }];
+  }
+  return [];
+}
+
+function sameOverrideEntries(a: ScheduleOverrideEntry[], b: ScheduleOverrideEntry[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, index) => {
+    const other = b[index];
+    return Number(item.shift_type_id) === Number(other.shift_type_id)
+      && (item.start_time ?? null) === (other.start_time ?? null)
+      && (item.end_time ?? null) === (other.end_time ?? null);
+  });
+}
 
 export function overrideGroups(overrides = scheduleMod.state.overrides) {
   const sorted = [...overrides].sort(byPersonThenDate());
   const groups = [];
   for (const row of sorted) {
     const last = groups[groups.length - 1];
+    const rowEntries = normalizedOverrideEntries(row);
     const sameSeries = last
       && Number(last.user_id) === Number(row.user_id)
-      && ((last.shift_type_id == null && row.shift_type_id == null) || Number(last.shift_type_id) === Number(row.shift_type_id));
+      && sameOverrideEntries(last.entries, rowEntries);
     // field_values tragen dieselbe "muss uebereinstimmen, um zu verschmelzen"-
     // Regel wie note schon immer - zwei Tage mit unterschiedlichen Werten sind
     // keine eine Reihe, auch wenn Schichttyp und Notiz zufaellig gleich sind.
@@ -32,7 +58,7 @@ export function overrideGroups(overrides = scheduleMod.state.overrides) {
       last.to = row.date_key;
       last.ids.push(row.id);
     } else {
-      groups.push({ user_id: row.user_id, shift_type_id: row.shift_type_id, note: row.note, field_values: row.field_values ?? {}, from: row.date_key, to: row.date_key, ids: [row.id] });
+      groups.push({ user_id: row.user_id, shift_type_id: rowEntries[0]?.shift_type_id ?? null, entries: rowEntries, note: row.note, field_values: row.field_values ?? {}, from: row.date_key, to: row.date_key, ids: [row.id] });
     }
   }
   return groups;
@@ -60,12 +86,17 @@ export function overrideRows(): Markup {
   const groups = overrideGroups();
   if (!groups.length) return emptyOverrideState();
   return html`<div class="row-carrier">${groups.map((group) => {
-    const type = scheduleMod.state.types.find((item) => Number(item.id) === Number(group.shift_type_id));
-    const swatchColor = type ? type.color : 'var(--color-border)';
-    // DER ZEILENTITEL IST DAS OBJEKT (R24, Critique G1-Schichtplan-P3-2): was
-    // gilt („U · Urlaub"), darunter wann und fuer wen. Bis R24 stand das Datum
-    // als Titel und die Schicht nur in der Metazeile - eine Liste von Daten.
-    const typeLabel = type ? (shiftTypeLabel(type)) : t('schedule.freeDay');
+    const entries = group.entries ?? [];
+    const firstType = entries.length ? scheduleMod.state.types.find((item) => Number(item.id) === Number(entries[0].shift_type_id)) : undefined;
+    const swatchColor = firstType ? firstType.color : 'var(--color-border)';
+    const typeLabel = entries.length
+      ? entries.map((entry) => {
+        const itemType = scheduleMod.state.types.find((candidate) => Number(candidate.id) === Number(entry.shift_type_id));
+        const base = itemType ? shiftTypeLabel(itemType) : '';
+        const customTime = entry.start_time && entry.end_time ? shiftTimeText({ start_time: entry.start_time, end_time: entry.end_time }) : '';
+        return customTime ? `${base} (${customTime})` : base;
+      }).filter(Boolean).join(', ')
+      : t('schedule.freeDay');
     const when = dateRangeText(group.from, group.to);
     const meta = [when, userName(group.user_id), group.note].filter(Boolean).join(' · ');
     const label = typeLabel;
@@ -77,7 +108,7 @@ export function overrideRows(): Markup {
         remove: { action: 'delete-override-range', attrs: { 'data-from': group.from, 'data-to': group.to, 'data-user-id': group.user_id } },
       })
       : nothing;
-    const icon = type?.icon ? html`<i data-lucide="${type.icon}" class="schedule-type-icon" aria-hidden="true"></i>` : nothing;
+    const icon = firstType?.icon ? html`<i data-lucide="${firstType.icon}" class="schedule-type-icon" aria-hidden="true"></i>` : nothing;
     return html`<div class="list-row schedule-override"><span class="schedule-swatch" style="--schedule-color:${swatchColor}"></span>${icon}<div class="list-row__main"><span class="list-row__name">${label}</span><span class="list-row__meta">${meta}</span></div>${actions}</div>`;
   })}</div>`;
 }

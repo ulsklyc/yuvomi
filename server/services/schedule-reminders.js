@@ -210,12 +210,11 @@ function syncScheduleRemindersForUser(database, userId, now = new Date()) {
   // primaere Schicht hat. Ein Musterzyklus-Tag kann jetzt MEHRERE qualifizierende
   // Eintraege am selben Datum liefern (Stundenplan) - der Schluessel traegt
   // deshalb pattern_day_id mit, sonst wuerde die Map alle bis auf den letzten
-  // stillschweigend verwerfen. Ein Override bleibt weiterhin hoechstens einer
-  // je Tag (pattern_day_id ist dort immer null), der leere String dahinter
-  // ist nur eine Map-Schluessel-Bequemlichkeit, keine SQL-NULL-Semantik.
+  // stillschweigend verwerfen. Ein Override kann mehrere Eintraege
+  // tragen; dort unterscheidet override_entry_id (pattern_day_id ist null).
   const qualifying = entries.filter((e) => e.source !== 'extra' && e.shift_type?.start_time && e.shift_type?.end_time);
-  const slotKey = (dateKey, patternDayId) => `${dateKey}:${patternDayId ?? ''}`;
-  const qualifyingBySlot = new Map(qualifying.map((e) => [slotKey(e.date_key, e.pattern_day_id), e]));
+  const slotKey = (/** @type {string} */ dateKey, /** @type {number | null | undefined} */ patternDayId, /** @type {number | null | undefined} */ overrideEntryId) => `${dateKey}:${patternDayId ?? ''}:${overrideEntryId ?? ''}`;
+  const qualifyingBySlot = new Map(qualifying.map((e) => [slotKey(e.date_key, e.pattern_day_id, e.override_entry_id), e]));
 
   // GEGENSTANDSLOSES ZUERST, gleiche Reihenfolge wie der Vorrats-Sync: ein
   // Anker, dessen Tag/Slot nicht mehr qualifiziert (Override entfernt eine
@@ -226,9 +225,9 @@ function syncScheduleRemindersForUser(database, userId, now = new Date()) {
   // Anker unter der alten Id qualifiziert deshalb beim naechsten Lauf nicht
   // mehr und wird hier abgeraeumt, dann unten unter der neuen Id neu angelegt.
   // Absichtlich keine DB-Kaskade dafuer (siehe Migration 188's Kommentar).
-  const existingAnchors = database.prepare('SELECT id, date_key, shift_type_id, pattern_day_id FROM schedule_reminder_entries WHERE user_id = ?').all(userId);
+  const existingAnchors = database.prepare('SELECT id, date_key, shift_type_id, pattern_day_id, override_entry_id FROM schedule_reminder_entries WHERE user_id = ?').all(userId);
   for (const anchor of existingAnchors) {
-    const entry = qualifyingBySlot.get(slotKey(anchor.date_key, anchor.pattern_day_id));
+    const entry = qualifyingBySlot.get(slotKey(anchor.date_key, anchor.pattern_day_id, anchor.override_entry_id));
     if (!entry || entry.shift_type_id !== anchor.shift_type_id) {
       database.prepare(`DELETE FROM reminders WHERE entity_type = 'schedule_entry' AND entity_id = ?`).run(anchor.id);
       database.prepare('DELETE FROM schedule_reminder_entries WHERE id = ?').run(anchor.id);
@@ -236,13 +235,13 @@ function syncScheduleRemindersForUser(database, userId, now = new Date()) {
   }
 
   const upsertAnchor = database.prepare(`
-    INSERT INTO schedule_reminder_entries (user_id, date_key, shift_type_id, pattern_day_id) VALUES (?, ?, ?, ?)
-    ON CONFLICT(user_id, date_key, COALESCE(pattern_day_id, 0)) DO UPDATE SET shift_type_id = excluded.shift_type_id
+    INSERT INTO schedule_reminder_entries (user_id, date_key, shift_type_id, pattern_day_id, override_entry_id) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, date_key, COALESCE(pattern_day_id, 0), COALESCE(override_entry_id, 0)) DO UPDATE SET shift_type_id = excluded.shift_type_id
     RETURNING id
   `);
 
   for (const entry of qualifying) {
-    const anchorId = upsertAnchor.get(userId, entry.date_key, entry.shift_type_id, entry.pattern_day_id).id;
+    const anchorId = upsertAnchor.get(userId, entry.date_key, entry.shift_type_id, entry.pattern_day_id ?? null, entry.override_entry_id ?? null).id;
     const remindAt = shiftReminderAt(entry.date_key, entry.shift_type.start_time, offsetMinutes, tz);
 
     const existing = database.prepare(`

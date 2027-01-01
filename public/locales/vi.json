@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Mục này không còn tồn tại.",
         "overviewPeopleCount": "So sánh mọi người ({{count}})",
         "addPlan": "Thêm chu kỳ ca",
-        "freeDaysCount": "Ngày nghỉ: {{count}}"
+        "freeDaysCount": "Ngày nghỉ: {{count}}",
+        "adjustDay": "Điều chỉnh ngày",
+        "overrideEntries": "Các ca trong ngày này",
+        "addOverrideEntry": "Thêm ca",
+        "removeOverrideEntry": "Xóa ca",
+        "overrideFreeDayHint": "Không có ca nào - ngày này sẽ được đánh dấu là ngày nghỉ.",
+        "overrideTimesPaired": "Nhập cả giờ bắt đầu và kết thúc, hoặc để trống cả hai."
     },
     "pairDisplay": {
         "title": "Ghép nối máy tính bảng",

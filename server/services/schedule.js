@@ -29,14 +29,23 @@ export function dateKeysInRange(from, to) {
  * matching what an unset position has always meant.
  */
 export function resolveEntries({ from, to, userId, patterns, patternDays, overrides }) {
-  const overrideByDate = new Map(overrides.map((row) => [row.date_key, row]));
+  const overrideByDate = new Map(overrides.map((/** @type {any} */ row) => [row.date_key, row]));
   const entries = [];
   const warnings = [];
   for (const date_key of dateKeysInRange(from, to)) {
-    const override = overrideByDate.get(date_key);
+    const override = /** @type {any} */ (overrideByDate.get(date_key));
     if (override) {
-      entries.push({ user_id: userId, date_key, source: 'override', override_id: override.id, pattern_day_id: null,
-        shift_type_id: override.shift_type_id, note: override.note ?? null, is_free: override.shift_type_id == null });
+      const overrideEntries = entriesOfOverride(override, override.entries);
+      if (!overrideEntries.length) {
+        entries.push({ user_id: userId, date_key, source: 'override', override_id: override.id, override_entry_id: null, pattern_day_id: null,
+          shift_type_id: null, note: override.note ?? null, is_free: true });
+      } else {
+        for (const item of overrideEntries) {
+          entries.push({ user_id: userId, date_key, source: 'override', override_id: override.id, override_entry_id: item.id ?? null, pattern_day_id: null,
+            shift_type_id: item.shift_type_id, start_time: item.start_time ?? null, end_time: item.end_time ?? null,
+            note: override.note ?? null, is_free: item.shift_type_id == null });
+        }
+      }
       continue;
     }
     const matches = patterns.filter((pattern) =>
@@ -104,6 +113,40 @@ export function fieldValuesFor(db, entryType, entryIds) {
 }
 
 /**
+ * The shifts of one override row. The header's shift_type_id mirrors the first
+ * entry, so a row that has one but no entry rows still reads as that one shift.
+ * @param {any} override row of schedule_overrides
+ * @param {any[] | undefined} stored its rows of schedule_override_entries
+ */
+export function entriesOfOverride(override, stored) {
+  if (stored?.length) return stored;
+  if (override.shift_type_id == null) return [];
+  return [{ id: null, override_id: override.id, position: 0, shift_type_id: override.shift_type_id, start_time: null, end_time: null }];
+}
+
+/**
+ * Batch lookup of per-override entries ordered by position then id.
+ * @param {ReturnType<typeof import('../db.js').get>} db  caller connection
+ * @param {number[]} overrideIds
+ */
+export function overrideEntriesFor(db, overrideIds) {
+  const map = new Map();
+  if (!overrideIds.length) return map;
+  const list = sqlInList(overrideIds);
+  const rows = db.prepare(`
+    SELECT id, override_id, position, shift_type_id, start_time, end_time
+    FROM schedule_override_entries
+    WHERE override_id IN (${list.sql})
+    ORDER BY override_id, position, id
+  `).all(list.param);
+  for (const row of rows) {
+    if (!map.has(row.override_id)) map.set(row.override_id, []);
+    map.get(row.override_id).push(row);
+  }
+  return map;
+}
+
+/**
  * EINE Aufloesung fuer alle Abnehmer (GET /entries, ICS-Feed, Reminder-Sync)
  * statt je einer Fassung, die bei der naechsten Aenderung auseinanderlaeuft.
  * Lebt hier im Service statt in routes/schedule.js, damit der Reminder-Sync
@@ -134,7 +177,9 @@ export function scheduleData(db, from, to, userId) {
   const users = userId ? [userId] : db.prepare(`SELECT id FROM users WHERE ${activeAccountSql('users')} ORDER BY ${memberOrderSql('users')}`).all().map((row) => row.id);
   const entries = []; const warnings = [];
   for (const memberId of users) {
-    const overrides = db.prepare('SELECT * FROM schedule_overrides WHERE user_id = ? AND date_key BETWEEN ? AND ?').all(memberId, from, to);
+    const rawOverrides = db.prepare('SELECT * FROM schedule_overrides WHERE user_id = ? AND date_key BETWEEN ? AND ?').all(memberId, from, to);
+    const entriesByOverride = overrideEntriesFor(db, rawOverrides.map((/** @type {any} */ row) => row.id));
+    const overrides = rawOverrides.map((/** @type {any} */ row) => ({ ...row, entries: entriesByOverride.get(row.id) ?? [] }));
     const resolved = resolveEntries({ from, to, userId: memberId, patterns: patterns.filter((p) => p.user_id === memberId), patternDays, overrides });
     entries.push(...resolved.entries); warnings.push(...resolved.warnings);
     // Additiv zum Ergebnis von resolveEntries(), nie ein Ersatz dafuer: ein
@@ -170,12 +215,16 @@ export function scheduleData(db, from, to, userId) {
     return extraValues.get(entry.extra_id) ?? {};
   };
   return {
-    entries: entries.map((entry) => {
+    entries: entries.map((/** @type {any} */ entry) => {
       const type = entry.shift_type_id ? types.get(entry.shift_type_id) : null;
+      const hasCustomTimes = entry.start_time != null && entry.end_time != null;
+      const resolvedStart = hasCustomTimes ? entry.start_time : (type?.start_time ?? null);
+      const resolvedEnd = hasCustomTimes ? entry.end_time : (type?.end_time ?? null);
+      const { start_time: _overrideStart, end_time: _overrideEnd, ...rest } = entry;
       return {
-        ...entry,
-        shift_type: type ? { ...type, fields: typeFields.get(type.id) ?? [] } : null,
-        crosses_midnight: Boolean(type?.start_time && type?.end_time && type.end_time <= type.start_time),
+        ...rest,
+        shift_type: type ? { ...type, start_time: resolvedStart, end_time: resolvedEnd, fields: typeFields.get(type.id) ?? [] } : null,
+        crosses_midnight: Boolean(resolvedStart && resolvedEnd && resolvedEnd <= resolvedStart),
         field_values: fieldValuesForEntry(entry),
       };
     }),

@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Den här posten finns inte längre.",
         "overviewPeopleCount": "Jämför personer ({{count}})",
         "addPlan": "Lägg till skiftcykel",
-        "freeDaysCount": "Lediga dagar: {{count}}"
+        "freeDaysCount": "Lediga dagar: {{count}}",
+        "adjustDay": "Justera dag",
+        "overrideEntries": "Pass för den här dagen",
+        "addOverrideEntry": "Lägg till pass",
+        "removeOverrideEntry": "Ta bort pass",
+        "overrideFreeDayHint": "Inga pass - den här dagen markeras som ledig.",
+        "overrideTimesPaired": "Ange både start- och sluttid, eller lämna båda tomma."
     },
     "pairDisplay": {
         "title": "Parkoppla platta",

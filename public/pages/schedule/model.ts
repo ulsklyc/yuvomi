@@ -277,6 +277,6 @@ export function overlayMeta(entry: ScheduleEntry): string {
 // Data-Attribut zu serialisieren.
 export function scheduleEntryMatchKey(entry: ScheduleEntry): string {
   const sourceId = entry.source === 'pattern' ? (entry.pattern_day_id ?? `p${entry.pattern_id}`)
-    : entry.source === 'override' ? entry.override_id : entry.extra_id;
+    : entry.source === 'override' ? (entry.override_entry_id ?? entry.override_id) : entry.extra_id;
   return [entry.date_key, entry.user_id, entry.source, sourceId].join(':');
 }

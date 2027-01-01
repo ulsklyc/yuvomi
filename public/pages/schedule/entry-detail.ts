@@ -10,8 +10,10 @@ import { shiftTypeLabel } from '/utils/shift-label.ts';
 import { openModal } from '/components/modal/index.ts';
 import { scheduleMod } from './state.ts';
 import { scheduleEntryMatchKey, clockLabel } from './model.ts';
-import { userName } from './access.ts';
-import type { ScheduleEntry } from './types.ts';
+import { canWrite, userName } from './access.ts';
+import { normalizedOverrideEntries } from './views/occurrences.ts';
+import { openOverrideEditModal } from './dialogs/occurrence-edit.ts';
+import type { ScheduleEntry, ScheduleOverrideEntry } from './types.ts';
 
 // Sucht in BEIDEN moeglichen Quellen (Heute-Karte und Uebersicht-Tab laden
 // unabhaengig voneinander) - der Schluessel ist global eindeutig (Datum +
@@ -19,6 +21,31 @@ import type { ScheduleEntry } from './types.ts';
 // Suche selbst gleichgueltig.
 export function findScheduleEntry(key: string): ScheduleEntry | undefined {
   return [...scheduleMod.state.entries, ...scheduleMod.overview.entries].find((entry) => scheduleEntryMatchKey(entry) === key);
+}
+
+function prefillEntriesForDay(userId: number, dateKey: string): { entries: ScheduleOverrideEntry[]; note: string; field_values: Record<string, string> } {
+  const existing = scheduleMod.state.overrides.find((ov) => Number(ov.user_id) === Number(userId) && ov.date_key === dateKey);
+  if (existing) {
+    return {
+      entries: normalizedOverrideEntries(existing),
+      note: existing.note ?? '',
+      field_values: existing.field_values ?? {},
+    };
+  }
+  const seen = new Set<string>();
+  const entries: ScheduleOverrideEntry[] = [];
+  // An override has one set of custom fields, for its first entry's type.
+  let fieldValues: Record<string, string> = {};
+  for (const item of [...scheduleMod.state.entries, ...scheduleMod.overview.entries]) {
+    if (Number(item.user_id) !== Number(userId) || item.date_key !== dateKey) continue;
+    if (item.source === 'extra' || !item.shift_type || item.is_free) continue;
+    const key = scheduleEntryMatchKey(item);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!entries.length) fieldValues = item.field_values ?? {};
+    entries.push({ shift_type_id: Number(item.shift_type.id), start_time: null, end_time: null });
+  }
+  return { entries, note: '', field_values: fieldValues };
 }
 
 function scheduleEntryOriginLabel(entry: ScheduleEntry): string {
@@ -47,11 +74,33 @@ function renderScheduleEntryDetailContent(entry: ScheduleEntry): Markup {
   const fieldRows = (type?.fields ?? [])
     .filter((field) => entry.field_values?.[field.id])
     .map((field) => html`<div class="schedule-entry-detail__row"><dt>${field.name}</dt><dd>${entry.field_values![field.id]}</dd></div>`);
-  return html`<div class="schedule-entry-detail"><div class="schedule-entry-detail__head"><span class="schedule-swatch" style="--schedule-color:${swatchColor}"></span>${icon}<span class="u-card-title u-compact">${label}</span>${time ? html`<small>${time}</small>` : nothing}</div><dl class="schedule-entry-detail__rows"><div class="schedule-entry-detail__row"><dt>${t('schedule.owner')}</dt><dd>${userName(entry.user_id)}</dd></div>${entry.note ? html`<div class="schedule-entry-detail__row"><dt>${t('schedule.note')}</dt><dd>${entry.note}</dd></div>` : nothing}${fieldRows}<div class="schedule-entry-detail__row"><dt>${t('schedule.origin')}</dt><dd>${scheduleEntryOriginLabel(entry)}</dd></div></dl></div>`;
+  const footer = canWrite(entry.user_id)
+    ? html`<div class="modal-panel__footer modal-panel__footer--plain"><button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.close')}</button><button type="button" class="btn btn--primary" data-action="adjust-day">${t('schedule.adjustDay')}</button></div>`
+    : nothing;
+  return html`<div class="schedule-entry-detail"><div class="schedule-entry-detail__head"><span class="schedule-swatch" style="--schedule-color:${swatchColor}"></span>${icon}<span class="u-card-title u-compact">${label}</span>${time ? html`<small>${time}</small>` : nothing}</div><dl class="schedule-entry-detail__rows"><div class="schedule-entry-detail__row"><dt>${t('schedule.owner')}</dt><dd>${userName(entry.user_id)}</dd></div>${entry.note ? html`<div class="schedule-entry-detail__row"><dt>${t('schedule.note')}</dt><dd>${entry.note}</dd></div>` : nothing}${fieldRows}<div class="schedule-entry-detail__row"><dt>${t('schedule.origin')}</dt><dd>${scheduleEntryOriginLabel(entry)}</dd></div></dl>${footer}</div>`;
 }
 
 export function openScheduleEntryDetailModal(entry: ScheduleEntry): void {
   // dirtyGuard:false - reine Leseansicht ohne Formularfelder, es gibt nichts
   // zu verwerfen.
-  openModal({ title: t('schedule.entryDetailTitle'), size: 'sm', mount: (body: HTMLElement) => draw(body, renderScheduleEntryDetailContent(entry)), dirtyGuard: false });
+  openModal({
+    title: t('schedule.entryDetailTitle'),
+    size: 'sm',
+    mount: (body: HTMLElement) => draw(body, renderScheduleEntryDetailContent(entry)),
+    dirtyGuard: false,
+    onSave: (modal) => {
+      modal.querySelector('[data-action="adjust-day"]')?.addEventListener('click', () => {
+        const prefill = prefillEntriesForDay(entry.user_id, entry.date_key);
+        openOverrideEditModal({
+          user_id: entry.user_id,
+          shift_type_id: prefill.entries[0]?.shift_type_id ?? null,
+          entries: prefill.entries,
+          note: prefill.note,
+          field_values: prefill.field_values,
+          from: entry.date_key,
+          to: entry.date_key,
+        });
+      });
+    },
+  });
 }

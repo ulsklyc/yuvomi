@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Wala na ang entry na ito.",
         "overviewPeopleCount": "Ikumpara ang mga tao ({{count}})",
         "addPlan": "Magdagdag ng pattern ng shift",
-        "freeDaysCount": "Mga bakanteng araw: {{count}}"
+        "freeDaysCount": "Mga bakanteng araw: {{count}}",
+        "adjustDay": "Ayusin ang araw",
+        "overrideEntries": "Mga shift para sa araw na ito",
+        "addOverrideEntry": "Magdagdag ng shift",
+        "removeOverrideEntry": "Alisin ang shift",
+        "overrideFreeDayHint": "Walang shift - itatakda ang araw na ito bilang libre.",
+        "overrideTimesPaired": "Ilagay pareho ang oras ng simula at tapos, o iwanang bakante ang dalawa."
     },
     "pairDisplay": {
         "title": "Ipares ang tablet",

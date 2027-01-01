@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Αυτή η καταχώριση δεν υπάρχει πια.",
         "overviewPeopleCount": "Σύγκριση ατόμων ({{count}})",
         "addPlan": "Προσθήκη κύκλου βαρδιών",
-        "freeDaysCount": "Ρεπό: {{count}}"
+        "freeDaysCount": "Ρεπό: {{count}}",
+        "adjustDay": "Προσαρμογή ημέρας",
+        "overrideEntries": "Βάρδιες για αυτή την ημέρα",
+        "addOverrideEntry": "Προσθήκη βάρδιας",
+        "removeOverrideEntry": "Αφαίρεση βάρδιας",
+        "overrideFreeDayHint": "Χωρίς βάρδιες - αυτή η ημέρα θα σημειωθεί ως ρεπό.",
+        "overrideTimesPaired": "Συμπληρώστε και την ώρα έναρξης και την ώρα λήξης, ή αφήστε και τις δύο κενές."
     },
     "pairDisplay": {
         "title": "Σύζευξη tablet",

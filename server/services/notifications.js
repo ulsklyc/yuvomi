@@ -541,7 +541,9 @@ function prepareDueReminderReader(activeDb, nowIso, fastingSyncFailed) {
         THEN (SELECT expires_on FROM pantry_items WHERE id = r.entity_id) END AS pantry_expires_on,
       CASE
         WHEN r.entity_type = 'schedule_entry' THEN (
-          SELECT t.start_time FROM schedule_reminder_entries e JOIN schedule_shift_types t ON t.id = e.shift_type_id
+          SELECT COALESCE(o.start_time, t.start_time) FROM schedule_reminder_entries e
+          JOIN schedule_shift_types t ON t.id = e.shift_type_id
+          LEFT JOIN schedule_override_entries o ON o.id = e.override_entry_id
           WHERE e.id = r.entity_id
         )
         WHEN r.entity_type = 'schedule_extra_entry' THEN (

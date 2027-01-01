@@ -211,7 +211,7 @@ function scheduleEntryExtraBadge(entry: CalendarScheduleEntry): string {
 // einen gerenderten Chip/Block wieder auf genau dieses Objekt zurueckzufuehren.
 function scheduleEntryMatchKey(entry: CalendarScheduleEntry): string {
   const sourceId = entry.source === 'pattern' ? (entry.pattern_day_id ?? `p${entry.pattern_id}`)
-    : entry.source === 'override' ? entry.override_id : entry.extra_id;
+    : entry.source === 'override' ? ((entry as CalendarScheduleEntry & { override_entry_id?: number | null }).override_entry_id ?? entry.override_id) : entry.extra_id;
   return [entry.date_key, entry.user_id, entry.source, sourceId].join(':');
 }
 

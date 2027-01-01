@@ -7441,7 +7441,13 @@
         "errorEntryGone": "Esta entrada não existe mais.",
         "overviewPeopleCount": "Comparar pessoas ({{count}})",
         "addPlan": "Adicionar escala",
-        "freeDaysCount": "Dias de folga: {{count}}"
+        "freeDaysCount": "Dias de folga: {{count}}",
+        "adjustDay": "Ajustar dia",
+        "overrideEntries": "Turnos para este dia",
+        "addOverrideEntry": "Adicionar turno",
+        "removeOverrideEntry": "Remover turno",
+        "overrideFreeDayHint": "Sem turnos - este dia será marcado como livre.",
+        "overrideTimesPaired": "Informe os horários de início e fim, ou deixe ambos em branco."
     },
     "waste": {
         "title": "Coleta de lixo",

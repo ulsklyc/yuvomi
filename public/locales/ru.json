@@ -8039,7 +8039,13 @@
         "errorEntryGone": "Этой записи больше нет.",
         "overviewPeopleCount": "Сравнить людей ({{count}})",
         "addPlan": "Добавить цикл смен",
-        "freeDaysCount": "Выходные: {{count}}"
+        "freeDaysCount": "Выходные: {{count}}",
+        "adjustDay": "Настроить день",
+        "overrideEntries": "Смены на этот день",
+        "addOverrideEntry": "Добавить смену",
+        "removeOverrideEntry": "Удалить смену",
+        "overrideFreeDayHint": "Нет смен - этот день будет отмечен как выходной.",
+        "overrideTimesPaired": "Укажите время начала и окончания или оставьте оба поля пустыми."
     },
     "pairDisplay": {
         "title": "Подключение планшета",

@@ -7651,7 +7651,13 @@
         "errorEntryGone": "این مورد دیگر وجود ندارد.",
         "overviewPeopleCount": "مقایسه افراد ({{count}})",
         "addPlan": "افزودن چرخه شیفت",
-        "freeDaysCount": "روزهای آزاد: {{count}}"
+        "freeDaysCount": "روزهای آزاد: {{count}}",
+        "adjustDay": "تنظیم روز",
+        "overrideEntries": "شیفت های این روز",
+        "addOverrideEntry": "افزودن شیفت",
+        "removeOverrideEntry": "حذف شیفت",
+        "overrideFreeDayHint": "بدون شیفت - این روز به عنوان روز آزاد ثبت می شود.",
+        "overrideTimesPaired": "زمان شروع و پایان را با هم وارد کنید یا هر دو را خالی بگذارید."
     },
     "pairDisplay": {
         "title": "جفت‌سازی تبلت",

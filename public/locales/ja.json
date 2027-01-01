@@ -7651,7 +7651,13 @@
         "errorEntryGone": "この項目はもう存在しません。",
         "overviewPeopleCount": "メンバーを比較 ({{count}})",
         "addPlan": "シフトパターンを追加",
-        "freeDaysCount": "休みの日: {{count}}"
+        "freeDaysCount": "休みの日: {{count}}",
+        "adjustDay": "日を調整",
+        "overrideEntries": "この日のシフト",
+        "addOverrideEntry": "シフトを追加",
+        "removeOverrideEntry": "シフトを削除",
+        "overrideFreeDayHint": "シフトなし - この日は休日として登録されます。",
+        "overrideTimesPaired": "開始時刻と終了時刻の両方を入力するか、両方空欄にしてください。"
     },
     "pairDisplay": {
         "title": "タブレットをペアリング",

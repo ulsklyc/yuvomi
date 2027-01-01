@@ -24,7 +24,7 @@ import { formData } from '../form-values.ts';
 import { shiftPresetOptions, applyShiftPreset, pickShiftIcon } from '../presets.ts';
 import { formField, shiftFields, userOptions, patternFields, typeOptions, reminderOffsetField } from '../form-fields.ts';
 import { dayRowFieldsHtml } from '../views/patterns.ts';
-import { wireOccurrenceFieldReactivity, collectFieldValues } from './editor.ts';
+import { wireOccurrenceFieldReactivity, collectFieldValues, collectOverrideEntries } from './editor.ts';
 import { showToast } from '/utils/toast-show.ts';
 
 type ScheduleForm = HTMLFormElement & { elements: HTMLFormControlsCollection & { is_active: HTMLInputElement; reminder_enabled: HTMLInputElement; reminder_offset_minutes: HTMLSelectElement } };
@@ -222,12 +222,15 @@ export async function saveCreatedSchedule(event: Event) {
         const userId = Number(data.user_id);
         const shiftTypeId = data.shift_type_id ? Number(data.shift_type_id) : null;
         const fieldValues = collectFieldValues(form.querySelector('[data-field="mode-replace"]'));
+        // The list is sent, not the single type: "replace the day" replaces a
+        // stored list that happens to start with the same shift, too.
+        const entries = shiftTypeId ? [{ shift_type_id: shiftTypeId }] : [];
         // Kein Umschalter mehr - ein einzelner Tag ist einfach ein Zeitraum,
         // dessen Von und Bis gleich sind. Nur ein echter Mehrtagesbereich
         // bekommt die Rueckfrage, das entspricht dem bisherigen Verhalten
         // fuer den (haeufigeren) Einzeltag-Fall unveraendert.
         if (data.range_from === data.range_to) {
-          await api.put('/schedule/overrides/' + encodeURIComponent(data.range_from), { user_id: userId, shift_type_id: shiftTypeId, note: data.note, field_values: fieldValues });
+          await api.put('/schedule/overrides/' + encodeURIComponent(data.range_from), { user_id: userId, entries, note: data.note, field_values: fieldValues });
         } else {
           const type = scheduleMod.state.types.find((item) => Number(item.id) === shiftTypeId);
           const typeLabel = type ? (shiftTypeLabel(type)) : t('schedule.freeDay');
@@ -250,7 +253,7 @@ export async function saveCreatedSchedule(event: Event) {
             { confirmLabel: t('schedule.fillRange'), detail: t('schedule.fillRangeConfirmDetail', { from: dateText(data.range_from), to: dateText(data.range_to), type: typeLabel }), closeOnConfirm: false },
           );
           if (!confirmed) return;
-          await api.post('/schedule/overrides/fill', { user_id: userId, from: data.range_from, to: data.range_to, shift_type_id: shiftTypeId, note: data.note, field_values: fieldValues });
+          await api.post('/schedule/overrides/fill', { user_id: userId, from: data.range_from, to: data.range_to, entries, note: data.note, field_values: fieldValues });
         }
       } else {
         const payload = {
@@ -269,25 +272,27 @@ export async function saveCreatedSchedule(event: Event) {
     }
     if (form.dataset.form === 'override-edit') {
       const userId = Number(data.user_id);
-      const shiftTypeId = data.shift_type_id ? Number(data.shift_type_id) : null;
-      const type = scheduleMod.state.types.find((item) => Number(item.id) === shiftTypeId);
-      const typeLabel = type ? (shiftTypeLabel(type)) : t('schedule.freeDay');
+      const { entries, error } = collectOverrideEntries(form);
+      if (error) {
+        showToast(error, 'danger');
+        return;
+      }
+      const typeLabel = entries.length
+        ? entries.map((item) => {
+          const matched = scheduleMod.state.types.find((type) => Number(type.id) === Number(item.shift_type_id));
+          return matched ? shiftTypeLabel(matched) : '';
+        }).filter(Boolean).join(', ')
+        : t('schedule.freeDay');
       const fieldValues = collectFieldValues(form);
-      // Gleicher Grund wie im "replace"-Zweig oben: das Editier-Formular ist
-      // beim Speichern noch offen, confirmOverModal parkt es statt es beim
-      // Nachfragen zu vernichten (H-3). closeOnConfirm: false aus demselben
-      // Grund wie dort (Review zu #1099): der Schreibversuch folgt erst nach
-      // der Bestaetigung, und ein fehlgeschlagener POST soll das Formular
-      // noch vorfinden, nicht ein bereits geschlossenes Modal.
-      const confirmed = await confirmOverModal(
-        t('schedule.fillRangeConfirmTitle'),
-        { confirmLabel: t('schedule.save'), detail: t('schedule.fillRangeConfirmDetail', { from: dateText(data.from), to: dateText(data.to), type: typeLabel }), closeOnConfirm: false },
-      );
-      if (!confirmed) return;
-      await api.post('/schedule/overrides/fill', { user_id: userId, from: data.from, to: data.to, shift_type_id: shiftTypeId, note: data.note, field_values: fieldValues });
-      // Was ausserhalb der neuen Spanne lag, aber zur alten gehoerte, muss weg -
-      // sonst bliebe ein verkuerztes Ende als Karteileiche stehen (fill fasst
-      // nur die neue Spanne an, nie das, was davor oder danach lag).
+      const isSameSingleDay = data.from === data.to && data.original_from === data.from && data.original_to === data.to;
+      if (!isSameSingleDay) {
+        const confirmed = await confirmOverModal(
+          t('schedule.fillRangeConfirmTitle'),
+          { confirmLabel: t('schedule.save'), detail: t('schedule.fillRangeConfirmDetail', { from: dateText(data.from), to: dateText(data.to), type: typeLabel }), closeOnConfirm: false },
+        );
+        if (!confirmed) return;
+      }
+      await api.post('/schedule/overrides/fill', { user_id: userId, from: data.from, to: data.to, entries, note: data.note, field_values: fieldValues });
       const leftovers = rangeDifference(data.original_from, data.original_to, data.from, data.to);
       for (const span of leftovers) {
         await api.delete(`/schedule/overrides?user_id=${userId}&from=${span.from}&to=${span.to}`);

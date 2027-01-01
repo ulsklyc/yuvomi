@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Denne oppføringen finnes ikke lenger.",
         "overviewPeopleCount": "Sammenlign personer ({{count}})",
         "addPlan": "Legg til vaktplan",
-        "freeDaysCount": "Fridager: {{count}}"
+        "freeDaysCount": "Fridager: {{count}}",
+        "adjustDay": "Juster dag",
+        "overrideEntries": "Vakter for denne dagen",
+        "addOverrideEntry": "Legg til vakt",
+        "removeOverrideEntry": "Fjern vakt",
+        "overrideFreeDayHint": "Ingen vakter - denne dagen markeres som fri.",
+        "overrideTimesPaired": "Oppgi både start- og sluttid, eller la begge stå tomme."
     },
     "pairDisplay": {
         "title": "Par nettbrett",

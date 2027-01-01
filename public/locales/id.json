@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Entri ini sudah tidak ada.",
         "overviewPeopleCount": "Bandingkan orang ({{count}})",
         "addPlan": "Tambah pola shift",
-        "freeDaysCount": "Hari libur: {{count}}"
+        "freeDaysCount": "Hari libur: {{count}}",
+        "adjustDay": "Sesuaikan hari",
+        "overrideEntries": "Shift untuk hari ini",
+        "addOverrideEntry": "Tambah shift",
+        "removeOverrideEntry": "Hapus shift",
+        "overrideFreeDayHint": "Tidak ada shift - hari ini akan ditandai libur.",
+        "overrideTimesPaired": "Isi waktu mulai dan selesai keduanya, atau kosongkan keduanya."
     },
     "pairDisplay": {
         "title": "Pasangkan tablet",

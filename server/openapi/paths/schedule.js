@@ -2,7 +2,7 @@ import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.
 import { MAX_TITLE } from '../../api/formats.ts';
 import { COLOR_PATTERN, DATE_PATTERN, OPTIONAL_DATE_PATTERN, TIME_PATTERN } from '../../utils/datetime-pattern.js';
 import {
-  MAX_CUSTOM_FIELD_NAME, MAX_CYCLE_LENGTH, MAX_FIELD_VALUE_LENGTH, MAX_ICON_NAME_LENGTH, MAX_PATTERN_DAY_ROWS,
+  MAX_CUSTOM_FIELD_NAME, MAX_CYCLE_LENGTH, MAX_FIELD_VALUE_LENGTH, MAX_ICON_NAME_LENGTH, MAX_OVERRIDE_ENTRIES, MAX_PATTERN_DAY_ROWS,
   MAX_REMINDER_OFFSET_MINUTES, MAX_SCHEDULE_NOTE, MAX_SHORT_CODE, MAX_WEEKLY_HOURS, MIN_CYCLE_LENGTH, MIN_WEEKLY_HOURS,
 } from '../../services/schedule-fields.js';
 import { MAX_SHIFT_FIELDS } from '../array-limits.js';
@@ -138,9 +138,25 @@ const patternFields = {
   is_active: { type: 'boolean', description: 'A boolean, not text or a number.' },
 };
 
+const overrideEntriesField = {
+  type: 'array',
+  maxItems: MAX_OVERRIDE_ENTRIES,
+  description: `Ordered list of shift entries replacing the day. An empty array marks the day free. At most ${MAX_OVERRIDE_ENTRIES} entries.`,
+  items: {
+    type: 'object',
+    required: ['shift_type_id'],
+    properties: {
+      shift_type_id: bodyId('The shift type, a whole number.'),
+      start_time: time('Optional override start time for this entry only'),
+      end_time: time('Optional override end time for this entry only'),
+    },
+  },
+};
+
 const overrideFields = {
   user_id: userIdField,
   shift_type_id: optionalShiftTypeId,
+  entries: overrideEntriesField,
   note: noteField,
   field_values: fieldValues,
 };
@@ -383,11 +399,18 @@ function dayPaths() {
     '/api/v1/schedule/overrides/{dateKey}': {
       put: op({
         summary: 'Set a per-day override',
-        description: `The body is the whole override: \`shift_type_id\`, \`note\` and \`field_values\` are all required (#2810); up to v2.93 a missing shift type made the day free, a missing note wiped the stored one and missing field values were kept. A NULL shift type is an explicit day off, which is why deleting the override is the only way back to the pattern. \`field_values\` replaces the stored values, \`{}\` or \`null\` clears them.${OWNER_NOTE}`,
+        description: `The body is the whole override: \`note\` and \`field_values\` are required, plus \`entries\` or \`shift_type_id\`. \`entries\` is the day's list, an empty one marks the day free; when sent, \`shift_type_id\` is ignored. A body with only \`shift_type_id\` keeps the stored list if it names the type the day already starts with, and replaces it otherwise; \`null\` marks the day free. \`field_values\` replaces the stored values, \`{}\` or \`null\` clears them.${OWNER_NOTE}`,
         tag: 'Schedule',
         params: [dayKeyParam],
         stateChanging: true,
-        requestBody: body({ required: ['shift_type_id', 'note', 'field_values'], properties: overrideFields }),
+        requestBody: body({
+          required: ['note', 'field_values'],
+          properties: overrideFields,
+          anyOf: [
+            { required: ['entries'], properties: { entries: overrideEntriesField } },
+            { required: ['shift_type_id'], properties: { shift_type_id: optionalShiftTypeId } },
+          ],
+        }),
         responses: answers(200, 'Override set', FORBIDDEN),
       }),
       delete: op({

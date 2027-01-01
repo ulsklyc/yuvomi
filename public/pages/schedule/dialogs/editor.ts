@@ -12,7 +12,48 @@ import { formValue } from '../form-values.ts';
 import { pickShiftIcon } from '../presets.ts';
 import { removedOverlayState, shiftTypeFieldRow, syncTypeFieldPicker } from '../views/shift-types.ts';
 import { dayRowFieldsHtml, dayRowHtml, dayGroupHtml } from '../views/patterns.ts';
-import type { SortableOptions } from '../types.ts';
+import { rowActionHtml } from '/utils/row-action.ts';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { formField, typeOptions } from '../form-fields.ts';
+import type { SortableOptions, ScheduleOverrideEntry } from '../types.ts';
+
+export function overrideEntryRowHtml(entry: ScheduleOverrideEntry): Markup {
+  const remove = html`${foreign(rowActionHtml({ icon: 'x', action: 'remove-override-entry-row', label: t('schedule.removeOverrideEntry') }))}`;
+  return html`<div class="schedule-override-entry-row" data-override-entry-row>
+    <div class="schedule-override-entry-row__main">
+      <select class="form-input" data-override-shift-type aria-label="${t('schedule.shiftType')}">${typeOptions(entry.shift_type_id, false)}</select>
+      ${remove}
+    </div>
+    <div class="form-pair schedule-override-entry-row__times">
+      ${formField(t('schedule.startTime'), html`<yuvomi-datepicker data-override-start type="time" label="${t('schedule.startTime')}" value="${entry.start_time ?? ''}"></yuvomi-datepicker>`)}
+      ${formField(t('schedule.endTime'), html`<yuvomi-datepicker data-override-end type="time" label="${t('schedule.endTime')}" value="${entry.end_time ?? ''}"></yuvomi-datepicker>`)}
+    </div>
+  </div>`;
+}
+
+/**
+ * After the list changed: the custom fields belong to the first entry's type, and
+ * an empty list says so. Values typed into a field both types have are kept.
+ */
+export function syncOverrideList(form: Element | null) {
+  const section = form?.querySelector('.schedule-override-entries-field');
+  if (!form || !section) return;
+  const typeId = section.querySelector<HTMLSelectElement>('[data-override-shift-type]')?.value ?? '';
+  const existing = form.querySelector('[data-day-row-fields]');
+  const fields = dayRowFieldsHtml(typeId, collectFieldValues(form));
+  if (existing) {
+    draw(existing, fields, 'afterend');
+    existing.remove();
+  } else if (!isEmptyMarkup(fields)) {
+    const note = form.querySelector('[name="note"]')?.closest('.form-field');
+    if (note) draw(note, fields, 'afterend');
+  }
+  const hint = form?.querySelector<HTMLElement>('[data-override-free-hint]');
+  if (!hint) return;
+  const count = form.querySelectorAll('[data-override-entry-row]').length;
+  hint.hidden = count > 0;
+}
 
 // Drag ist NIE der einzige Weg (siehe utils/sortable.ts) - die Auf/Ab-Knoepfe
 // in shiftTypeFieldRow() bedienen dieselbe lokale Umsortierung tastaturbasiert.
@@ -91,6 +132,22 @@ export function editorAction(button: HTMLElement) {
     button.closest('[data-day-row]')?.remove();
     return;
   }
+  if (kind === 'add-override-entry-row') {
+    const form = button.closest('form');
+    const host = form?.querySelector<HTMLElement>('[data-override-entries]');
+    const firstType = scheduleMod.state.types[0];
+    if (!host || !firstType) return;
+    draw(host, overrideEntryRowHtml({ shift_type_id: firstType.id, start_time: null, end_time: null }), 'beforeend');
+    syncOverrideList(form);
+    host.lastElementChild?.querySelector<HTMLElement>('[data-override-shift-type]')?.focus();
+    return;
+  }
+  if (kind === 'remove-override-entry-row') {
+    const form = button.closest('form');
+    button.closest('[data-override-entry-row]')?.remove();
+    syncOverrideList(form);
+    return;
+  }
   if (kind === 'add-type-field') {
     const scope = button.closest('form');
     const container = scope?.querySelector<HTMLElement>('[data-type-fields-rows]');
@@ -151,6 +208,27 @@ export function collectShiftTypeFields(form: HTMLFormElement) {
     position: index,
     show_in_overlay: row.querySelector<HTMLInputElement>('[data-show-in-overlay]')?.checked ?? false,
   }));
+}
+
+/** Collect override entry rows from the override edit dialog. */
+export function collectOverrideEntries(form: HTMLFormElement): { entries: ScheduleOverrideEntry[]; error: string | null } {
+  const entries: ScheduleOverrideEntry[] = [];
+  for (const row of form.querySelectorAll<HTMLElement>('[data-override-entry-row]')) {
+    const select = row.querySelector<HTMLSelectElement>('[data-override-shift-type]');
+    const startEl = row.querySelector<HTMLInputElement>('[data-override-start]');
+    const endEl = row.querySelector<HTMLInputElement>('[data-override-end]');
+    const startTime = (startEl?.value || startEl?.getAttribute('value') || '').trim() || null;
+    const endTime = (endEl?.value || endEl?.getAttribute('value') || '').trim() || null;
+    if ((startTime == null) !== (endTime == null)) {
+      return { entries: [], error: t('schedule.overrideTimesPaired') };
+    }
+    entries.push({
+      shift_type_id: Number(select?.value),
+      start_time: startTime,
+      end_time: endTime,
+    });
+  }
+  return { entries, error: null };
 }
 
 /** Die Zyklustage, wie sie im Dialog gerade stehen - eine Zeile je Schicht. */

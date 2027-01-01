@@ -8235,7 +8235,13 @@
         "errorEntryGone": "هذا الإدخال لم يعد موجودًا.",
         "overviewPeopleCount": "مقارنة الأشخاص ({{count}})",
         "addPlan": "إضافة دورة مناوبات",
-        "freeDaysCount": "أيام الإجازة: {{count}}"
+        "freeDaysCount": "أيام الإجازة: {{count}}",
+        "adjustDay": "تعديل اليوم",
+        "overrideEntries": "مناوبات هذا اليوم",
+        "addOverrideEntry": "إضافة مناوبة",
+        "removeOverrideEntry": "إزالة المناوبة",
+        "overrideFreeDayHint": "لا توجد مناوبات - سيتم تحديد هذا اليوم كيوم عطلة.",
+        "overrideTimesPaired": "أدخل وقت البدء والانتهاء معا، أو اتركهما فارغين."
     },
     "pairDisplay": {
         "title": "اقتران الجهاز اللوحي",

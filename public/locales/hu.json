@@ -7651,7 +7651,13 @@
         "errorEntryGone": "Ez a bejegyzés már nem létezik.",
         "overviewPeopleCount": "Személyek összehasonlítása ({{count}})",
         "addPlan": "Műszakciklus hozzáadása",
-        "freeDaysCount": "Szabadnapok: {{count}}"
+        "freeDaysCount": "Szabadnapok: {{count}}",
+        "adjustDay": "Nap módosítása",
+        "overrideEntries": "Műszakok erre a napra",
+        "addOverrideEntry": "Műszak hozzáadása",
+        "removeOverrideEntry": "Műszak eltávolítása",
+        "overrideFreeDayHint": "Nincs műszak - ez a nap szabadnapként lesz megjelölve.",
+        "overrideTimesPaired": "Adja meg a kezdési és a befejezési időt is, vagy hagyja mindkettőt üresen."
     },
     "pairDisplay": {
         "title": "Táblagép párosítása",
