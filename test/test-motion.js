@@ -1021,7 +1021,7 @@ test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und 
     assert.deepEqual(Object.keys(row.calls[0].keyframes[1]).sort(), ['opacity', 'transform']);
     assert.equal(row.calls[1].keyframes[1].height, '0px');
     assert.equal(row.calls[1].timing.fill, 'forwards', 'bleibt zu, bis die Liste neu gezeichnet ist');
-    assert.equal(row.calls[0].timing.duration, 150, '60 % von --duration-lg');
+    assert.equal(row.calls[0].timing.duration, 100, 'ohne clip-path nacheinander: die Haelfte von --duration-md');
 
     const group = motionEl('group');
     const only = motionEl('x');
