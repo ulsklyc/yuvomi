@@ -155,6 +155,8 @@ export const LAYER_SCHEDULE_KEY = 'yuvomi:calendar:layer:schedule';
 
 export const LAYER_WASTE_KEY = 'yuvomi:calendar:layer:waste';
 
+export const LAYER_TASKS_KEY = 'yuvomi:calendar:layer:tasks';
+
 // Per-Typ-Sichtbarkeit unter der EINEN Waste-Ebene (#1063 Phase 10) - eigener
 // Schluessel, eigenes Set, gleiche "leeres Set = alle" Lesart wie state.people.
 // Client-only wie jede andere Ebene hier: kein Modul in dieser Datei hat

@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Resmi tatiller",
         "toggleSchool": "Okul tatilleri",
         "toggleBirthdays": "Doğum günleri",
+        "toggleTasks": "Görevler",
         "toggleMonthTitles": "Etkinlik başlıkları",
         "monthOpenDay": "{{date}} için gün görünümünü aç",
         "monthShowWeek": "Yalnızca bu haftayı göster",

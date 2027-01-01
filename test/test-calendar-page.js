@@ -856,6 +856,45 @@ test('the filter sheet: people first (mine, then chips), sources and layers as s
   });
 });
 
+// --------------------------------------------------------
+// #3180: die Ebene der faelligen Aufgaben
+// --------------------------------------------------------
+
+test('#3180: die Aufgaben-Ebene ist an der Vorgabe (kein Bestand verliert seine Chips), zaehlt am Knopf aus UND an, und der Reset stellt sie zurueck', async () => {
+  for (const [view, selector] of /** @type {[string, string][]} */ ([
+    ['month', '.month-day .cal-task-chip'],
+    ['week', '.allday-row .cal-task-chip'],
+    ['day', '.allday-row .cal-task-chip'],
+    ['agenda', '.agenda-task'],
+  ])) {
+    await withCalendar({ view, width: DESKTOP, tasks: [BINS] }, async (page) => {
+      assert.ok(page.container.querySelector(selector), `${view}: die Aufgabe steht ohne Eingriff da - kein Bestand verliert etwas`);
+    });
+    await withCalendar({ view, width: DESKTOP, tasks: [BINS], local: [['yuvomi:calendar:layer:tasks', 'false']] }, async (page) => {
+      assert.equal(page.container.querySelector(selector), null, `${view}: aus dem Speicher ausgeschaltet, kein Chip/keine Zeile mehr`);
+    });
+  }
+  await withCalendar({ view: 'month', width: DESKTOP, tasks: [BINS] }, async (page) => {
+    assert.equal(page.at('#cal-filters').textContent.trim(), '', 'an der Vorgabe zaehlt die Ebene nicht als Filter');
+    const sheet = openFilters(page);
+    const toggle = /** @type {FakeElement} */ (sheet.querySelector('[data-filter-layer="tasks"]'));
+    assert.ok(toggle, 'die Ebene steht im Filterblatt');
+    flip(toggle, false);
+    await page.quiet();
+    assert.equal(page.state.layerTasks, false);
+    assert.equal(page.container.querySelector('.month-day .cal-task-chip'), null, 'live ausgeschaltet verschwindet der Chip sofort');
+    assert.equal(page.at('#cal-filters').textContent.trim(), '1', 'ausgeschaltet zaehlt sie als EIN Filter');
+    const sheetAgain = openFilters(page);
+    const reset = sheetAgain.querySelectorAll('button').find((el) => el.textContent.includes('common.filtersResetDefault'));
+    assert.ok(reset);
+    reset.click();
+    await page.quiet();
+    assert.equal(page.state.layerTasks, true, 'der Reset stellt die Vorgabe (an) wieder her');
+    assert.ok(page.container.querySelector('.month-day .cal-task-chip'), 'und der Chip steht wieder da');
+    assert.equal(page.at('#cal-filters').textContent.trim(), '', 'kein Filter mehr aktiv');
+  });
+});
+
 test('beside the sidebar the sheet carries layers only, the count and the reset leave the axes of the sidebar alone (R23)', async () => {
   /** @type {[string, string][]} */
   const local = [['yuvomi:calendar:layer:birthdays', 'false']];

@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Public Holidays",
         "toggleSchool": "School Holidays",
         "toggleBirthdays": "Birthdays",
+        "toggleTasks": "Tasks",
         "toggleMonthTitles": "Event titles",
         "monthOpenDay": "Open day view for {{date}}",
         "monthShowWeek": "Show this week only",

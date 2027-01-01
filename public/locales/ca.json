@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Festius",
         "toggleSchool": "Vacances escolars",
         "toggleBirthdays": "Aniversaris",
+        "toggleTasks": "Tasques",
         "toggleMonthTitles": "Títols dels esdeveniments",
         "monthOpenDay": "Obre la vista de dia del {{date}}",
         "monthShowWeek": "Mostra només aquesta setmana",

@@ -4180,6 +4180,60 @@ test('#1064: eine ausgeblendete Quelle zaehlt am Filterknopf als ein Filter', ()
 });
 
 // --------------------------------------------------------
+// #3180: Ebene fuer die faelligen Aufgaben-Chips/-Zeilen
+// --------------------------------------------------------
+
+test('#3180: tasksOnDay() liefert nichts mehr, sobald die Ebene aus ist - Monat, Woche, Tag und Agenda haengen alle an dieser einen Quelle', () => {
+  const { tasksOnDay, dayGroup } = calendarHelpers;
+  mitFilterzustand({ tasks: [{ id: 81, title: 'Aufgabe 81', priority: 'high', status: 'open', due_date: RICH_DAY, due_time: null }], layerTasks: true, people: new Set() }, () => {
+    assert(tasksOnDay(RICH_DAY).length === 1, 'an der Vorgabe steht die Aufgabe');
+    assert(dayGroup(RICH_DAY).tasks.length === 1, 'dayGroup() (Agenda/Telefon-Monatsliste) liest dieselbe Quelle');
+  });
+  mitFilterzustand({ tasks: [{ id: 81, title: 'Aufgabe 81', priority: 'high', status: 'open', due_date: RICH_DAY, due_time: null }], layerTasks: false, people: new Set() }, () => {
+    assert(tasksOnDay(RICH_DAY).length === 0, 'ausgeschaltet bleibt die Zelle leer');
+    assert(dayGroup(RICH_DAY).tasks.length === 0, 'und die Agenda-/Listenzeile verschwindet mit, ohne eigene Pruefung');
+  });
+});
+
+test('#3180: restoreLayers() liest die Aufgaben-Ebene wie Feiertage/Geburtstage (Opt-out statt Opt-in)', () => {
+  const { restoreLayers, state } = calendarHelpers;
+  const vorher = state.layerTasks;
+  try {
+    mitSpeicher({}, () => {
+      restoreLayers();
+      assert(state.layerTasks === true, 'ohne gespeicherten Wert ist die Ebene an - kein Bestand verliert seine Chips');
+    });
+    mitSpeicher({ 'yuvomi:calendar:layer:tasks': 'false' }, () => {
+      restoreLayers();
+      assert(state.layerTasks === false, 'explizit ausgeschaltet bleibt es beim naechsten Laden so');
+    });
+    mitSpeicher({ 'yuvomi:calendar:layer:tasks': 'true' }, () => {
+      restoreLayers();
+      assert(state.layerTasks === true);
+    });
+  } finally {
+    state.layerTasks = vorher;
+  }
+});
+
+test('#3180: eine ausgeschaltete Aufgaben-Ebene zaehlt am Filterknopf als ein Filter', () => {
+  const { activeFilterCount } = calendarHelpers;
+  const basis = { assignedToMe: false, people: new Set(), hiddenSources: new Map(), holidayPrefs: {}, layerBirthdays: true, layerSchedule: true, layerWaste: true, wasteVisibleTypeIds: new Set() };
+  const previousWindow = globalThis.window;
+  globalThis.window = {};
+  try {
+    mitFilterzustand({ ...basis, layerTasks: true }, () => {
+      assert(activeFilterCount() === 0, `an der Vorgabe kein Filter, war ${activeFilterCount()}`);
+    });
+    mitFilterzustand({ ...basis, layerTasks: false }, () => {
+      assert(activeFilterCount() === 1, `ausgeschaltet ist es EIN Filter, war ${activeFilterCount()}`);
+    });
+  } finally {
+    globalThis.window = previousWindow;
+  }
+});
+
+// --------------------------------------------------------
 // Mobile Inhaltsflaeche (Critique 2026-09-24, P1)
 // --------------------------------------------------------
 

@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Helgdagar",
         "toggleSchool": "Skollov",
         "toggleBirthdays": "Födelsedagar",
+        "toggleTasks": "Uppgifter",
         "toggleMonthTitles": "Händelsetitlar",
         "monthOpenDay": "Öppna dagsvyn för {{date}}",
         "monthShowWeek": "Visa bara den här veckan",

@@ -1316,6 +1316,7 @@
         "toggleHolidays": "Állami ünnepek",
         "toggleSchool": "Iskolai szünetek",
         "toggleBirthdays": "Születésnapok",
+        "toggleTasks": "Feladatok",
         "toggleMonthTitles": "Esemény címek",
         "monthOpenDay": "Napi nézet megnyitása: {{date}}",
         "monthShowWeek": "Csak ez a hét",
