@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Xóa toàn bộ chuỗi?",
         "deleteExternalSeriesDetail": "\"{{title}}\" đến từ một lịch đã đồng bộ. Không thể loại trừ từng sự kiện riêng lẻ ở đó - toàn bộ chuỗi sẽ bị xóa, cùng mọi lần lặp của nó.",
         "deleteExternalSeriesConfirm": "Xóa chuỗi",
+        "syncedDeletionPendingLabel": "Chưa đồng bộ",
+        "syncedDeletionPending": "Không thể lưu một thao tác xóa trong chuỗi này vào lịch được đồng bộ.",
         "deleteBirthdayEventTitle": "Xóa sự kiện sinh nhật?",
         "deleteBirthdayEventDetail": "\"{{title}}\" là bản sao của một mục sinh nhật. Sự kiện sẽ biến mất, nhưng lần đồng bộ tiếp theo sẽ tạo lại - chỉ có thể xóa hẳn thông qua chính mục sinh nhật.",
         "deleteBirthdayEventConfirm": "Vẫn xóa",

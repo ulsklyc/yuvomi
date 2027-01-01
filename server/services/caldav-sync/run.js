@@ -23,6 +23,7 @@ import {
 import { authoredAfterInbound } from '../outbound-dtstart.js';
 import { icsReading, isEcho } from '../outbound-echo.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
+import { awaitsExclusion, reapplyPendingCut, noteUnsentExclusions } from '../caldav-occurrence-delete.js';
 import { startReread, storeImportedExceptions } from '../imported-occurrence-key.js';
 import { parseICS, normalizeRecurrenceOverrides, providerStatusOf } from '../ics-parser.js';
 import { uploadedRowRule, legacyHealState } from './legacy.js';
@@ -116,6 +117,7 @@ async function runSync(conn, { createClient } = {}) {
   const inbound = prepareInbound(conn);
 
   for (const account of accounts) {
+    const noteUnsent = noteUnsentExclusions(conn, account.id);
     try {
       const counts = await syncAccount(account, makeClient, inbound);
       if (!counts) continue;
@@ -135,6 +137,8 @@ async function runSync(conn, { createClient } = {}) {
       log.error(`Sync failed for account ${account.id}:`, err.message);
       if (!unused.has(account.id)) settleOutcome(conn, account, 'sync', syncFailureOf(err), failedAccounts);
       // Continue with next account (don't abort entire sync)
+    } finally {
+      noteUnsent();
     }
   }
 
@@ -796,6 +800,8 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
     // Entfernen ablehnt, bis zum Ende der Frist der Notiz. Liegt
     // das Objekt am neuen Platz noch, nennt dessen Abruf die UID.
     if (unbooked && !adoptOwn()) return;
+    // A changed occurrence that was deleted and is not yet off the server (#1711).
+    if (awaitsExclusion(conn, ev, account.id)) return;
     acc.accountUids.add(ev.uid);
 
     let existing = rowForUid(ev.uid, obj.url ?? null, account.id);
@@ -866,6 +872,7 @@ function applyInboundEvent(inbound, acc, cal, obj, ev) {
       }
       changed = updEvent.run(...values, existing.id, ...values).changes > 0;
       eventId = existing.id;
+      reapplyPendingCut(conn, eventId);
       // Auf dem Server verschoben (#1377): die Erinnerungen ziehen mit.
       if (changed) followInboundStartChange(conn, eventId, existing.start_datetime, when.dtstart);
       const providerStatus = providerStatusOf(ev);
@@ -1013,6 +1020,7 @@ async function runFlushOutbound(conn, { createClient } = {}) {
     const waitingUploads = localUploadsOf(conn, account.id).length > 0;
     if (!deletions.length && !updates.length && !waitingUploads) continue;
 
+    const noteUnsent = noteUnsentExclusions(conn, account.id);
     try {
       const client = withAccountOrigin(await makeClient(account), accountUrls(conn, account));
       // EIN Stoppsignal für alle Phasen dieses Versuchs (#1863, #2565): nach
@@ -1030,6 +1038,8 @@ async function runFlushOutbound(conn, { createClient } = {}) {
     } catch (err) {
       // Unkritisch: alles bleibt vorgemerkt, der nächste Sync-Lauf zieht nach.
       log.warn(`Immediate outbound attempt failed for account ${account.id}: ${err.message}`);
+    } finally {
+      noteUnsent();
     }
   }
   return total;

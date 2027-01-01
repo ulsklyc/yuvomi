@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Vols suprimir tota la sèrie?",
         "deleteExternalSeriesDetail": "«{{title}}» prové d'un calendari sincronitzat. Allà no s'hi poden excloure ocurrències individuals: se suprimeix tota la sèrie, amb totes les ocurrències.",
         "deleteExternalSeriesConfirm": "Suprimeix la sèrie",
+        "syncedDeletionPendingLabel": "Encara no sincronitzat",
+        "syncedDeletionPending": "No s'ha pogut desar al calendari sincronitzat una eliminació d'aquesta sèrie.",
         "deleteBirthdayEventTitle": "Vols suprimir l'esdeveniment d'aniversari?",
         "deleteBirthdayEventDetail": "«{{title}}» reflecteix una entrada d'aniversari. L'esdeveniment desapareix, però la sincronització següent el tornarà a crear: només es pot suprimir definitivament des de l'aniversari mateix.",
         "deleteBirthdayEventConfirm": "Suprimeix igualment",

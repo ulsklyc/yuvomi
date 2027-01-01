@@ -1366,6 +1366,8 @@
         "deleteExternalSeriesTitle": "Ganze Serie löschen?",
         "deleteExternalSeriesDetail": "„{{title}}\" stammt aus einem synchronisierten Kalender. Einzelne Vorkommen lassen sich dort nicht ausnehmen - gelöscht wird die ganze Serie, mit allen Vorkommen.",
         "deleteExternalSeriesConfirm": "Serie löschen",
+        "syncedDeletionPendingLabel": "Noch nicht synchronisiert",
+        "syncedDeletionPending": "Eine Löschung in dieser Serie konnte nicht im synchronisierten Kalender gespeichert werden.",
         "deleteBirthdayEventTitle": "Geburtstagstermin löschen?",
         "deleteBirthdayEventDetail": "„{{title}}\" ist das Abbild eines Geburtstags. Der Termin verschwindet, wird beim nächsten Abgleich aber neu angelegt - dauerhaft entfernen lässt er sich nur über den Geburtstag selbst.",
         "deleteBirthdayEventConfirm": "Trotzdem löschen",

@@ -1599,6 +1599,8 @@
         "deleteExternalSeriesTitle": "حذف السلسلة بأكملها؟",
         "deleteExternalSeriesDetail": "\"{{title}}\" يأتي من تقويم متزامن. لا يمكن استثناء الأحداث الفردية هناك - سيتم حذف السلسلة بأكملها بكل تكراراتها.",
         "deleteExternalSeriesConfirm": "حذف السلسلة",
+        "syncedDeletionPendingLabel": "لم تتم المزامنة بعد",
+        "syncedDeletionPending": "تعذّر حفظ عملية حذف في هذه السلسلة إلى التقويم المتزامن.",
         "deleteBirthdayEventTitle": "حذف حدث عيد الميلاد؟",
         "deleteBirthdayEventDetail": "\"{{title}}\" نسخة من إدخال عيد ميلاد. سيختفي الحدث، لكن المزامنة التالية ستعيد إنشاءه - لا يمكن إزالته نهائيًا إلا عبر عيد الميلاد نفسه.",
         "deleteBirthdayEventConfirm": "حذف على أي حال",

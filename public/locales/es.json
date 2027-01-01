@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "¿Eliminar toda la serie?",
         "deleteExternalSeriesDetail": "«{{title}}» procede de un calendario sincronizado. Allí no se pueden excluir apariciones individuales: se elimina toda la serie, con todas sus apariciones.",
         "deleteExternalSeriesConfirm": "Eliminar serie",
+        "syncedDeletionPendingLabel": "Aún sin sincronizar",
+        "syncedDeletionPending": "No se pudo guardar en el calendario sincronizado una eliminación de esta serie.",
         "deleteBirthdayEventTitle": "¿Eliminar el evento de cumpleaños?",
         "deleteBirthdayEventDetail": "«{{title}}» es el reflejo de un cumpleaños. El evento desaparece, pero la próxima sincronización lo vuelve a crear: solo se elimina de forma definitiva desde el propio cumpleaños.",
         "deleteBirthdayEventConfirm": "Eliminar de todos modos",

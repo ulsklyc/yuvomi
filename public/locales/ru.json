@@ -1515,6 +1515,8 @@
         "deleteExternalSeriesTitle": "Удалить всю серию?",
         "deleteExternalSeriesDetail": "«{{title}}» из синхронизированного календаря. Отдельные события там исключить нельзя - будет удалена вся серия со всеми повторами.",
         "deleteExternalSeriesConfirm": "Удалить серию",
+        "syncedDeletionPendingLabel": "Ещё не синхронизировано",
+        "syncedDeletionPending": "Не удалось сохранить удаление из этой серии в синхронизированном календаре.",
         "deleteBirthdayEventTitle": "Удалить событие дня рождения?",
         "deleteBirthdayEventDetail": "«{{title}}» - это отражение записи о дне рождения. Событие исчезнет, но следующая синхронизация создаст его заново: удалить навсегда можно только через сам день рождения.",
         "deleteBirthdayEventConfirm": "Всё равно удалить",

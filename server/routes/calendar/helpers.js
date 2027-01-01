@@ -465,6 +465,8 @@ function recurrenceMetadata(event, context) {
   let canOverride = Boolean(event.can_override_occurrence);
   let canDetach = Boolean(event.can_detach_occurrence);
   let isLocalRecurringSeries = Boolean(event.is_local_recurring_series);
+  // Of a synced series (#1711); both are sent only where they are true.
+  let synced = capability;
   if (capability) {
     isLocalRecurringSeries = capability.isLocalRecurringSeries;
     canOverride = capability.canOverrideOccurrence;
@@ -473,6 +475,7 @@ function recurrenceMetadata(event, context) {
     const derived = buildRecurrenceCapabilityMap(context.database, [master], {
       actorId: context.actorId,
     }).get(Number(master.id));
+    synced = derived;
     isLocalRecurringSeries = derived?.isLocalRecurringSeries ?? false;
     // Same visibility rights as a whole-series edit, without a creator-only tier.
     canOverride = derived?.canOverrideOccurrence ?? false;
@@ -508,6 +511,8 @@ function recurrenceMetadata(event, context) {
     attachment_owner_id: Number(attachmentOwnerId),
     reminder_owner_id: Number(reminderOwnerId),
     reminder_anchor_start: reminderAnchorStart,
+    ...(synced?.canDeleteSyncedOccurrence ? { can_delete_synced_occurrence: true } : {}),
+    ...(synced?.syncedDeletionPending ? { synced_deletion_pending: true } : {}),
   };
 }
 

@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Tüm seri silinsin mi?",
         "deleteExternalSeriesDetail": "\"{{title}}\" eşitlenmiş bir takvimden geliyor. Orada tek tek yinelemeler hariç tutulamaz - tüm seri, bütün yinelemeleriyle birlikte silinir.",
         "deleteExternalSeriesConfirm": "Seriyi sil",
+        "syncedDeletionPendingLabel": "Henüz eşitlenmedi",
+        "syncedDeletionPending": "Bu serideki bir silme işlemi eşitlenen takvime kaydedilemedi.",
         "deleteBirthdayEventTitle": "Doğum günü etkinliği silinsin mi?",
         "deleteBirthdayEventDetail": "\"{{title}}\" bir doğum günü kaydının yansımasıdır. Etkinlik kaybolur, ancak sonraki eşitlemede yeniden oluşturulur - kalıcı olarak yalnızca doğum gününün kendisi üzerinden kaldırılabilir.",
         "deleteBirthdayEventConfirm": "Yine de sil",

@@ -60,6 +60,9 @@ export interface CalendarEvent {
   /** The bell in the lists (#2687): a reminder of the caller will notify at this entry. Absent where the answer does not know the caller. */
   has_reminder?: boolean;
   series_id?: number | null;
+  /** A series in a CalDAV calendar that takes single deletions, and one whose deletion did not get through (#1711). Only as true. */
+  can_delete_synced_occurrence?: boolean;
+  synced_deletion_pending?: boolean;
   assigned_to?: number | null;
   assigned_users?: CalendarPerson[];
   created_by?: number;

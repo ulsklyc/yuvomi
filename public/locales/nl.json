@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Hele reeks verwijderen?",
         "deleteExternalSeriesDetail": "\"{{title}}\" komt uit een gesynchroniseerde agenda. Afzonderlijke afspraken kunnen daar niet worden uitgesloten - de hele reeks wordt verwijderd, met alle afspraken erin.",
         "deleteExternalSeriesConfirm": "Reeks verwijderen",
+        "syncedDeletionPendingLabel": "Nog niet gesynchroniseerd",
+        "syncedDeletionPending": "Een verwijdering in deze reeks kon niet in de gesynchroniseerde agenda worden opgeslagen.",
         "deleteBirthdayEventTitle": "Verjaardagsafspraak verwijderen?",
         "deleteBirthdayEventDetail": "\"{{title}}\" is de weerspiegeling van een verjaardag. De afspraak verdwijnt, maar de volgende synchronisatie maakt hem opnieuw aan - definitief verwijderen kan alleen via de verjaardag zelf.",
         "deleteBirthdayEventConfirm": "Toch verwijderen",

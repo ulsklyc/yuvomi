@@ -29,6 +29,7 @@ import { calendarDisplayName } from '../utils/calendar-meta.js';
 import { outboundEvent, outboundRecurrenceRule } from './outbound-dtstart.js';
 import { icsSnapshot } from './outbound-echo.js';
 import { findObjectWithUid } from '../utils/own-uid.js';
+import { pendingExclusions, writeExclusions, dropExclusions } from './caldav-occurrence-delete.js';
 import { upsertExternalCalendar } from './external-calendars.js';
 import { isOriginRefusal, isAccountWideRefusal, sameObjectAddress, collectionUrlOf } from '../utils/caldav-client.js';
 
@@ -629,13 +630,26 @@ export async function processPendingUpdates(conn, client, source, objectIndex, c
     // In demselben await kann jemand verlangt haben, dass er iCloud verlässt.
     if (source === 'apple' && outbound.rowsLeavingIcloud(conn, { refused: true }).has(event.id)) continue;
 
+    // A deleted occurrence alone (#1711) changes nothing else of the object.
+    const edited = !!(fresh.outbound_dirty || fresh.outbound_move_to);
     const { fields, tzid } = icsFieldsForEvent(fresh, zone);
-    const patched = patchICSEvent(known.data, event.external_calendar_id, fields, { tzid });
-    if (!patched) {
+    const base = edited ? patchICSEvent(known.data, event.external_calendar_id, fields, { tzid }) : known.data;
+    if (!base) {
       log.warn(`[${label(source)}] Event ${event.external_calendar_id} has no editable VEVENT in its calendar object, dropping its update.`);
       outbound.clearOutbound(conn, event.id);
       continue;
     }
+
+    // Deleted occurrences go in after the row's own fields: EXDATE takes the
+    // form and the time of the DTSTART that goes out.
+    const exclusions = pendingExclusions(conn, event.id);
+    const excluded = exclusions.length
+      ? writeExclusions(conn, base, event.external_calendar_id, exclusions)
+      : { ics: base, done: /** @type {number[]} */ ([]) };
+    if (excluded.done.length < exclusions.length) {
+      log.warn(`[${label(source)}] A deleted occurrence of event ${event.id} cannot be written into its calendar object, keeping it noted.`);
+    }
+    const patched = excluded.ics;
 
     // Nach einer kontoweiten Absage in diesem Durchgang: nichts senden (#1863).
     if (stop.blocks(collectionUrlOf(url))) continue;
@@ -753,6 +767,7 @@ export async function processPendingUpdates(conn, client, source, objectIndex, c
             continue;
           }
           applyMove(conn, event.id, source, moveTo, destCal, objectUrl, accountId);
+          dropExclusions(conn, excluded.done);
           // Das Objekt im Ziel ist ab jetzt das gewollte: ein Auftrag aus einem
           // früheren Umzug in die Gegenrichtung darf es nicht mehr treffen.
           outbound.dropDeletionsIn(conn, {
@@ -779,7 +794,11 @@ export async function processPendingUpdates(conn, client, source, objectIndex, c
       dropMove(event.id);
     }
 
-    if (!fresh.outbound_dirty) continue;
+    if (!fresh.outbound_dirty && patched === known.data) {
+      // The server holds them already.
+      dropExclusions(conn, excluded.done);
+      continue;
+    }
 
     try {
       await client.updateCalendarObject({
@@ -788,9 +807,19 @@ export async function processPendingUpdates(conn, client, source, objectIndex, c
       // Die Adresse kam aus dem Abruf; die Zeile merkt sich die, an der ihr
       // Objekt wirklich liegt.
       if (index && url !== event.external_object_url) outbound.recordObjectUrl(conn, event.id, url);
-      outbound.settleOutbound(conn, fresh, null, fresh, { snapshot: icsSnapshot(fresh, patched, event.external_calendar_id, zone) });
+      dropExclusions(conn, excluded.done);
+      if (edited) {
+        outbound.settleOutbound(conn, fresh, null, fresh, { snapshot: icsSnapshot(fresh, patched, event.external_calendar_id, zone) });
+      }
       done++;
     } catch (err) {
+      if (!edited) {
+        // A note of a deletion is never given up: it waits for the next run,
+        // which patches the object as it is then (also after a 412).
+        log.warn(`[${label(source)}] Writing the deleted occurrence of event ${event.id} failed, trying again later:`, /** @type {any} */ (err).message);
+        if (outbound.davFailureAction(err, 0) === 'wait') stop.trip(err, collectionUrlOf(url));
+        continue;
+      }
       outbound.handleUpdateError(conn, err, event, 'update', label(source), (/** @type {number} */ id) => outbound.clearOutbound(conn, id), dav(collectionUrlOf(url)));
     }
   }

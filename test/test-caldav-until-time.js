@@ -115,6 +115,13 @@ function buildDb() {
     CREATE UNIQUE INDEX idx_caldav_upload_attempts_place
       ON caldav_upload_attempts(source, COALESCE(account_id, 0), kind, row_id, collection_url);
     CREATE TABLE event_assignments (event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id));
+    CREATE TABLE calendar_pending_exclusions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+      reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+      failed INTEGER NOT NULL DEFAULT 0,
+      UNIQUE(event_id, reach, recurrence_id)
+    );
     CREATE TABLE calendar_event_exceptions (
       event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
       PRIMARY KEY (event_id, exception_date)

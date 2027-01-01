@@ -1366,6 +1366,8 @@
         "deleteExternalSeriesTitle": "Tanggalin ang buong serye?",
         "deleteExternalSeriesDetail": "Nagmula ang \"{{title}}\" sa isang naka-sync na kalendaryo. Hindi maibubukod doon ang mga indibidwal na pangyayari - matatanggal ang buong serye, kasama ang lahat ng pangyayari nito.",
         "deleteExternalSeriesConfirm": "Tanggalin ang serye",
+        "syncedDeletionPendingLabel": "Hindi pa naka-sync",
+        "syncedDeletionPending": "Hindi na-save sa naka-sync na kalendaryo ang isang pagbura sa seryeng ito.",
         "deleteBirthdayEventTitle": "Tanggalin ang kaganapan ng kaarawan?",
         "deleteBirthdayEventDetail": "Salamin ng isang kaarawan ang \"{{title}}\". Mawawala ang kaganapan, ngunit muli itong gagawin sa susunod na pag-sync - matatanggal lamang ito nang tuluyan sa pamamagitan ng mismong kaarawan.",
         "deleteBirthdayEventConfirm": "Tanggalin pa rin",

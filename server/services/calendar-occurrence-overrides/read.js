@@ -11,6 +11,7 @@ import {
   CalendarOccurrenceError, isLinkedOccurrence, seriesIdFor, loadOccurrenceMasters,
   resolveOccurrence, hasColumn, canonicalIds, assignmentIds,
 } from './core.js';
+import { canExcludeSyncedOccurrences, pendingExclusions } from '../caldav-occurrence-delete.js';
 
 const log = createLogger('CalendarOccurrenceOverrides');
 
@@ -275,8 +276,15 @@ export function buildRecurrenceCapabilityMap(database, events, {
     if (!master) continue;
     const classification = classifications.get(seriesId)
       ?? { eligible: false, reason: 'ineligible_series' };
+    // A synced series (#1711). `master` may be an expanded occurrence with its
+    // own start; the stored row answers.
+    const synced = master.external_source === 'caldav'
+      ? database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(seriesId) : null;
     capabilities.set(seriesId, {
       master,
+      canDeleteSyncedOccurrence: !!synced && canExcludeSyncedOccurrences(database, synced)
+        && rowVisible(database, 'events', synced, actorId),
+      syncedDeletionPending: !!synced && pendingExclusions(database, seriesId).some((p) => p.failed),
       isLocalRecurringSeries: classification.local === true,
       canOverrideOccurrence: classification.eligible
         && rowVisible(database, 'events', master, actorId),
