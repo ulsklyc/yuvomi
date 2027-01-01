@@ -23,6 +23,7 @@ import { state } from '../state.ts';
 import { mayChangeBirthday, readOnly, dialogBody, dateLabelForKind, kindLabel } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
 import { daysInNameDayMonth, normalizeNameDaySelection, renderNameDayField } from '../name-day.ts';
+import { readLunarDateSelection, renderLunarDateField } from '../lunar-date.ts';
 import { loadData, updateBirthdayBadge } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import { deleteBirthday } from '../delete.ts';
@@ -88,19 +89,31 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
               <label class="form-label" for="bd-name">${t('birthdays.nameLabel')}${foreign(REQUIRED_MARK)}</label>
               <input class="form-input" id="bd-name" type="text" ${fieldDefault(birthday?.name || '')} autocomplete="name" required>
             </div>
-            ${foreign(birthDateFieldHtml({
-              id: 'bd-birth-date',
-              label: dateLabelForKind(currentKind),
-              value: birthday?.birth_date || '',
-              yearUnknown: birthday?.year_unknown,
-              max: today,
-              required: true,
-              // DER HINWEIS STEHT IM KOPF, BEIM DATUM (R24, Critique
-              // G1-Geburtstage-P3-1): was mit dem Datum geschieht (Kalender,
-              // Erinnerung), sagt der Hinweis des Felds, wo es eingegeben wird -
-              // nicht mehr unter dem Aufklapper ueber dem Fuss.
-              hint: t(isBirthday ? 'birthdays.calendarHint' : 'birthdays.yearlyDayHint'),
-            }))}
+            <div id="bd-birth-date-wrap" ?hidden=${isBirthday && Boolean(birthday?.is_lunar)}>
+              ${foreign(birthDateFieldHtml({
+                id: 'bd-birth-date',
+                label: dateLabelForKind(currentKind),
+                value: birthday?.birth_date || '',
+                yearUnknown: birthday?.year_unknown,
+                max: today,
+                required: true,
+                // DER HINWEIS STEHT IM KOPF, BEIM DATUM (R24, Critique
+                // G1-Geburtstage-P3-1): was mit dem Datum geschieht (Kalender,
+                // Erinnerung), sagt der Hinweis des Felds, wo es eingegeben wird -
+                // nicht mehr unter dem Aufklapper ueber dem Fuss.
+                hint: t(isBirthday ? 'birthdays.calendarHint' : 'birthdays.yearlyDayHint'),
+              }))}
+            </div>
+            <div class="form-group" id="bd-lunar-toggle-group" ?hidden=${!isBirthday}>
+              <label class="toggle birth-date-field__toggle">
+                <input type="checkbox" role="switch" id="bd-is-lunar" ?checked=${Boolean(birthday?.is_lunar)}>
+                <span class="toggle__track" aria-hidden="true"></span>
+                <span>${t('birthdays.lunarToggleLabel')}</span>
+              </label>
+            </div>
+            <div class="form-group" id="bd-lunar-wrap" ?hidden=${!isBirthday || !birthday?.is_lunar}>
+              ${renderLunarDateField(birthday)}
+            </div>
           </div>
         </div>
         ${advancedSectionMarkup(html`
@@ -134,6 +147,54 @@ function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, toda
 
 }
 
+/**
+ * Das lunare Datum (农历, #2759) zeigt/verbirgt sich gegen das Gregorianische
+ * Feld - EIN Umschalter, der beide Seiten zugleich bedient, statt es dem
+ * Aufrufer an zwei Stellen (hier und in `syncKindFields`) doppelt zu
+ * ueberlassen.
+ */
+function wireLunarToggle(panel: HTMLElement): HTMLInputElement | null {
+  const lunarToggle = panel.querySelector<HTMLInputElement>('#bd-is-lunar');
+  const lunarWrap = panel.querySelector<HTMLElement>('#bd-lunar-wrap');
+  const dateWrap = panel.querySelector<HTMLElement>('#bd-birth-date-wrap');
+  lunarToggle?.addEventListener('change', () => {
+    if (lunarWrap) lunarWrap.hidden = !lunarToggle.checked;
+    if (dateWrap) dateWrap.hidden = lunarToggle.checked;
+  });
+  return lunarToggle;
+}
+
+function birthdaySaveError(
+  panel: HTMLElement,
+  nameInput: HTMLInputElement,
+  isLunar: boolean,
+  lunar: { complete: boolean },
+  birth: { yearUnknown: boolean; complete: boolean },
+  dateMissing: boolean,
+) {
+  // DER FEHLER STEHT AM FELD (R23, D8): Pflichtfelder landen im Feld, statt in
+  // einem Sammel-Toast, der nicht sagt, welches gemeint ist.
+  return reportFieldErrors([
+    !nameInput.value.trim() && [nameInput, t('common.nameRequired')],
+    isLunar && !lunar.complete && [panel.querySelector('#bd-lunar-month'), t('birthdays.lunarIncomplete')],
+    !isLunar && birth.yearUnknown && (!birth.complete || dateMissing)
+      && [panel.querySelector('#bd-birth-date-month'), t('birthdays.yearlessIncomplete')],
+    !isLunar && !birth.yearUnknown && dateMissing && [panel.querySelector('#bd-birth-date'), t('common.required')],
+  ]);
+}
+
+/**
+ * Was beim Speichern aus dem lunaren Bereich in den Request geht: `null`, wenn
+ * sich nichts am lunaren Zustand geaendert hat (#2759, dieselbe "nur
+ * mitsenden, was sich geaendert hat"-Regel wie bei der Erinnerung).
+ */
+function lunarSaveFields(isEdit: boolean, isLunar: boolean, lunar: { month: number; day: number; leap: boolean } | null, birthday: Birthday | null) {
+  const changed = !isEdit || isLunar !== Boolean(birthday?.is_lunar)
+    || (isLunar && lunar !== null && (lunar.month !== birthday?.lunar_month || lunar.day !== birthday?.lunar_day || lunar.leap !== Boolean(birthday?.lunar_leap)));
+  if (!changed) return null;
+  return isLunar && lunar ? { is_lunar: true, lunar_month: lunar.month, lunar_day: lunar.day, lunar_leap: lunar.leap } : { is_lunar: false };
+}
+
 function wireKindSelect(
   panel: HTMLElement,
   birthday: Birthday | null,
@@ -157,6 +218,22 @@ function wireKindSelect(
     if (notes) notes.placeholder = isBirthday ? t('birthdays.notesPlaceholder') : '';
     const nameDayWrap = panel.querySelector<HTMLElement>('#bd-name-day-wrap');
     if (nameDayWrap) nameDayWrap.hidden = !isBirthday;
+    // A lunar date is only for birthdays (#2759): leaving the kind turns it off
+    // the same way the server does, so the request that follows matches what
+    // is shown.
+    const lunarToggleGroup = panel.querySelector<HTMLElement>('#bd-lunar-toggle-group');
+    const lunarWrap = panel.querySelector<HTMLElement>('#bd-lunar-wrap');
+    const lunarCheckbox = panel.querySelector<HTMLInputElement>('#bd-is-lunar');
+    const dateWrap = panel.querySelector<HTMLElement>('#bd-birth-date-wrap');
+    if (lunarToggleGroup) lunarToggleGroup.hidden = !isBirthday;
+    if (!isBirthday) {
+      if (lunarCheckbox) lunarCheckbox.checked = false;
+      if (lunarWrap) lunarWrap.hidden = true;
+      if (dateWrap) dateWrap.hidden = false;
+    } else if (lunarWrap && lunarCheckbox && dateWrap) {
+      lunarWrap.hidden = !lunarCheckbox.checked;
+      dateWrap.hidden = lunarCheckbox.checked;
+    }
     const contactHint = panel.querySelector<HTMLElement>('#bd-contact-hint');
     if (contactHint) {
       contactHint.textContent = t(!isBirthday
@@ -242,6 +319,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
       });
 
       const birthDateField = wireBirthDateField(panel, 'bd-birth-date');
+      const lunarToggle = wireLunarToggle(panel);
 
       const hasPeopleWidget = !!panel.querySelector(`.user-ms[data-ms-name="${PEOPLE_INPUT}"]`);
       if (hasPeopleWidget) bindUserMultiSelect(panel, PEOPLE_INPUT);
@@ -320,24 +398,17 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
       });
       (panel.querySelector('#bd-save') as HTMLButtonElement).addEventListener('click', async () => {
         const saveBtn = panel.querySelector('#bd-save') as HTMLButtonElement;
-        // Mit Jahr wie bisher aus dem Datumswaehler; ohne Jahr aus Monat und
-        // Tag, mit dem Platzhalterjahr, das der Server ohnehin setzt (#2095).
-        const birth = birthDateField.read();
-        const birthDateRaw = birth.raw;
-        const birthDate = birth.yearUnknown ? birth.date : parseDateInput(birthDateRaw);
-        // DER FEHLER STEHT AM FELD (R23, D8): Name und Datum sind Pflicht und
-        // tragen den Stern; wer sie leer laesst, landet im Feld, statt einen
-        // Sammel-Toast zu lesen, der nicht sagt, welches gemeint ist.
-        const nameInput = panel.querySelector('#bd-name') as HTMLInputElement;
-        const dateMissing = !birthDate || !isDateInputValid(birthDateRaw);
-        if (reportFieldErrors([
-          !nameInput.value.trim() && [nameInput, t('common.nameRequired')],
-          birth.yearUnknown && (!birth.complete || dateMissing)
-            && [panel.querySelector('#bd-birth-date-month'), t('birthdays.yearlessIncomplete')],
-          !birth.yearUnknown && dateMissing && [panel.querySelector('#bd-birth-date'), t('common.required')],
-        ])) return;
         const kind = selectedKind();
         const isBirthday = isBirthdayKind(kind);
+        const isLunar = isBirthday && Boolean(lunarToggle?.checked);
+        // Mit Jahr wie bisher aus dem Datumswaehler; ohne Jahr aus Monat und Tag
+        // mit Platzhalterjahr (#2095); lunar (#2759) hat gar kein Feld dafuer.
+        const birth = birthDateField.read();
+        const birthDate = birth.yearUnknown ? birth.date : parseDateInput(birth.raw);
+        const lunar = isLunar ? readLunarDateSelection(panel) : { complete: true, value: null };
+        const nameInput = panel.querySelector('#bd-name') as HTMLInputElement;
+        const dateMissing = !birthDate || !isDateInputValid(birth.raw);
+        if (birthdaySaveError(panel, nameInput, isLunar, lunar, birth, dateMissing)) return;
         const nameDay = isBirthday ? normalizeNameDaySelection(nameDayMonth?.value, nameDayDay?.value) : { value: null, complete: true };
         if (!nameDay.complete) {
           showToast(t('birthdays.nameDayIncomplete'), 'warning');
@@ -352,10 +423,12 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         if (!isEdit || kind !== normalizeYearlyDayKind(birthday!.kind)) {
           body.kind = kind;
         }
-        // The date goes along only when it was changed here (#2124). The contact may
-        // have moved it since the dialog opened: sent back unasked, the old date
-        // would undo that and end the following.
-        if (!isEdit || birthDate !== birthday!.birth_date || birth.yearUnknown !== Boolean(birthday!.year_unknown)) {
+        // Lunar geht nur mit, wenn es sich geaendert hat, wie die Erinnerung (#2759).
+        const lunarFields = lunarSaveFields(isEdit, isLunar, lunar.value, birthday);
+        if (lunarFields) Object.assign(body, lunarFields);
+        // The date goes along only when it was changed here (#2124); a lunar
+        // birthday derives its own date server-side and never sends one (#2759).
+        if (!isLunar && (!isEdit || birthDate !== birthday!.birth_date || birth.yearUnknown !== Boolean(birthday!.year_unknown))) {
           body.birth_date = birthDate;
           body.year_unknown = birth.yearUnknown;
         }

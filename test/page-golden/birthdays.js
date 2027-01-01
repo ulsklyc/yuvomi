@@ -34,6 +34,7 @@ const ROW = {
   created_at: '2026-01-05T08:00:00Z', updated_at: '2026-01-05T08:00:00Z',
   family_display_name: null, family_avatar_color: null, family_avatar_data: null,
   next_name_day: null, name_day_days_until: null,
+  is_lunar: 0, lunar_month: null, lunar_day: null, lunar_leap: 0,
 };
 
 /**

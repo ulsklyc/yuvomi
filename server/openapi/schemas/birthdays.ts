@@ -34,6 +34,22 @@ const birthdayInputProperties = {
     ],
   },
   name_day: { type: ['string', 'null'], pattern: '^\\s*(\\d{2}-\\d{2}\\s*)?$', description: 'Month and day (`MM-DD`), or null or "" to clear it.' },
+  is_lunar: {
+    oneOf: [
+      { type: 'boolean' },
+      { type: 'integer', enum: [0, 1] },
+    ],
+    description: 'Stores the birthday as a recurring Chinese lunar (农历) month/day instead of a Gregorian date (#2759). Only valid for `kind: "birthday"`. When true, `lunar_month` and `lunar_day` are required (optionally `lunar_leap`); `birth_date` and `year_unknown` are then derived and ignored from the request - a lunar birthday carries no birth year. Omitted on update, the stored lunar state stays; sent together with `lunar_month`/`lunar_day`/`lunar_leap` like the reminder fields.',
+  },
+  lunar_month: { type: 'integer', minimum: 1, maximum: 12, description: 'Lunar month (1-12), required when `is_lunar` is true.' },
+  lunar_day: { type: 'integer', minimum: 1, maximum: 30, description: 'Lunar day (1-30), required when `is_lunar` is true. A day that does not exist in a given year\'s occurrence of the month falls back to that month\'s last day.' },
+  lunar_leap: {
+    oneOf: [
+      { type: 'boolean' },
+      { type: 'integer', enum: [0, 1] },
+    ],
+    description: 'The lunar month is its leap month (闰月). In a year without that leap month, the preceding regular month of the same number is used instead.',
+  },
   notes: { type: ['string', 'null'], maxLength: MAX_TEXT },
   photo_data: { type: ['string', 'null'], description: 'A base64 image data URL (png, jpeg, webp, gif), or null to remove it.' },
   reminder_offset: {
@@ -72,14 +88,33 @@ const birthdayUpdateProperties = {
   birth_date: { ...birthdayInputProperties.birth_date, type: ['string', 'null'], pattern: '^(\\d{4}-\\d{2}-\\d{2})?$' },
 };
 
+// `birth_date` is required unless `is_lunar` is true (#2759): a lunar birthday's
+// date comes from `lunar_month`/`lunar_day` instead, and carries no birth year.
+// Ajv's strict mode wants every name in a `required` backed by a `properties`
+// declaration in that same sub-schema, so each branch repeats the ones it needs.
+const lunarIsOn = { properties: { is_lunar: { enum: [true, 1] } }, required: ['is_lunar'] };
+const lunarRequiresMonthDay = {
+  if: lunarIsOn,
+  then: {
+    properties: { lunar_month: birthdayInputProperties.lunar_month, lunar_day: birthdayInputProperties.lunar_day },
+    required: ['lunar_month', 'lunar_day'],
+  },
+};
+
 export const birthdaysSchemas = {
   BirthdayCreateInput: {
     type: 'object',
-    required: ['name', 'birth_date'],
+    required: ['name'],
+    anyOf: [
+      { properties: { birth_date: birthdayInputProperties.birth_date }, required: ['birth_date'] },
+      lunarIsOn,
+    ],
+    ...lunarRequiresMonthDay,
     properties: birthdayInputProperties,
   },
   BirthdayUpdateInput: {
     type: 'object',
+    ...lunarRequiresMonthDay,
     properties: birthdayUpdateProperties,
   },
   BirthdayImportInput: {
