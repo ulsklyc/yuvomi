@@ -123,6 +123,13 @@ export interface LabResultRow {
   flag: string | null;
 }
 
+/** A document attached to a lab report; null without the right to read documents (#1358). */
+export interface LabAttachment {
+  document_id?: number | null;
+  name?: string | null;
+  original_name?: string | null;
+}
+
 /** A lab report with its values (health_lab_reports + results). */
 export interface LabReportRow {
   id: number;
@@ -132,6 +139,7 @@ export interface LabReportRow {
   note: string | null;
   visibility: Visibility;
   results: LabResultRow[];
+  attachments?: LabAttachment[] | null;
 }
 
 /** A training (health_activities). */
