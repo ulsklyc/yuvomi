@@ -313,7 +313,10 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
   opacity: 0.85;
 }
 
-.toast__undo:hover {
+.toast__undo:hover,
+/* Auf der Warnfläche bleibt die Schrift voll deckend: Weiß mit 85 % auf
+ * --color-warning liegt bei 4,06:1, unter den 4,5:1 für Text dieser Größe. */
+.toast--warning .toast__undo {
   opacity: 1;
 }
 
@@ -325,7 +328,8 @@ html:has(.search-overlay--visible) .bulk-pill-layer {
 
 .toast__undo:focus-visible,
 .list-bulkbar__action:focus-visible {
-  outline: var(--focus-ring-width) solid currentColor;
+  --focus-ring-color: currentColor;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
   opacity: 1;
 }
