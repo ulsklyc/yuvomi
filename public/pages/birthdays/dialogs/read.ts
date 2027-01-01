@@ -6,10 +6,9 @@ import { openModal as openSharedModal } from '/components/modal/index.ts';
 import { html } from 'lit-html';
 import { t } from '/i18n.js';
 import { foreign } from '/utils/lit-draw.ts';
-import { dialogBody, dateLabelForKind, kindIcon, kindLabel } from '../common.ts';
+import { dialogBody, dateLabelForKind, kindIcon, kindLabel, lunarAwareBirthDateText } from '../common.ts';
 import { isBirthdayKind } from '/shared/yearly-day-kinds.ts';
 import { readRowHtml } from '/utils/read-row.ts';
-import { birthDateText } from '/utils/birth-date.ts';
 import type { Birthday } from '../types.ts';
 import { birthdayPreviewHtml } from './form-parts.ts';
 import { reminderReadText } from '../reminders.ts';
@@ -38,7 +37,7 @@ function birthdayReadHtml(birthday: Birthday) {
         <div class="birthday-modal__fields detail-view">
           <div class="detail-view__rows">
             ${isBirthday ? '' : foreign(readRowHtml({ icon: kindIcon(birthday.kind), label: t('birthdays.kindLabel'), value: kindLabel(birthday.kind) }))}
-            ${foreign(readRowHtml({ icon: kindIcon(birthday.kind), label: dateLabelForKind(birthday.kind), value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false) }))}
+            ${foreign(readRowHtml({ icon: kindIcon(birthday.kind), label: dateLabelForKind(birthday.kind), value: lunarAwareBirthDateText(birthday) }))}
             ${(birthday.people?.length ?? 0) > 0
               ? foreign(readRowHtml({
                   icon: birthday.people!.length > 1 ? 'users' : 'user',

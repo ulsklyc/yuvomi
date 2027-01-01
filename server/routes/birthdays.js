@@ -24,6 +24,7 @@ import {
   contactBirthdayMatch,
   withoutFollowMarker,
   assignBirthdayEvent,
+  lunarPlaceholderBirthDate,
 } from '../services/birthdays.js';
 import { isBirthdayKind, normalizeYearlyDayKind } from '../../public/shared/yearly-day-kinds.ts';
 
@@ -56,6 +57,37 @@ function validateNameDay(val) {
     return { value: null, error: 'Name day must be a valid month and day.' };
   }
   return { value, error: null };
+}
+
+/**
+ * DAS LUNARE DATUM (农历, #2759). `is_lunar` schaltet einen Geburtstag auf den
+ * Mondkalender um: Monat (1-12), Tag (1-30) und ein Schaltmonats-Haken statt
+ * eines Gregorianischen Datums. Nur fuer `kind = 'birthday'` - wie der
+ * Namenstag, den dieselbe Regel schon kennt.
+ *
+ * `undefined` laesst den Bestand stehen (PUT ohne das Feld); `false`/`0`
+ * schaltet zurueck auf Gregorianisch, ohne Monat/Tag zu verlangen - der
+ * Aufrufer raeumt `lunar_month`/`lunar_day`/`lunar_leap` dann selbst ab.
+ * @param {unknown} rawIsLunar
+ * @param {unknown} rawMonth
+ * @param {unknown} rawDay
+ * @param {unknown} rawLeap
+ * @param {string} kind
+ */
+function validateLunarFields(rawIsLunar, rawMonth, rawDay, rawLeap, kind) {
+  if (rawIsLunar === undefined) return { value: undefined, error: null };
+  if (rawIsLunar !== true && rawIsLunar !== false && rawIsLunar !== 1 && rawIsLunar !== 0) {
+    return { value: null, error: 'is_lunar must be a boolean.' };
+  }
+  const isLunar = rawIsLunar === true || rawIsLunar === 1;
+  if (!isLunar) return { value: { isLunar: false }, error: null };
+  if (!isBirthdayKind(kind)) return { value: null, error: 'Lunar date is only supported for birthdays.' };
+  const month = wholeNumber(rawMonth);
+  const day = wholeNumber(rawDay);
+  if (month === null || month < 1 || month > 12) return { value: null, error: 'Lunar month must be a whole number from 1 to 12.' };
+  if (day === null || day < 1 || day > 30) return { value: null, error: 'Lunar day must be a whole number from 1 to 30.' };
+  const leap = rawLeap === true || rawLeap === 1;
+  return { value: { isLunar: true, month, day, leap }, error: null };
 }
 
 /**
@@ -415,8 +447,16 @@ router.post('/', validateRequest(), (req, res) => {
   try {
     const vName = str(req.body.name, 'Name', { max: MAX_TITLE });
     const kind = normalizeYearlyDayKind(req.body.kind);
-    const vYearUnknown = validateYearUnknown(req.body.year_unknown, 'year_unknown');
-    const vBirthDate = validateDate(birthDateInput(req.body.birth_date, vYearUnknown.value === true), 'Birth date', true);
+    const vLunar = validateLunarFields(req.body.is_lunar, req.body.lunar_month, req.body.lunar_day, req.body.lunar_leap, kind);
+    const isLunar = vLunar.value?.isLunar === true;
+    // A lunar birthday carries no birth year (#2759): day/month repeat every
+    // year by themselves, there is nothing here for the client to send.
+    // `year_unknown` is forced on and `birth_date` a placeholder, the same way
+    // YEAR_UNKNOWN_PLACEHOLDER already works for a yearless Gregorian one.
+    const vYearUnknown = isLunar ? { value: true, error: null } : validateYearUnknown(req.body.year_unknown, 'year_unknown');
+    const vBirthDate = isLunar
+      ? { value: lunarPlaceholderBirthDate(vLunar.value), error: null }
+      : validateDate(birthDateInput(req.body.birth_date, vYearUnknown.value === true), 'Birth date', true);
     const vNotes = str(req.body.notes, 'Notes', { max: MAX_TEXT, required: false });
     const vPhoto = validatePhotoData(req.body.photo_data);
     const vNameDay = validateNameDay(req.body.name_day);
@@ -424,7 +464,7 @@ router.post('/', validateRequest(), (req, res) => {
     const nameDayKindCheck = !isBirthdayKind(kind) && vNameDay.value
       ? { value: null, error: 'Name day is only supported for birthdays.' }
       : { value: null, error: null };
-    const errors = collectErrors([vName, vYearUnknown, vBirthDate, vNotes, vPhoto, vNameDay, nameDayKindCheck, ...Object.values(vReminder)]);
+    const errors = collectErrors([vName, vLunar, vYearUnknown, vBirthDate, vNotes, vPhoto, vNameDay, nameDayKindCheck, ...Object.values(vReminder)]);
     if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400 });
     const link = checkContactLink(req, req.body.contact_id, null, kind);
     if (link.refused) return refuseContactLink(res, link.refused);
@@ -433,8 +473,8 @@ router.post('/', validateRequest(), (req, res) => {
 
     const synced = withTx(db.get(), () => {
       const result = db.get().prepare(`
-        INSERT INTO birthdays (name, kind, birth_date, year_unknown, name_day, notes, photo_data, created_by, reminder_offset, reminder_custom_amount, reminder_custom_unit, contact_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO birthdays (name, kind, birth_date, year_unknown, name_day, notes, photo_data, created_by, reminder_offset, reminder_custom_amount, reminder_custom_unit, contact_id, is_lunar, lunar_month, lunar_day, lunar_leap)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         vName.value,
         kind,
@@ -448,6 +488,10 @@ router.post('/', validateRequest(), (req, res) => {
         vReminder.amount.value ?? null,
         vReminder.unit.value ?? null,
         link.value ?? null,
+        isLunar ? 1 : 0,
+        vLunar.value?.isLunar ? vLunar.value.month : null,
+        vLunar.value?.isLunar ? vLunar.value.day : null,
+        vLunar.value?.isLunar && vLunar.value.leap ? 1 : 0,
       );
       replaceBirthdayPeople(db.get(), result.lastInsertRowid, people.value ?? []);
       const birthday = loadBirthday(result.lastInsertRowid);
@@ -514,21 +558,36 @@ router.put('/:id', validateRequest(), (req, res) => {
     if (refuseForeignBirthday(req, res, existing)) return;
 
     const nextKind = normalizeYearlyDayKind(req.body.kind ?? existing.kind);
+    // The lunar fields go together (#2759), like the reminder triple: `is_lunar`
+    // is what the client sends when any of them changes, never `lunar_month`/
+    // `lunar_day`/`lunar_leap` alone. Left out, the stored lunar state stays -
+    // unless the kind just left `birthday`, which turns it off the same way it
+    // already clears `name_day` below.
+    const vLunar = req.body.is_lunar !== undefined
+      ? validateLunarFields(req.body.is_lunar, req.body.lunar_month, req.body.lunar_day, req.body.lunar_leap, nextKind)
+      : { value: undefined, error: null };
+    const isLunar = isBirthdayKind(nextKind) && (vLunar.value !== undefined ? vLunar.value?.isLunar === true : existing.is_lunar === 1);
+    const lunarJustSet = isLunar && vLunar.value?.isLunar === true;
     // Fehlt `year_unknown`, bleibt die gespeicherte Marke. Wer sie abnimmt, muss
     // das Jahr mitschicken: sonst wuerde das Platzhalterjahr 2000 still zum
-    // echten Geburtsjahr.
-    const vYearUnknown = validateYearUnknown(req.body.year_unknown, 'year_unknown');
-    const yearUnknown = vYearUnknown.value ?? existing.year_unknown === 1;
+    // echten Geburtsjahr. Ein lunarer Geburtstag kennt kein Geburtsjahr
+    // (#2759): er erzwingt "Jahr unbekannt" und ein Platzhalterdatum, so wie
+    // das Anlegen es auch tut.
+    const vYearUnknown = isLunar ? { value: true, error: null } : validateYearUnknown(req.body.year_unknown, 'year_unknown');
+    const yearUnknown = isLunar ? true : (vYearUnknown.value ?? existing.year_unknown === 1);
     // null and '' name no date: they count as left out, the stored one stays.
     const sentDate = req.body.birth_date || undefined;
-    const birthDate = sentDate !== undefined
-      ? birthDateInput(sentDate, yearUnknown)
-      : (yearUnknown && existing.year_unknown !== 1 ? placeholderBirthDate(existing.birth_date) : undefined);
-    const checks = [vYearUnknown];
+    const birthDate = isLunar
+      ? (lunarJustSet && vLunar.value?.isLunar ? lunarPlaceholderBirthDate(vLunar.value) : undefined)
+      : (sentDate !== undefined
+        ? birthDateInput(sentDate, yearUnknown)
+        : (yearUnknown && existing.year_unknown !== 1 ? placeholderBirthDate(existing.birth_date) : undefined));
+    const checks = [];
+    checks.push(vYearUnknown, vLunar);
     if (existing.family_user_id && !isBirthdayKind(nextKind)) {
       checks.push({ value: null, error: 'The birthday of a household member cannot change kind.' });
     }
-    if (vYearUnknown.value === false && existing.year_unknown === 1 && sentDate === undefined) {
+    if (!isLunar && vYearUnknown.value === false && existing.year_unknown === 1 && sentDate === undefined) {
       checks.push({ value: null, error: 'Birth date with its year is required when year_unknown is turned off.' });
     }
     if (req.body.name !== undefined) checks.push(str(req.body.name, 'Name', { max: MAX_TITLE, required: false }));
@@ -557,7 +616,8 @@ router.put('/:id', validateRequest(), (req, res) => {
     // The date stops following the contact once it, the link, or the kind is
     // changed away from birthday here (#2124, #3789).
     const dateChanged = (birthDate !== undefined && birthDate !== existing.birth_date)
-      || yearUnknown !== (existing.year_unknown === 1);
+      || yearUnknown !== (existing.year_unknown === 1)
+      || isLunar !== (existing.is_lunar === 1);
     const linkChanged = link.value !== undefined && link.value !== existing.contact_id;
     const follows = dateChanged || linkChanged || !isBirthdayKind(nextKind) ? 0 : existing.date_follows_contact;
     const nextNameDay = !isBirthdayKind(nextKind)
@@ -579,6 +639,10 @@ router.put('/:id', validateRequest(), (req, res) => {
             reminder_custom_unit = ?,
             contact_id = ?,
             date_follows_contact = ?,
+            is_lunar = ?,
+            lunar_month = ?,
+            lunar_day = ?,
+            lunar_leap = ?,
             updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
         WHERE id = ?
       `).run(
@@ -594,6 +658,10 @@ router.put('/:id', validateRequest(), (req, res) => {
         vReminder.unit.value !== undefined ? vReminder.unit.value : existing.reminder_custom_unit,
         link.value !== undefined ? link.value : existing.contact_id,
         follows,
+        isLunar ? 1 : 0,
+        isLunar ? (lunarJustSet && vLunar.value?.isLunar ? vLunar.value.month : existing.lunar_month) : null,
+        isLunar ? (lunarJustSet && vLunar.value?.isLunar ? vLunar.value.day : existing.lunar_day) : null,
+        isLunar ? (lunarJustSet && vLunar.value?.isLunar ? (vLunar.value.leap ? 1 : 0) : existing.lunar_leap) : 0,
         id,
       );
       replaceBirthdayPeople(db.get(), id, people.value);

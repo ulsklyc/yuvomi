@@ -7,9 +7,8 @@ import { dateText } from '/utils/date-format.ts';
 import { openDetailView, leaveDetailTo, assignedRow } from '/components/detail-view/index.ts';
 import { pathAccess } from '/utils/module-access.ts';
 import { isModuleDisabled } from '/shell/modules.ts';
-import { birthDateText } from '/utils/birth-date.ts';
 import { state } from '../state.ts';
-import { mayChangeBirthday, countdownLabel, dateLabelForKind, kindIcon, kindLabel, photoAvatar, yearCountLabel } from '../common.ts';
+import { mayChangeBirthday, countdownLabel, dateLabelForKind, kindIcon, kindLabel, lunarAwareBirthDateText, photoAvatar, yearCountLabel } from '../common.ts';
 import { isBirthdayKind } from '/shared/yearly-day-kinds.ts';
 import { reminderReadText } from '../reminders.ts';
 import { nameDayReadText } from '../name-day.ts';
@@ -62,7 +61,7 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
     {
       icon: kindIcon(birthday.kind),
       label: dateLabelForKind(birthday.kind),
-      value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false),
+      value: lunarAwareBirthDateText(birthday),
       action: birthday.contact_id && mayOpenContacts() ? {
         id: 'birthday-detail-contact',
         label: t('birthdays.showContact'),

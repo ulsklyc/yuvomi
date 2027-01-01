@@ -1362,6 +1362,8 @@
  "test/test-birthday-import.js\tTS7016": 2,
  "test/test-birthday-localization.js\tTS2345": 1,
  "test/test-birthday-localization.js\tTS7006": 14,
+ "test/test-birthday-lunar.js\tTS7006": 6,
+ "test/test-birthday-lunar.js\tTS7016": 1,
  "test/test-birthday-name-day-ui.js\tTS18047": 5,
  "test/test-birthday-name-day-ui.js\tTS2339": 1,
  "test/test-birthday-name-day-ui.js\tTS2345": 1,

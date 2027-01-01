@@ -14,6 +14,7 @@ import {
   normalizeYearlyDayKind,
   yearlyDayIcon,
 } from '../../public/shared/yearly-day-kinds.ts';
+import { lunarToGregorian } from '../../public/shared/lunar-calendar.ts';
 
 const log = createLogger('Birthdays');
 
@@ -98,6 +99,55 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
+/**
+ * EINE LUNARE GEBURTSTAGS-FELDGRUPPE (#2759). `is_lunar` lebt neben `birth_date`
+ * statt es zu ersetzen: eine wiederkehrende Mondmonats-/Mondtags-Angabe ist
+ * kein einzelnes Gregorianisches Datum, sondern ein Muster, aus dem jedes Jahr
+ * sein eigenes Gregorianisches Datum folgt (lunarOccurrenceDate unten). Ein
+ * lunarer Geburtstag kennt kein Geburtsjahr (die Eingabe bietet nur Monat und
+ * Tag des Mondkalenders) - `year_unknown` steht deshalb serverseitig immer auf
+ * 1, sobald `is_lunar` gesetzt ist, und `birth_date` traegt nur einen
+ * Platzhalter (lunarToGregorian im Jahr 2000, wie YEAR_UNKNOWN_PLACEHOLDER).
+ * @param {{is_lunar?: unknown, lunar_month?: unknown, lunar_day?: unknown, lunar_leap?: unknown}} row
+ */
+function lunarFieldsOf(row) {
+  return {
+    month: parseInt(String(row.lunar_month), 10),
+    day: parseInt(String(row.lunar_day), 10),
+    leap: row.lunar_leap === 1 || row.lunar_leap === true,
+  };
+}
+
+/** Das Platzhalter-Geburtsdatum eines lunaren Geburtstags: Monat/Tag im Jahr 2000. */
+function lunarPlaceholderBirthDate(lunar) {
+  return lunarToGregorian(YEAR_UNKNOWN_PLACEHOLDER, lunar);
+}
+
+/**
+ * Das Gregorianische Datum der naechsten Wiederkehr eines lunaren Geburtstags
+ * (#2759): erst das Datum im laufenden Jahr, sonst das im naechsten - derselbe
+ * "dieses Jahr, sonst naechstes" Ablauf wie `nextBirthdayDate` fuer einen
+ * Gregorianischen Geburtstag, nur ueber `lunarToGregorian` statt
+ * `normalizedMonthDay`. Der Leap-Monat-Rueckfall (#2759) steckt in
+ * `lunarToGregorian` selbst.
+ */
+function nextLunarOccurrence(lunar, today = todayKey(null)) {
+  const year = parseInt(String(today).slice(0, 4), 10);
+  const thisYear = lunarToGregorian(year, lunar);
+  return thisYear >= today ? thisYear : lunarToGregorian(year + 1, lunar);
+}
+
+/**
+ * Die naechste Wiederkehr eines Geburtstags, lunar oder Gregorianisch (#2759).
+ * Der EINE Einstiegspunkt fuer Kalendertermin, Erinnerung und Hydration, damit
+ * keiner von ihnen das lunare Feld einzeln vergisst.
+ * @param {{is_lunar?: unknown, birth_date?: string, lunar_month?: unknown, lunar_day?: unknown, lunar_leap?: unknown}} birthday
+ */
+function occurrenceDate(birthday, today = todayKey(null)) {
+  if (birthday.is_lunar !== 1 && birthday.is_lunar !== true) return nextBirthdayDate(birthday.birth_date, today);
+  return nextLunarOccurrence(lunarFieldsOf(birthday), today);
+}
+
 function leapYear(year) {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
@@ -144,14 +194,18 @@ function nextBirthdayAge(birthDate, today = todayKey(null), yearUnknown = false)
   return parseInt(next.slice(0, 4), 10) - parseInt(String(birthDate).slice(0, 4), 10);
 }
 
-function daysUntilBirthday(birthDate, today = todayKey(null)) {
-  const next = nextBirthdayDate(birthDate, today);
+/** Ganze Kalendertage zwischen zwei `YYYY-MM-DD`-Schluesseln (spaeter minus frueher). */
+function daysBetweenDateKeys(laterKey, earlierKey) {
   const keyUtc = (key) => Date.UTC(
     parseInt(key.slice(0, 4), 10),
     parseInt(key.slice(5, 7), 10) - 1,
     parseInt(key.slice(8, 10), 10),
   );
-  return Math.round((keyUtc(next) - keyUtc(String(today).slice(0, 10))) / 86400000);
+  return Math.round((keyUtc(laterKey) - keyUtc(String(earlierKey).slice(0, 10))) / 86400000);
+}
+
+function daysUntilBirthday(birthDate, today = todayKey(null)) {
+  return daysBetweenDateKeys(nextBirthdayDate(birthDate, today), today);
 }
 
 function nextNameDayDate(nameDay, today = todayKey(null)) {
@@ -163,13 +217,7 @@ function nextNameDayDate(nameDay, today = todayKey(null)) {
 
 function daysUntilNameDay(nameDay, today = todayKey(null)) {
   const next = nextNameDayDate(nameDay, today);
-  if (!next) return null;
-  const keyUtc = (key) => Date.UTC(
-    parseInt(key.slice(0, 4), 10),
-    parseInt(key.slice(5, 7), 10) - 1,
-    parseInt(key.slice(8, 10), 10),
-  );
-  return Math.round((keyUtc(next) - keyUtc(String(today).slice(0, 10))) / 86400000);
+  return next ? daysBetweenDateKeys(next, today) : null;
 }
 
 function getOffsetMinutes(birthday) {
@@ -187,9 +235,13 @@ function getOffsetMinutes(birthday) {
 // Erinnert wird mittags - und zwar mittags dort, wo der Haushalt lebt. Vorher
 // stand hier 12:00 UTC, was in Auckland der Abend und in Los Angeles der frühe
 // Morgen ist; "mittags" ist eine Wanduhrzeit und trägt keine eigene Zone (#829).
-function birthdayReminderAt(birthDate, offsetMin = 0, today = todayKey(null), tz = householdTimeZone(null)) {
-  const next = nextBirthdayDate(birthDate, today);
-  const baseTime = new Date(localToUTC(`${next}T12:00:00`, tz)).getTime();
+//
+// Nimmt die schon aufgeloeste Wiederkehr entgegen (occurrenceDate/nextNameDayDate),
+// statt sie selbst aus einem rohen Datum herzuleiten (#2759): ein lunarer
+// Geburtstag hat kein festes Monat/Tag-Muster, aus dem sich "naechstes Jahr"
+// wiederholen liesse - das weiss nur der Aufrufer, der schon unterscheidet.
+function birthdayReminderAt(occurrence, offsetMin = 0, tz = householdTimeZone(null)) {
+  const baseTime = new Date(localToUTC(`${occurrence}T12:00:00`, tz)).getTime();
   return new Date(baseTime - (offsetMin || 0) * 60000).toISOString();
 }
 
@@ -479,9 +531,10 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
   const entryKind = normalizeYearlyDayKind(birthday.kind);
   const eventIdField = isNameDay ? 'name_day_calendar_event_id' : 'calendar_event_id';
   const linkedEventId = birthday[eventIdField];
+  const isLunar = !isNameDay && (birthday.is_lunar === 1 || birthday.is_lunar === true);
   const sourceDate = isNameDay
     ? (isBirthdayKind(entryKind) && birthday.name_day ? `2000-${birthday.name_day}` : null)
-    : birthday.birth_date;
+    : (isLunar ? occurrenceDate(birthday, run.today()) : birthday.birth_date);
 
   // "Keine Benachrichtigung" → Geburtstag soll weder im Dashboard noch im
   // Kalender als Termin erscheinen. Vorhandenes Event löschen und null zurückgeben.
@@ -510,7 +563,13 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
     color: BIRTHDAY_COLOR,
     icon: isNameDay ? 'balloon' : yearlyDayIcon(entryKind),
     assigned_to: null,
-    recurrence_rule: BIRTHDAY_RRULE,
+    // Eine feste jaehrliche Wiederkehr passt nur zu einem Gregorianischen
+    // Muster: das lunare Datum verschiebt sich jedes Jahr, also traegt sein
+    // Termin KEINE Regel - er ist immer nur die naechste Wiederkehr, und der
+    // naechste Lauf (GET /birthdays, jede Erinnerungsabfrage, der
+    // minuetliche Benachrichtigungslauf) rueckt start_datetime weiter, sobald
+    // sie vorbei ist (#2759).
+    recurrence_rule: isLunar ? null : BIRTHDAY_RRULE,
     created_by: birthday.created_by,
   };
 
@@ -637,7 +696,6 @@ function syncBirthdayCalendarEvent(database, birthday, /** @type {ReturnType<typ
 function syncBirthdayReminder(database, birthday, /** @type {ReturnType<typeof syncRun>} */ run, kind = 'birthday') {
   const isNameDay = kind === 'name_day';
   const eventId = isNameDay ? birthday.name_day_calendar_event_id : birthday.calendar_event_id;
-  const sourceDate = isNameDay ? `2000-${birthday.name_day}` : birthday.birth_date;
   if (!eventId || (isNameDay && !birthday.name_day)) return null;
   if (birthday.reminder_offset === '') {
     database.prepare(`
@@ -647,8 +705,12 @@ function syncBirthdayReminder(database, birthday, /** @type {ReturnType<typeof s
     return null;
   }
 
+  // Die Wiederkehr selbst (#2759): fuer den Namenstag wie bisher ueber das
+  // Platzhalterjahr, fuer einen Geburtstag ueber `occurrenceDate` - die kennt
+  // den lunaren Fall.
+  const occurrence = isNameDay ? nextNameDayDate(birthday.name_day, run.today()) : occurrenceDate(birthday, run.today());
   const offsetMin = getOffsetMinutes(birthday);
-  const desired = birthdayReminderAt(sourceDate, offsetMin, run.today(), run.timeZone());
+  const desired = birthdayReminderAt(occurrence, offsetMin, run.timeZone());
   const existing = run.reminders(eventId) ?? database.prepare(`
     SELECT * FROM reminders
     WHERE entity_type = 'event' AND entity_id = ? AND created_by = ?
@@ -770,12 +832,15 @@ function retitleBirthdayEvents(database) {
  */
 // A list passes `today` in, so the household time zone is read once for all rows.
 function hydrateBirthday(database, row, from = new Date(), today = todayKey(database, from)) {
-  const next_birthday = nextBirthdayDate(row.birth_date, today);
+  const next_birthday = occurrenceDate(row, today);
   return {
     ...row,
     next_birthday,
-    next_age: nextBirthdayAge(row.birth_date, today, row.year_unknown === 1),
-    days_until: daysUntilBirthday(row.birth_date, today),
+    // A lunar birthday carries no birth year (year_unknown is forced to 1
+    // server-side, #2759), so `next_age` is null the same way it already is
+    // for any other yearless birthday.
+    next_age: row.year_unknown === 1 ? null : parseInt(next_birthday.slice(0, 4), 10) - parseInt(String(row.birth_date).slice(0, 4), 10),
+    days_until: daysBetweenDateKeys(next_birthday, today),
     next_name_day: row.name_day ? nextNameDayDate(row.name_day, today) : null,
     name_day_days_until: row.name_day ? daysUntilNameDay(row.name_day, today) : null,
   };
@@ -1128,6 +1193,8 @@ export {
   endFollowOnContradictingDate,
   withoutFollowMarker,
   listBirthdayImportCandidates,
+  lunarPlaceholderBirthDate,
+  occurrenceDate,
   nextBirthdayAge,
   nextBirthdayDate,
   nameDayEventTitle,

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Birthdays can be entered and tracked by the Chinese lunar calendar (农历)** (#2759). The birthday
+  editor's "Lunar date (农历)" toggle switches the date field to a lunar month, day and leap-month
+  (闰月) selector instead of a Gregorian date; no birth year is asked for. The calendar event and
+  reminder follow the lunar date's own yearly Gregorian occurrence (which shifts from year to year),
+  not a fixed `RRULE`, and roll forward the same way an already-passed reminder does. A birthday
+  whose lunar month has no matching leap month in a given year falls back to that month's regular
+  run, and a day past a lunar month's length that year falls back to its last day. Conversion is
+  reliable for the years 1900-2100 (`Intl`'s built-in Chinese calendar, no new dependency). Showing
+  lunar dates or solar terms on the calendar page itself is out of scope here (#3210).
+
 ## [2.104.0] - 2026-12-29
 
 ### Added

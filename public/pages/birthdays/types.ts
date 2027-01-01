@@ -34,6 +34,11 @@ export interface Birthday {
   kind?: YearlyDayKind;
   birth_date: string;
   year_unknown?: boolean | number;
+  /** Chinese lunar (农历) date instead of a Gregorian one (#2759): day/month repeat via the calendar, not a fixed `birth_date`. */
+  is_lunar?: boolean | number;
+  lunar_month?: number | null;
+  lunar_day?: number | null;
+  lunar_leap?: boolean | number | null;
   name_day?: string | null;
   notes?: string | null;
   photo_data?: string | null;

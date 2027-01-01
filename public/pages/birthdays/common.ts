@@ -13,6 +13,8 @@ import { canChangeRecord, isNavModuleReadOnly } from '/permissions.ts';
 import { state } from './state.ts';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.ts';
 import { isBirthdayKind, normalizeYearlyDayKind, yearlyDayIcon } from '/shared/yearly-day-kinds.ts';
+import { birthDateText } from '/utils/birth-date.ts';
+import { lunarDateLabel } from '/shared/lunar-calendar.ts';
 
 /**
  * Darf dieser Nutzer Geburtstage schreiben?
@@ -84,6 +86,20 @@ export function kindIcon(kind: unknown): string {
 
 export function dateLabelForKind(kind: unknown): string {
   return isBirthdayKind(kind) ? t('birthdays.birthDateLabel') : t('birthdays.dateLabel');
+}
+
+/**
+ * Das Geburtsdatum zum Lesen, lunar oder Gregorianisch (农历, #2759). Ein
+ * lunarer Geburtstag kennt kein Geburtsjahr (Eingabe nur Monat/Tag des
+ * Mondkalenders), zeigt also nur sein Mondkalender-Label - "1965-08-15
+ * (农历七月初九)" aus dem Vorschlag im Issue setzt ein bekanntes Gregorianisches
+ * Geburtsdatum voraus, das dieses Modul bewusst nicht erhebt.
+ */
+export function lunarAwareBirthDateText(birthday: Pick<Birthday, 'birth_date' | 'year_unknown' | 'is_lunar' | 'lunar_month' | 'lunar_day' | 'lunar_leap'>): string {
+  if (birthday.is_lunar) {
+    return lunarDateLabel({ month: Number(birthday.lunar_month), day: Number(birthday.lunar_day), leap: Boolean(birthday.lunar_leap) });
+  }
+  return birthDateText(birthday.birth_date, birthday.year_unknown ?? false);
 }
 
 export function yearCountLabel(birthday: Pick<BirthdayAgeFields, 'kind' | 'next_age'>): string {
