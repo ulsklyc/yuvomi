@@ -4,7 +4,7 @@
  */
 
 import { accountKey } from '/utils/account-storage.ts';
-import { openModal as openSharedModal } from '/components/modal/index.ts';
+import { closeModal, openModal as openSharedModal } from '/components/modal/index.ts';
 import { t, getLocale, formatTime } from '/i18n.js';
 import { esc } from '/utils/html.ts';
 import { initials } from '/utils/initials.ts';
@@ -16,6 +16,7 @@ import { state } from './state.ts';
 import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
 import { addDays, timeToMinutes } from './dates.ts';
 import { passesPersonFilters } from './filters-model.ts';
+import { lessonDayDetailHtml, lessonDayTime, scheduleDayPath } from './lesson-days.ts';
 import type { CalendarScheduleEntry, CalendarShiftType, CalendarUser, CalendarWasteOccurrence } from './state.ts';
 import { navigate } from '/shell/navigation.ts';
 
@@ -171,12 +172,12 @@ function scheduleEntryShortLabel(entry: CalendarScheduleEntry): string {
 // eigene, unabhaengige Kopie statt schedule.js komplett zu importieren.
 function scheduleOverlayMeta(entry: CalendarScheduleEntry): string {
   const overlayFields = (entry.shift_type?.fields ?? []).filter((field) => field.show_in_overlay && entry.field_values?.[field.id]);
-  return [entry.note, ...overlayFields.map((field) => `${field.name}: ${entry.field_values[field.id]}`)].filter(Boolean).join(" · ");
+  return [entry.lesson?.room, entry.lesson?.teacher, entry.note, ...overlayFields.map((field) => `${field.name}: ${entry.field_values[field.id]}`)].filter(Boolean).join(" · ");
 }
 
 export function scheduleEntryTitle(entry: CalendarScheduleEntry): string {
   const owner = scheduleOwnerName(entry);
-  const time = scheduleTimeLabel(entry.shift_type!);
+  const time = entry.lessons ? lessonDayTime(entry) : scheduleTimeLabel(entry.shift_type!);
   const extra = entry.source === 'extra' ? " · " + t('schedule.extraBadgeLabel') : "";
   const overlay = scheduleOverlayMeta(entry);
   return entry.shift_type!.name + (owner ? " · " + owner : "") + (time ? " · " + time : "") + extra + (overlay ? " · " + overlay : "");
@@ -211,7 +212,7 @@ function scheduleEntryExtraBadge(entry: CalendarScheduleEntry): string {
 // einen gerenderten Chip/Block wieder auf genau dieses Objekt zurueckzufuehren.
 function scheduleEntryMatchKey(entry: CalendarScheduleEntry): string {
   const sourceId = entry.source === 'pattern' ? (entry.pattern_day_id ?? `p${entry.pattern_id}`)
-    : entry.source === 'override' ? entry.override_id : entry.extra_id;
+    : entry.source === 'override' ? entry.override_id : entry.source === 'plan' ? entry.plan_item_id : entry.extra_id;
   return [entry.date_key, entry.user_id, entry.source, sourceId].join(':');
 }
 
@@ -228,10 +229,11 @@ function scheduleEntryMatchKey(entry: CalendarScheduleEntry): string {
 export function renderScheduleChip(entry: CalendarScheduleEntry, className = 'allday-holiday', { showFullRange = false, clickable = false }: { showFullRange?: boolean; clickable?: boolean } = {}): string {
   const type = entry.shift_type!;
   const label = clickable ? scheduleEntryShortLabel(entry) : scheduleEntryLabel(entry);
-  const start = type.start_time
-    ? '<small class="schedule-entry__start">' + esc(showFullRange ? scheduleTimeLabel(type, { suffix: false }) : formatTime(type.start_time)) + '</small>'
-    : '';
-  const detailAttrs = clickable
+  // A school day names its whole span (or that it is off) in every view, and opens its lessons from each.
+  const time = entry.lessons ? lessonDayTime(entry, { suffix: false })
+    : !type.start_time ? '' : showFullRange ? scheduleTimeLabel(type, { suffix: false }) : formatTime(type.start_time);
+  const start = time ? '<small class="schedule-entry__start">' + esc(time) + '</small>' : '';
+  const detailAttrs = clickable || entry.lessons
     ? ` role="button" tabindex="0" data-action="view-schedule-entry" data-schedule-key="${esc(scheduleEntryMatchKey(entry))}" aria-label="${esc(scheduleEntryTitle(entry))}"`
     : '';
   return `<div class="${className} schedule-entry" style="--holi-color:${esc(type.color)}" title="${esc(scheduleEntryTitle(entry))}"${detailAttrs}><span class="schedule-entry__label">${esc(label)}${scheduleEntryExtraBadge(entry)}</span>${start}</div>`;
@@ -275,8 +277,15 @@ export function scheduleLegendHtml(): string {
 
 export function monthShiftMarksHtml(entries: CalendarScheduleEntry[]): string {
   if (!entries.length) return '';
-  const shown = entries.slice(0, MONTH_SHIFT_MARKS);
-  const rest = entries.length - shown.length;
+  // The lessons of one person's plan are one mark: a school day is one thing, not six.
+  const seen = new Set<string>();
+  const marks = entries.filter((entry) => {
+    if (entry.source !== 'plan') return true;
+    const key = `${entry.user_id}:${entry.plan_id}`;
+    return !seen.has(key) && Boolean(seen.add(key));
+  });
+  const shown = marks.slice(0, MONTH_SHIFT_MARKS);
+  const rest = marks.length - shown.length;
   return `<div class="month-day__shifts">${shown.map((entry) => `<span class="month-day__shift" style="--holi-color:${esc(entry.shift_type!.color)}"></span>`).join('')}${rest > 0 ? `<span class="month-day__shifts-more">+${rest}</span>` : ''}</div>`;
 }
 
@@ -286,13 +295,13 @@ export function monthShiftMarksHtml(entries: CalendarScheduleEntry[]): string {
  * renderScheduleEntryDetailContent() (dieselbe Begruendung wie
  * scheduleEntryMatchKey() oben: diese Datei importiert schedule.js nicht).
  * Zeigt die HerkunftsART (Muster/Ausnahme/Extra), aber KEINEN Musternamen -
- * diese Seite laedt `/schedule/patterns` nicht (nur `/schedule/entries`), ein
- * Musternamen-Nachschlag waere ein zusaetzlicher, hier nicht vorhandener
- * Server-Aufruf nur fuer diese eine Zeile.
+ * die Seite holt `/schedule/patterns` nur, wenn ein Tag mehrere Eintraege der
+ * Rotation hat und benannt werden muss (fetchSchedule), nicht fuer diese Zeile.
  */
 function scheduleEntryOriginLabel(entry: CalendarScheduleEntry): string {
   if (entry.source === 'pattern') return t('schedule.pattern');
   if (entry.source === 'override') return t('schedule.override');
+  if (entry.source === 'plan') return entry.plan?.name ?? '';
   return t('schedule.extraBadgeLabel');
 }
 
@@ -310,6 +319,8 @@ function renderScheduleEntryDetailContent(entry: CalendarScheduleEntry): string 
     + '<dl class="schedule-entry-detail__rows">'
     + (owner ? '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.owner')) + '</dt><dd>' + esc(owner) + '</dd></div>' : '')
     + (entry.note ? '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.note')) + '</dt><dd>' + esc(entry.note) + '</dd></div>' : '')
+    + (entry.lesson?.room ? '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.plans.room')) + '</dt><dd>' + esc(entry.lesson.room) + '</dd></div>' : '')
+    + (entry.lesson?.teacher ? '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.plans.teacher')) + '</dt><dd>' + esc(entry.lesson.teacher) + '</dd></div>' : '')
     + fieldRows
     + '<div class="schedule-entry-detail__row"><dt>' + esc(t('schedule.origin')) + '</dt><dd>' + esc(scheduleEntryOriginLabel(entry)) + '</dd></div>'
     + '</dl></div>';
@@ -320,7 +331,19 @@ export function findScheduleEntryByKey(key: string): CalendarScheduleEntry | und
 }
 
 export function openScheduleEntryDetailModal(entry: CalendarScheduleEntry): void {
-  openSharedModal({ title: t('schedule.entryDetailTitle'), size: 'sm', content: renderScheduleEntryDetailContent(entry), dirtyGuard: false });
+  openSharedModal({
+    // A school day names itself ("Schule"); a single shift keeps the general title.
+    title: entry.lessons ? entry.shift_type!.name : t('schedule.entryDetailTitle'),
+    size: 'sm',
+    content: entry.lessons ? lessonDayDetailHtml(entry, scheduleOwnerName(entry)) : renderScheduleEntryDetailContent(entry),
+    dirtyGuard: false,
+    onSave(panel: HTMLElement) {
+      panel.querySelector('[data-action="open-schedule-day"]')?.addEventListener('click', async () => {
+        await closeModal({ force: true });
+        navigate(scheduleDayPath(entry.date_key));
+      });
+    },
+  });
 }
 
 /**
