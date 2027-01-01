@@ -2890,6 +2890,7 @@ test('Sonde 10 - jedes Dokument traegt dieselbe Struktur, angemeldet wie davor',
     for (const name of anonNames) {
       await gotoAnonRoute(anon, ANON_ROUTES[name]);
       await settleAnimations(anon);
+      await headedPage(anon);
       judge(`${device}/${name}`, await documentStructure(anon), { targets: true });
     }
     await anon.close();
@@ -4925,6 +4926,18 @@ async function openReadyNoteModal(page) {
 
 async function typeExactly(page, selector, value) {
   await page.type(selector, value);
+  // The field commits the typed text on its own re-render, which lands after
+  // page.type() resolves: reading field.value right away caught it mid-flight,
+  // as an old value or empty, under load (#3177). Waiting for the committed
+  // value is the same pattern headedPage() uses for a page's own draw.
+  await page.waitForFunction(
+    (/** @type {string} */ sel, /** @type {string} */ expected) => (
+      /** @type {HTMLInputElement | null} */ (document.querySelector(sel))?.value === expected
+    ),
+    { timeout: 2000 },
+    selector,
+    value,
+  ).catch(() => {});
   assert.equal(await page.$eval(selector, (field) => field.value), value);
 }
 
