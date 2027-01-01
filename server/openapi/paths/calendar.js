@@ -569,7 +569,7 @@ function calendarEventPaths() {
           stringPathParam('recurrenceId', RECURRENCE_ID_PARAM),
         ],
         stateChanging: true,
-        description: 'Deletes a linked replacement when present and keeps an EXDATE on the master so the original slot remains suppressed.',
+        description: 'Deletes a linked replacement when present and keeps an EXDATE on the master so the original slot remains suppressed. On a series in a CalDAV calendar (`can_delete_synced_occurrence`) the EXDATE is also written into its calendar object, in the form of its DTSTART, and a changed occurrence on that slot is removed from the object; the write is retried until the server takes it (`synced_deletion_pending`). Any other series with a provider answers 400 with reason `ineligible_series`. `recurrenceId` also takes the day a changed occurrence of a synced series is named by (`<uid>::<day>`).',
         responses: {
           204: { description: 'Occurrence deleted' },
           400: { $ref: '#/components/responses/BadRequest' },
@@ -620,7 +620,7 @@ function calendarEventPaths() {
           stringPathParam('recurrenceId', RECURRENCE_ID_PARAM),
         ],
         stateChanging: true,
-        description: 'Truncates immediately before the selected original slot, removes later linked replacements, and preserves later exclusions. Selecting the first slot deletes the whole series.',
+        description: 'Truncates immediately before the selected original slot, removes later linked replacements, and preserves later exclusions. Selecting the first slot deletes the whole series. On a series in a CalDAV calendar (`can_delete_synced_occurrence`) the RRULE of its calendar object gets an UNTIL (replacing COUNT) and changed occurrences from the cut on are removed from the object; where nothing would stay before the cut, the whole object is deleted. Any other series with a provider answers 400 with reason `ineligible_series`.',
         responses: {
           204: { description: 'Selected and following occurrences deleted' },
           400: { $ref: '#/components/responses/BadRequest' },

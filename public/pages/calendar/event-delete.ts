@@ -26,6 +26,8 @@ type DeletableEvent = CalendarEvent & { recurrence_id?: string | null; birthday_
 /** What a delete removes: the event, its series, and which occurrences (`scope`). */
 interface CalendarDeleteScope {
   eventId: number;
+  /** A changed occurrence of a synced series: a row of its own that goes along (#1711). */
+  alsoId?: number;
   seriesId: number | null | undefined;
   scope: 'all' | 'following' | 'this';
   occurrenceDate?: string;
@@ -210,12 +212,27 @@ async function deleteForeignOccurrence(event: DeletableEvent) {
     return !stillHere();
   }
   if (!stillHere()) return true;
+  // Such a row is named after the day of the occurrence it replaces.
+  const day = /::(\d{4}-\d{2}-\d{2})$/.exec(String(event.external_calendar_id))?.[1];
   if (!series) {
     showToast(t('calendar.errorForeignOccurrence'), 'danger');
+  } else if (series.can_delete_synced_occurrence && day) {
+    await askSyncedScope({ ...event, series_id: series.id, recurrence_id: day }, series);
   } else if (await confirmExternalSeriesDelete(series)) {
     await deleteEvent(series, event);
   }
   return true;
+}
+
+/**
+ * A series in a CalDAV calendar that takes single deletions (#1711).
+ * `series` is what "the whole series" deletes.
+ */
+async function askSyncedScope(occurrence: DeletableEvent, series: DeletableEvent) {
+  const choice = await recurringScopeChoice({ action: 'delete', event: occurrence });
+  if (choice === 'series') await deleteEvent(series, occurrence);
+  else if (choice === 'following') await deleteThisAndFollowing(occurrence);
+  else if (choice === 'this') await deleteSingleOccurrence(occurrence);
 }
 
 export async function requestDeleteEvent(event: DeletableEvent | null) {
@@ -224,6 +241,10 @@ export async function requestDeleteEvent(event: DeletableEvent | null) {
   // folgende, einzelner Termin) haengen alle an dieser einen Weiche.
   if (!mayChangeEvent(event)) return;
   if (isExternalRecurringSeries(event)) {
+    if (event!.can_delete_synced_occurrence && event!.recurrence_id) {
+      await askSyncedScope(event!, event!);
+      return;
+    }
     if (await confirmExternalSeriesDelete(event!)) await deleteEvent(event!);
     return;
   }
@@ -252,6 +273,7 @@ export async function deleteThisAndFollowing(event: DeletableEvent) {
   const deleteScope: CalendarDeleteScope = {
     eventId: event.id,
     seriesId: event.series_id,
+    alsoId: event.id === event.series_id ? undefined : event.id,
     scope: 'following',
     recurrenceId: event.recurrence_id,
   };

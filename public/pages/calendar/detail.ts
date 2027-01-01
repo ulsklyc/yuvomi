@@ -334,6 +334,8 @@ export function renderEventDetail(ev: CalendarEventDetail, reminders: CalendarRe
     // eingetragenen Namen ohne Konto - er hat kein Bild fuer den Kopf.
     // Zone und Start der Serie: ein UNTIL mit Uhrzeit endet an ihrem Ortstag (#1974).
     recurrenceRow(ev.recurrence_rule, { seriesZone: ev.tzid, seriesStart: ev.start_datetime }),
+    // Only as true, after a write did not get through (#1711).
+    { icon: 'cloud-off', label: t('calendar.syncedDeletionPendingLabel'), value: ev.synced_deletion_pending ? t('calendar.syncedDeletionPending') : '', multiline: true },
     { icon: 'map-pin', label: t('calendar.locationLabel'), value: ev.location ? fmtLocation(ev.location) : '', action: mapRowAction(ev) },
     ev.assigned_users?.length ? null : assignedRow([], t('calendar.assignedLabel'), ev.assigned_name || ''),
     {

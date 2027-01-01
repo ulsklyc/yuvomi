@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Törli az egész sorozatot?",
         "deleteExternalSeriesDetail": "A(z) „{{title}}\" szinkronizált naptárból származik. Ott nem lehet egyes előfordulásokat kihagyni - a teljes sorozat törlődik, minden előfordulásával együtt.",
         "deleteExternalSeriesConfirm": "Sorozat törlése",
+        "syncedDeletionPendingLabel": "Még nincs szinkronizálva",
+        "syncedDeletionPending": "A sorozat egyik törlését nem sikerült menteni a szinkronizált naptárba.",
         "deleteBirthdayEventTitle": "Törli a születésnapi eseményt?",
         "deleteBirthdayEventDetail": "A(z) „{{title}}\" egy születésnapi bejegyzés tükre. Az esemény eltűnik, de a következő szinkronizálás újra létrehozza - véglegesen csak magánál a születésnapnál távolítható el.",
         "deleteBirthdayEventConfirm": "Mégis törlöm",

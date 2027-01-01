@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "पूरी शृंखला हटाएँ?",
         "deleteExternalSeriesDetail": "«{{title}}» एक सिंक किए गए कैलेंडर से आता है। वहाँ अलग-अलग घटनाओं को बाहर नहीं रखा जा सकता - पूरी शृंखला अपनी सभी घटनाओं सहित हट जाएगी।",
         "deleteExternalSeriesConfirm": "शृंखला हटाएँ",
+        "syncedDeletionPendingLabel": "अभी सिंक नहीं हुआ",
+        "syncedDeletionPending": "इस शृंखला में किया गया विलोपन सिंक किए गए कैलेंडर में सहेजा नहीं जा सका।",
         "deleteBirthdayEventTitle": "जन्मदिन इवेंट हटाएँ?",
         "deleteBirthdayEventDetail": "«{{title}}» एक जन्मदिन प्रविष्टि का प्रतिबिंब है। इवेंट गायब हो जाएगा, लेकिन अगले सिंक में फिर बन जाएगा - इसे स्थायी रूप से केवल जन्मदिन से ही हटाया जा सकता है।",
         "deleteBirthdayEventConfirm": "फिर भी हटाएँ",

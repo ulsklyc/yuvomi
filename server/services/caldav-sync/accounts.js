@@ -4,6 +4,7 @@
 // Überblick und Schichtung: server/services/caldav-sync.js.
 // --------------------------------------------------------
 
+import { noteUnsentExclusions } from '../caldav-occurrence-delete.js';
 import { createLogger } from '../../logger.js';
 import { withTx } from '../../db/tx.ts';
 import { legacyColorSnapshotKey, legacyColorHealKey } from '../legacy-color-snapshot.js';
@@ -427,6 +428,8 @@ export function deleteAccount(conn, accountId, { deleteEvents = false } = {}) {
   // unerreichbar ist. Also entkoppeln, bevor das Konto verschwindet - beides in
   // einem Zug, damit keine Hälfte allein stehen bleibt.
   const { detached, removed } = withTx(conn, () => {
+    // Deletions of single occurrences that are still waiting (#1711).
+    noteUnsentExclusions(conn, accountId)();
     // Ohne deleteEvents bleiben die Termine sichtbar stehen, verlieren aber ihre
     // Kalenderzuordnung - das war bis #732 der einzige Ausgang und ist jetzt der
     // ausdruecklich gewaehlte.

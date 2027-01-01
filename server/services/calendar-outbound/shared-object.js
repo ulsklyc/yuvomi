@@ -9,7 +9,7 @@
 
 import { sameObjectAddress } from '../../utils/caldav-client.js';
 
-/** @typedef {ReturnType<typeof import('../../db.js').get>} Db */
+/** @typedef {import('../../authorize/catalog.ts').Database} Db */
 /** @typedef {{ id: number, uid: string, url: string|null, calendar_ref_id: number|null } & Record<string, any>} ObjectRow the whole row of calendar_events, with `uid` and `url` as short names */
 /**
  * A calendar_events row, or a queued deletion in the same words. Without

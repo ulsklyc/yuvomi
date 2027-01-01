@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Slett hele serien?",
         "deleteExternalSeriesDetail": "\"{{title}}\" kommer fra en synkronisert kalender. Enkeltstående forekomster kan ikke unntakes der - hele serien slettes, med alle forekomster.",
         "deleteExternalSeriesConfirm": "Slett serie",
+        "syncedDeletionPendingLabel": "Ikke synkronisert ennå",
+        "syncedDeletionPending": "En sletting i denne serien kunne ikke lagres i den synkroniserte kalenderen.",
         "deleteBirthdayEventTitle": "Slett bursdagshendelse?",
         "deleteBirthdayEventDetail": "\"{{title}}\" speiler en bursdagsføring. Hendelsen forsvinner, men neste synkronisering vil opprette den på nytt - den kan bare fjernes permanent via selve bursdagen.",
         "deleteBirthdayEventConfirm": "Slett likevel",

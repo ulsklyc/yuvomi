@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "刪除整個系列？",
         "deleteExternalSeriesDetail": "「{{title}}」來自已同步的日曆。在那裡無法排除單個事件，整個系列連同全部重複都會被刪除。",
         "deleteExternalSeriesConfirm": "刪除系列",
+        "syncedDeletionPendingLabel": "尚未同步",
+        "syncedDeletionPending": "此系列中的一項刪除未能儲存到同步行事曆。",
         "deleteBirthdayEventTitle": "刪除生日事件？",
         "deleteBirthdayEventDetail": "「{{title}}」是生日條目的對映。事件會消失，但下次同步時會重新建立，只能透過生日條目本身徹底移除。",
         "deleteBirthdayEventConfirm": "仍然刪除",

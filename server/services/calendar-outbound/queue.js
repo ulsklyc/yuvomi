@@ -18,6 +18,7 @@ import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
 } from './policy.js';
 import { rowsLeavingIcloud } from './leaving.js';
+import { forgetSupersededCuts } from '../caldav-occurrence-delete.js';
 
 /** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
@@ -498,7 +499,8 @@ export function pendingUpdates(conn, source, { accountId = null } = {}) {
   if (!filter) return [];
   const rows = conn.prepare(`
     SELECT * FROM calendar_events
-    WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
+    WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL
+      OR EXISTS (SELECT 1 FROM calendar_pending_exclusions p WHERE p.event_id = calendar_events.id))
       AND external_source = ? AND external_calendar_id IS NOT NULL${filter.sql}
     ORDER BY id
   `).all(source, ...filter.args);
@@ -513,7 +515,8 @@ export function pendingUpdateCount(conn, source, { accountId = null } = {}) {
   const filter = accountCountFilter(source, accountId);
   return conn.prepare(`
     SELECT COUNT(*) AS c FROM calendar_events
-    WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
+    WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL
+      OR EXISTS (SELECT 1 FROM calendar_pending_exclusions p WHERE p.event_id = calendar_events.id))
       AND external_source = ? AND external_calendar_id IS NOT NULL${filter.sql}
   `).get(source, ...filter.args).c;
 }
@@ -869,6 +872,7 @@ export function markEventOutbound(conn, before, after) {
   if (!after.external_calendar_id) return false;
 
   const dirty = mirroredFieldsChanged(before, after);
+  if (before && before.recurrence_rule !== after.recurrence_rule) forgetSupersededCuts(conn, after.id, after.recurrence_rule);
 
   const targetField = targetFieldFor(after.external_source);
 

@@ -1366,6 +1366,8 @@
         "deleteExternalSeriesTitle": "کل مجموعه حذف شود؟",
         "deleteExternalSeriesDetail": "«{{title}}» از یک تقویم همگام‌سازی‌شده می‌آید. رویدادهای منفرد را نمی‌توان در آنجا مستثنا کرد - کل مجموعه با همه تکرارهایش حذف می‌شود.",
         "deleteExternalSeriesConfirm": "حذف مجموعه",
+        "syncedDeletionPendingLabel": "هنوز همگام‌سازی نشده",
+        "syncedDeletionPending": "یک حذف در این مجموعه در تقویم همگام‌شده ذخیره نشد.",
         "deleteBirthdayEventTitle": "رویداد تولد حذف شود؟",
         "deleteBirthdayEventDetail": "«{{title}}» بازتاب یک ورودی تولد است. رویداد ناپدید می‌شود، اما همگام‌سازی بعدی دوباره آن را می‌سازد - حذف دائمی فقط از طریق خود تولد ممکن است.",
         "deleteBirthdayEventConfirm": "با این حال حذف شود",

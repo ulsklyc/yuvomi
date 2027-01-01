@@ -38,7 +38,7 @@ import {
 // Bewusst nach der Antwort: der Provider-Aufruf darf das lokale Löschen weder
 // verzögern noch scheitern lassen. Schlägt er fehl, bleibt der Tombstone
 // liegen und der nächste Sync-Lauf holt die Löschung nach.
-function pushDeletion() {
+export function pushDeletion() {
   flushOutbound()
     .catch((err) => log.warn('Löschung vorgemerkt, Sofortversuch fehlgeschlagen:', err.message));
 }
@@ -47,11 +47,28 @@ function pushDeletion() {
  * Deletes the rows this person could delete one by one. The others go with the
  * next sync, once the provider has really removed the object.
  */
-function deletePermittedRows(ids: number[], req: any, cloneOptions: any) {
+export function deletePermittedRows(ids: number[], req: any, cloneOptions: any) {
   for (const id of ids) {
     const row = loadVisibleEvent(id, req);
     if (row && mayEditEventNow(req, row)) deleteEventWithOccurrences(db.get(), row, getUserId(req), cloneOptions);
   }
+}
+
+/**
+ * Deletes an event and notes the deletion for its provider.
+ * @returns whether something was noted for the provider
+ */
+export function deleteWholeEvent(req: any, event: any, cloneOptions: any) {
+  return withTx(db.get(), () => {
+    const queued = queueEventDeletion(db.get(), event);
+    // The changed occurrences lie in the same object at the provider and go
+    // with it; left here they would stay on screen until the next sync.
+    if (queued) deletePermittedRows(occurrencesInObjectOf(db.get(), event), req, cloneOptions);
+    if (!deleteEventWithOccurrences(db.get(), event, getUserId(req), cloneOptions)) {
+      throw new RefusedAfterUploadError(sendEventGone);
+    }
+    return queued;
+  });
 }
 
 export function registerSeriesRoutes(router: any) {
@@ -191,16 +208,7 @@ export function registerSeriesRoutes(router: any) {
       if (!event) throw new RefusedAfterUploadError(sendEventGone);
       if (!mayEditEventNow(req, event)) throw new RefusedAfterUploadError(sendNotOwner);
       if (event.recurrence_parent_id != null) throw linkedOccurrenceRefusal(event, req);
-      return withTx(db.get(), () => {
-        const queued = queueEventDeletion(db.get(), event);
-        // The changed occurrences lie in the same object at the provider and go
-        // with it; left here they would stay on screen until the next sync.
-        if (queued) deletePermittedRows(occurrencesInObjectOf(db.get(), event), req, cloneOptions);
-        if (!deleteEventWithOccurrences(db.get(), event, getUserId(req), cloneOptions)) {
-          throw new RefusedAfterUploadError(sendEventGone);
-        }
-        return queued;
-      });
+      return deleteWholeEvent(req, event, cloneOptions);
     }, (queued) => {
       res.status(204).end();
       if (queued) pushDeletion();

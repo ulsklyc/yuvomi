@@ -1366,6 +1366,8 @@
         "deleteExternalSeriesTitle": "전체 시리즈를 삭제할까요?",
         "deleteExternalSeriesDetail": "\"{{title}}\"은(는) 동기화된 캘린더의 일정입니다. 거기서는 개별 일정만 제외할 수 없어 시리즈 전체가 모든 반복과 함께 삭제됩니다.",
         "deleteExternalSeriesConfirm": "시리즈 삭제",
+        "syncedDeletionPendingLabel": "아직 동기화되지 않음",
+        "syncedDeletionPending": "이 시리즈의 삭제 내용을 동기화된 캘린더에 저장하지 못했습니다.",
         "deleteBirthdayEventTitle": "생일 일정을 삭제할까요?",
         "deleteBirthdayEventDetail": "\"{{title}}\"은(는) 생일 항목을 옮겨 놓은 일정입니다. 일정은 사라지지만 다음 동기화에서 다시 만들어집니다. 완전히 없애려면 생일 항목 자체를 바꿔야 합니다.",
         "deleteBirthdayEventConfirm": "그래도 삭제",

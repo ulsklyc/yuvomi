@@ -811,3 +811,13 @@ test('only the late re-renders go through keepFocus, the gesture render does not
 // That every calendar delete path passes renderKeepingFocus and
 // refocusAfterRender is measured on the real delete in
 // test:calendar-occurrence-scope.
+
+test('this and following from a changed occurrence of a synced series takes that row along', () => {
+  const state = { events: [
+    { id: 55, series_id: 55, recurrence_id: '2027-05-01', start_datetime: '2027-05-01T10:00' },
+    { id: 55, series_id: 55, recurrence_id: '2027-05-15', start_datetime: '2027-05-15T10:00' },
+    { id: 56, start_datetime: '2027-05-08T15:00' },
+  ] };
+  beginOptimisticCalendarDelete(state, { eventId: 56, alsoId: 56, seriesId: 55, scope: 'following', recurrenceId: '2027-05-08' });
+  assert.deepEqual(state.events.map((e) => [e.id, e.start_datetime]), [[55, '2027-05-01T10:00']]);
+});

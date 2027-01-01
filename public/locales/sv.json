@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Ta bort hela serien?",
         "deleteExternalSeriesDetail": "”{{title}}” kommer från en synkroniserad kalender. Enskilda händelser kan inte uteslutas där - hela serien tas bort, med alla sina händelser.",
         "deleteExternalSeriesConfirm": "Ta bort serien",
+        "syncedDeletionPendingLabel": "Inte synkroniserad än",
+        "syncedDeletionPending": "En borttagning i den här serien kunde inte sparas i den synkroniserade kalendern.",
         "deleteBirthdayEventTitle": "Ta bort födelsedagshändelsen?",
         "deleteBirthdayEventDetail": "”{{title}}” speglar en födelsedagspost. Händelsen försvinner, men nästa synkronisering skapar den igen - permanent tas den bort endast via själva födelsedagen.",
         "deleteBirthdayEventConfirm": "Ta bort ändå",

@@ -1204,6 +1204,11 @@ writes none of its own: an event it creates on the server carries no alarm, and 
 Yuvomi are delivered by Yuvomi only. Events that were already synced before the
 upgrade to v1.52.0 need one sync run before edits and deletions can reach them.
 
+For a repeating event in a CalDAV calendar that accepts changes, deleting offers **only this event**,
+**this and following** and **the whole series**. If the server refuses the change or cannot be reached,
+Yuvomi keeps it, tries again on later sync runs and notes it on the event. iCloud, Google, Outlook and
+ICS subscriptions, and repeat rules Yuvomi cannot count, offer the whole series only.
+
 ### Two-Factor Authentication (Optional)
 
 Nothing to configure — there is no environment variable, and Yuvomi never reaches the network for

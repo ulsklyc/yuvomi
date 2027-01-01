@@ -481,6 +481,13 @@ describe('CalDAV sync yields to the event loop (#519)', () => {
       CREATE TABLE event_assignments (
         event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id)
       );
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
+      );
       CREATE TABLE calendar_event_exceptions (
         event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
         PRIMARY KEY (event_id, exception_date)
@@ -660,6 +667,13 @@ describe('CalDAV: RECURRENCE-ID-Overrides killen die Serie nicht (#549)', () => 
       CREATE UNIQUE INDEX idx_caldav_upload_attempts_place
         ON caldav_upload_attempts(source, COALESCE(account_id, 0), kind, row_id, collection_url);
       CREATE TABLE event_assignments (event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id));
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
+      );
       CREATE TABLE calendar_event_exceptions (
         event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
         PRIMARY KEY (event_id, exception_date)
@@ -871,6 +885,13 @@ describe('CalDAV: No-op-Syncs bleiben im Standard-Log-Level still', () => {
         ON caldav_upload_attempts(source, COALESCE(account_id, 0), kind, row_id, collection_url);
       CREATE TABLE event_assignments (
         event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id)
+      );
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
       );
       CREATE TABLE calendar_event_exceptions (
         event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
@@ -1131,6 +1152,13 @@ describe('CalDAV: eine Bearbeitung friert die Farbe nicht mehr ein (#899)', () =
         ON caldav_upload_attempts(source, COALESCE(account_id, 0), kind, row_id, collection_url);
       CREATE TABLE event_assignments (
         event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id)
+      );
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
       );
       CREATE TABLE calendar_event_exceptions (
         event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
@@ -1483,6 +1511,13 @@ describe('CalDAV: die eingebrannte Kalenderfarbe loest sich (#1270)', () => {
         ON caldav_upload_attempts(source, COALESCE(account_id, 0), kind, row_id, collection_url);
       CREATE TABLE event_assignments (
         event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id)
+      );
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
       );
       CREATE TABLE calendar_event_exceptions (
         event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
@@ -2445,6 +2480,13 @@ describe('CalDAV: eine Aufgabenliste bleibt kein Terminziel (#617)', () => {
       CREATE TABLE event_assignments (
         event_id INTEGER, user_id INTEGER, UNIQUE(event_id, user_id)
       );
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
+      );
       CREATE TABLE calendar_event_exceptions (
         event_id INTEGER NOT NULL, exception_date TEXT NOT NULL,
         PRIMARY KEY (event_id, exception_date)
@@ -2699,6 +2741,13 @@ describe('CalDAV: das Aufräumen beim Abwählen ist eine Wahl (#732)', () => {
         -- deleteAccount() nimmt den Zeilen, die bleiben, ihre Ausgangsmarker.
         outbound_dirty INTEGER NOT NULL DEFAULT 0, outbound_attempts INTEGER NOT NULL DEFAULT 0,
         outbound_move_to TEXT
+      );
+      CREATE TABLE calendar_pending_exclusions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id INTEGER NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+        reach TEXT NOT NULL, recurrence_id TEXT NOT NULL, day TEXT NOT NULL, until_day TEXT,
+        failed INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(event_id, reach, recurrence_id)
       );
       CREATE TABLE caldav_todo_pending_deletions (
         id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER

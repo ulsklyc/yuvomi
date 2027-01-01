@@ -67,6 +67,9 @@ import {
   attachmentLockedNow,
   sendCalendarOccurrenceError,
 } from './core.ts';
+import { deletePermittedRows, deleteWholeEvent, pushDeletion } from './series.ts';
+import { excludeSyncedOccurrence } from '../../../services/caldav-occurrence-delete.js';
+import { withTx } from '../../../db/tx.ts';
 
 /**
  * Der gespeicherte Stand eines Vorkommens - nach derselben Regel wie
@@ -723,6 +726,25 @@ function registerFollowingUpdateRoute(router: any) {
   });
 }
 
+/**
+ * The delete routes on a series in a CalDAV calendar (#1711): the same rights as
+ * deleting the series, and what is taken out is written into its object.
+ * @returns whether something now waits for the server
+ */
+function deleteSyncedOccurrence(req: any, master: any, scope: 'this' | 'following', cloneOptions: any) {
+  if (!mayEditEventNow(req, master)) throw new RefusedAfterUploadError(sendNotOwner);
+  return withTx(db.get(), () => {
+    const result = excludeSyncedOccurrence(db.get(), master, { recurrenceId: req.params.recurrenceId, scope });
+    if (result.wholeSeries) return deleteWholeEvent(req, master, cloneOptions);
+    // "This occurrence" must not remove a row the person cannot see.
+    if (scope === 'this' && result.removedRows.some((id: number) => !loadVisibleEvent(id, req))) {
+      throw new CalendarOccurrenceError('Calendar series not found.', { status: 404, code: 'calendar_series_not_found' });
+    }
+    deletePermittedRows(result.removedRows, req, cloneOptions);
+    return true;
+  });
+}
+
 function registerOccurrenceDeleteRoutes(router: any) {
   router.delete('/:seriesId/occurrences/:recurrenceId', validateRequest(), (req: any, res: any) => {
     try {
@@ -735,6 +757,12 @@ function registerOccurrenceDeleteRoutes(router: any) {
         ));
       }
       if (refuseForeignEvent(req, res, master)) return;
+      if (master.external_source === 'caldav') {
+        return runDeletion(res, (cloneOptions) => deleteSyncedOccurrence(req, master, 'this', cloneOptions), (queued) => {
+          res.status(204).end();
+          if (queued) pushDeletion();
+        });
+      }
       deleteOccurrence(db.get(), {
         seriesId,
         recurrenceId: req.params.recurrenceId,
@@ -759,6 +787,7 @@ function registerOccurrenceDeleteRoutes(router: any) {
         );
       }
       if (!mayEditEventNow(req, master)) throw new RefusedAfterUploadError(sendNotOwner);
+      if (master.external_source === 'caldav') return deleteSyncedOccurrence(req, master, 'following', cloneOptions);
       truncateSeries(db.get(), {
         seriesId,
         recurrenceId: req.params.recurrenceId,
@@ -766,6 +795,10 @@ function registerOccurrenceDeleteRoutes(router: any) {
         isAdmin: isAdminRequest(req),
         ...cloneOptions,
       });
-    }, () => res.status(204).end());
+      return false;
+    }, (queued) => {
+      res.status(204).end();
+      if (queued) pushDeletion();
+    });
   });
 }

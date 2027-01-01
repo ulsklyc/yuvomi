@@ -1973,6 +1973,32 @@ failed listing only skips reconciliation for that run — the push itself still 
 makes "Yuvomi is the source of truth" hold against remote edits at every interval, at the cost of
 roughly one extra request per calendar per run.
 
+### Calendar Pending Exclusions
+Deleted occurrences of a series in a CalDAV calendar that are not yet written into its calendar
+object (migration v336, #1711). The occurrence routes (`DELETE .../occurrences/:recurrenceId` and
+`.../following`) change the local series and add a row; the outbound writes the change into the
+object it has just fetched and then drops the row. Everything else in the object stays byte for byte.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| id | INTEGER | PRIMARY KEY AUTOINCREMENT |
+| event_id | INTEGER | FK → Calendar Events (ON DELETE CASCADE), NOT NULL - the series |
+| reach | TEXT | NOT NULL - `this` or `following` |
+| recurrence_id | TEXT | NOT NULL - occurrence key of the chosen occurrence |
+| day | TEXT | NOT NULL - the day a changed occurrence row of that slot is named by (`<uid>::<day>`) |
+| until_day | TEXT | nullable - local end of the shortened series, for `following` |
+| failed | INTEGER | NOT NULL, default 0 - a write did not get through; the series answers `synced_deletion_pending` |
+| created_at | TEXT | NOT NULL, default now |
+
+Constraints: UNIQUE(event_id, reach, recurrence_id)
+
+A row is never given up after a number of attempts: a refused write is tried again on each sync
+run, and until then the inbound applies the row to what it reads, so the occurrence does not come
+back. A later rule change of the series drops a waiting cut. In the object, `EXDATE` takes the form
+of the master's `DTSTART`, `UNTIL` is the start of the last occurrence that stays (UTC where
+`DTSTART` names a zone or UTC), `COUNT` goes, and changed occurrences (`RECURRENCE-ID`) on the
+deleted slot or from the cut on are removed.
+
 ### Calendar Pending Deletions
 Tombstones for events deleted in Yuvomi that still exist at the provider (migration v103, #593).
 Deleting a mirrored event locally must delete it remotely too, but the provider call is async and

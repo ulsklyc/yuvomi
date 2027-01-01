@@ -1434,6 +1434,8 @@
         "deleteExternalSeriesTitle": "Odstranit celou sérii?",
         "deleteExternalSeriesDetail": "„{{title}}\" pochází ze synchronizovaného kalendáře. Jednotlivé výskyty tam nelze vyloučit - odstraní se celá série se všemi výskyty.",
         "deleteExternalSeriesConfirm": "Odstranit sérii",
+        "syncedDeletionPendingLabel": "Zatím nesynchronizováno",
+        "syncedDeletionPending": "Odstranění v této sérii se nepodařilo uložit do synchronizovaného kalendáře.",
         "deleteBirthdayEventTitle": "Odstranit narozeninovou událost?",
         "deleteBirthdayEventDetail": "„{{title}}\" je odrazem narozeninového záznamu. Událost zmizí, ale při dalším synchronizování se znovu vytvoří - natrvalo ji lze odstranit jen přes samotné narozeniny.",
         "deleteBirthdayEventConfirm": "Přesto odstranit",

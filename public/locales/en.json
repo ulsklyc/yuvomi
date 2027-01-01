@@ -1347,6 +1347,8 @@
         "deleteExternalSeriesTitle": "Delete whole series?",
         "deleteExternalSeriesDetail": "\"{{title}}\" comes from a synced calendar. Individual occurrences cannot be excluded there - the whole series is deleted, with every occurrence.",
         "deleteExternalSeriesConfirm": "Delete series",
+        "syncedDeletionPendingLabel": "Not synced yet",
+        "syncedDeletionPending": "A deletion in this series could not be saved to the synced calendar.",
         "deleteBirthdayEventTitle": "Delete birthday event?",
         "deleteBirthdayEventDetail": "\"{{title}}\" mirrors a birthday entry. The event disappears, but the next sync recreates it - it can only be removed for good via the birthday itself.",
         "deleteBirthdayEventConfirm": "Delete anyway",

@@ -25,6 +25,8 @@ type CalendarDeleteState = {
 type CalendarDeleteScope = {
   eventId: number | string;
   seriesId?: number | string | null;
+  /** A row outside the series that the deletion takes along. */
+  alsoId?: number | string;
   scope: 'all' | 'following' | 'this';
   occurrenceDate?: string | null;
   recurrenceId?: string | null;
@@ -196,7 +198,9 @@ function matchesDelete(event: CalendarEventLike, {
   scope,
   occurrenceDate,
   recurrenceId = occurrenceDate,
+  alsoId,
 }: CalendarDeleteScope): boolean {
+  if (alsoId !== undefined && Number(event.id) === Number(alsoId)) return true;
   if (scope === 'this') {
     return Number(event.id) === Number(eventId)
       && String(event.start_datetime ?? '').slice(0, 10) === occurrenceDate;

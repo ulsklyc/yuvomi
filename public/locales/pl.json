@@ -1534,6 +1534,8 @@
         "deleteExternalSeriesTitle": "Usunąć całą serię?",
         "deleteExternalSeriesDetail": "„{{title}}\" pochodzi z synchronizowanego kalendarza. Nie można tam wykluczyć pojedynczych wystąpień - usunięta zostanie cała seria ze wszystkimi wystąpieniami.",
         "deleteExternalSeriesConfirm": "Usuń serię",
+        "syncedDeletionPendingLabel": "Jeszcze nie zsynchronizowano",
+        "syncedDeletionPending": "Nie udało się zapisać usunięcia z tej serii w synchronizowanym kalendarzu.",
         "deleteBirthdayEventTitle": "Usunąć wydarzenie urodzinowe?",
         "deleteBirthdayEventDetail": "„{{title}}\" jest odbiciem wpisu urodzinowego. Wydarzenie zniknie, ale następna synchronizacja utworzy je ponownie - trwale usunąć można je tylko przez same urodziny.",
         "deleteBirthdayEventConfirm": "Usuń mimo to",
