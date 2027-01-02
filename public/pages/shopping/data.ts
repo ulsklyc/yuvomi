@@ -210,12 +210,17 @@ function dropItemsPrefetch(prefetched: any) {
 /**
  * Holt die Laeden nach, wenn ein Artikel einen nennt, den dieses Geraet nicht
  * kennt (#2825, auf einem anderen angelegt): ohne seine Zeile fehlten Label,
- * Chip und Gruppe. Sagt, ob frische Laeden da sind.
+ * Chip und Gruppe. Ebenso, wenn der Laden-Filter keinen Artikel mehr trifft: den
+ * Laden hat vielleicht ein anderes Geraet geloescht, und die Liste saehe leer aus
+ * (#4148). Sagt, ob frische Laeden da sind.
  */
 async function loadUnknownStores() {
   const before = state.stores;
   const known = new Set(before.map((st) => st.id));
-  if (!state.items.some((i) => i.planned_store_id != null && !known.has(i.planned_store_id))) return false;
+  const unknown = state.items.some((i) => i.planned_store_id != null && !known.has(i.planned_store_id));
+  const filterMisses = typeof state.shopFilter === 'number' && state.items.length > 0
+    && !state.items.some((i) => i.planned_store_id === state.shopFilter);
+  if (!unknown && !filterMisses) return false;
   await loadStores({ keepOnError: true });
   return state.stores !== before;
 }
