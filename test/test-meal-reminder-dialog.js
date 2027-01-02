@@ -78,14 +78,49 @@ test('a moved reminder is compared with what the server stored, not with a forec
   }
 });
 
-test('a due meal reminder is a row of the today sheet, and silent with the meal plan off', async () => {
+test('a due meal reminder opens the meal, and is silent with the meal plan off', async () => {
   const { TODAY_SHEET_SOURCES } = await import('../public/utils/today-sheet.ts');
   const reminders = /** @type {(typeof TODAY_SHEET_SOURCES)[number]} */ (TODAY_SHEET_SOURCES.find((s) => s.id === 'reminders'));
-  const due = { pendingReminders: [{ id: 3, entity_type: 'meal', entity_id: 16, entity_title: 'Chili' }] };
+  // Sunday's sheet for a meal on Monday: the module route would open the week
+  // that ends on Sunday, so the row takes the address the reminder brings (#4153).
+  const due = { pendingReminders: [{
+    id: 3, entity_type: 'meal', entity_id: 16, entity_title: 'Chili',
+    target_url: '/meals?open=16&date=2026-10-26',
+  }] };
   const ctx = {
-    todayKey: '2026-10-23', tomorrowKey: '2026-10-24', nowTime: '09:00', existing: [],
+    todayKey: '2026-10-25', tomorrowKey: '2026-10-26', nowTime: '09:00', existing: [],
     isAdmin: false, viewer: null, moduleOff: () => false, canSeeWidget: () => true, widgetShown: () => false,
   };
-  assert.deepEqual(reminders.collect(due, ctx).map((row) => `${row.title} ${row.route}`), ['Chili /meals']);
+  assert.deepEqual(reminders.collect(due, ctx).map((row) => `${row.title} ${row.route}`), ['Chili /meals?open=16&date=2026-10-26']);
   assert.equal(reminders.collect(due, { ...ctx, moduleOff: (/** @type {string} */ module) => module === 'meals' }).length, 0);
+});
+
+// In the night the clocks go back, 02:30 happens twice. The fields show both as
+// 02:30 and read back as the later one, so an untouched reminder at the first
+// would be stored an hour later (#4153).
+test('an untouched reminder in the repeated hour of autumn keeps its moment', async () => {
+  const { withMeals, mealRow, settle } = await import('./meals-harness.js');
+  /** The browser path: the loader of the suite answers it. @type {string} */
+  const I18N = '/i18n.js';
+  const { parseTimeInput } = await import(I18N);
+  const day = '2026-10-25';
+  const meal = mealRow({ id: 16, date: day, meal_type: 'dinner', has_reminder: true });
+  /** @type {string[]} */
+  const written = [];
+  await withMeals({
+    meals: [meal], now: '2026-10-20T12:00:00Z',
+    answers: { '/reminders': { data: { id: 4, remind_at: '2026-10-25T00:30:00', note: null } } },
+  }, async (page) => {
+    const { mealsHooks } = await import('../public/pages/meals/state.ts');
+    mealsHooks.openMealModal?.({ mode: 'edit', meal, date: day, mealType: 'dinner' });
+    const { panel } = page.openDialog();
+    await settle(20);
+    const time = /** @type {any} */ (panel.querySelector('#meal-reminder-time'));
+    assert.equal(parseTimeInput(time.value), '02:30');
+    const api = /** @type {any} */ (globalThis).__apiStub;
+    api.post = async (/** @type {string} */ _path, /** @type {any} */ body) => { written.push(body?.remind_at); return { data: {} }; };
+    /** @type {any} */ (panel.querySelector('#modal-save')).click();
+    await settle(20);
+  });
+  assert.deepEqual(written, [], 'nothing was touched, so nothing is written');
 });

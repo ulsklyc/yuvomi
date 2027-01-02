@@ -284,8 +284,16 @@ export function readMealReminderForm(panel: HTMLElement): MealReminderFormValue 
   const note = enabled ? (noteEl?.value.trim() || null) : null;
   const dateInvalid = enabled && (!date || !isDateInputValid(dateRaw));
   const timeInvalid = enabled && !time;
-  const remindAt = enabled && !dateInvalid && !timeInvalid ? mealReminderToUtc(date, time) : null;
-  return { enabled, dateRaw, timeRaw, dateEl, timeEl, date, time, note, remindAt, dateInvalid, timeInvalid, stored: state.modal?.initialReminder };
+  const stored = state.modal?.initialReminder;
+  const converted = enabled && !dateInvalid && !timeInvalid ? mealReminderToUtc(date, time) : null;
+  // The repeated hour of autumn shows the same time twice. Reading the fields
+  // back can pick the other occurrence, so a stored reminder would be rewritten
+  // to the other hour when nobody touched the fields (#4153).
+  const storedWall = mealReminderWallParts(stored?.remind_at);
+  const remindAt = storedWall && storedWall.date === date && storedWall.time === time
+    ? stored!.remind_at
+    : converted;
+  return { enabled, dateRaw, timeRaw, dateEl, timeEl, date, time, note, remindAt, dateInvalid, timeInvalid, stored };
 }
 
 /** Does the server hold what the fields say? `null`: it holds no reminder any more. */
