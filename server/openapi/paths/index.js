@@ -28,6 +28,7 @@ import { splitexpensesPaths } from './splitexpenses.js';
 import { housekeepingPaths } from './housekeeping.js';
 import { wastePaths } from './waste.js';
 import { modulesPaths } from './modules.js';
+import { moduleStoragePaths } from './module-storage.ts';
 import { pushPaths } from './push.js';
 import { notificationsPaths } from './notifications.js';
 import { healthPaths } from './health.js';
@@ -70,6 +71,7 @@ export function buildPaths() {
     ...housekeepingPaths(),
     ...wastePaths(),
     ...modulesPaths(),
+    ...moduleStoragePaths(),
     ...pushPaths(),
     ...notificationsPaths(),
     ...healthPaths(),

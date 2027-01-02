@@ -297,6 +297,7 @@ function clientCapabilities(caps) {
     permissionModule: caps.permissionModule,
     apiPrefix: caps.apiPrefix,
     scopeKey: caps.scopeKey,
+    storage: caps.storage,
     widgets: (caps.widgets || []).map((w) => ({
       id: w.id,
       shortId: w.shortId,
@@ -651,6 +652,7 @@ function refreshExtensionCatalog(modules) {
         widgets: m.capabilities.widgets,
         apiPrefix: m.capabilities.apiPrefix,
         scopeKey: m.capabilities.scopeKey,
+        storage: m.capabilities.storage,
       } : null,
     })),
   );

@@ -189,9 +189,53 @@ export async function render(container, context) {
 
 If your module needs something else from the app, [open an issue](https://github.com/ulsklyc/yuvomi/issues) that says what the module does and where it gets stuck. `app` grows by such a need, not in advance.
 
+## Storing Settings
+
+A module that only has to remember a few settings needs no service of its own. Opt in in `module.json`:
+
+```json
+"capabilities": { "storage": true }
+```
+
+Yuvomi then keeps values for your module, one set per signed-in account, and includes them in its normal backup. Call the routes through `/api.js`:
+
+| Route | What it does |
+|-------|--------------|
+| `GET /extensions/<module-id>/storage` | All values of the account: `{ data: { <key>: <value>, ... } }`, `{ data: {} }` when there are none |
+| `GET /extensions/<module-id>/storage/<key>` | One value: `{ data: { key, value, updated_at } }`, or 404 `module_storage_key_not_found` |
+| `PUT /extensions/<module-id>/storage/<key>` | Stores `{ "value": <any JSON value> }`, replacing what was there as a whole; answers like the `GET` above |
+| `DELETE /extensions/<module-id>/storage/<key>` | Deletes one value: `{ data: { deleted } }`, `false` when there was none |
+| `DELETE /extensions/<module-id>/storage` | Administrators only: deletes the values of **every** account and answers with their number |
+
+```js
+import { api } from '/api.js';
+
+const STORAGE = '/extensions/example-module/storage';
+
+// null: this Yuvomi has no storage for modules yet.
+export async function loadSettings() {
+  try {
+    const { data } = await api.get(STORAGE);
+    return data['settings.v1'] ?? {};
+  } catch (err) {
+    if (err.status === 404 && !err.data?.reason) return null;
+    throw err;
+  }
+}
+
+export const saveSettings = (value) => api.put(`${STORAGE}/settings.v1`, { value });
+```
+
+- **Older versions.** The storage is new in the release that lists it in the CHANGELOG. A version before it ignores the capability, loads your module as usual and answers these routes with a 404 **without** a `reason`. A version that has it always sends one with its 404: `module_storage_unavailable` when the capability is missing in `module.json` or the module is disabled or not installed, `module_storage_key_not_found` for a key with nothing under it. Ask for all values first, as above: that never answers 404 just because nothing has been saved yet.
+- **Limits.** 16 KB per value and 64 KB per module and account, counted in bytes of the JSON text in UTF-8; the names of the keys count towards the 64 KB. Above that the `PUT` answers 413 with `module_storage_value_too_large` or `module_storage_full` and changes nothing. A key has 1 to 64 letters, digits, `.`, `_` and `-` and starts with a letter or digit.
+- **Settings, not records.** There are no queries, nothing is shared between accounts, and the last `PUT` wins. A catalog, a history or anything the household edits together belongs in a service, see below.
+- **Not for secrets.** A module runs in the browser with the session of the member who opened it, so that member can read every value. Administrators can reset a module, but these routes do not show them the values of other members.
+- **Permissions.** The `ext:<module-id>` row under Roles & permissions applies, and declaring the storage is enough to get one: `none` refuses, `read` reads, `write` also stores and deletes. API tokens need the scope `ext:<module-id>:read` or `:write`.
+- **Lifetime.** Updating or disabling a module keeps its values. Deleting it under Settings deletes them for everybody, and deleting an account deletes the values of that account. Removing a folder by hand on the server leaves them in the database.
+
 ## Modules With A Backend Service
 
-A module page is browser code with no server of its own. When a module needs stored state, scheduled work, or a third-party credential, run that as a separate service beside Yuvomi rather than as a patch to core, and leave Yuvomi on its official image. What follows is what such a module needs in order to survive a Yuvomi upgrade.
+A module page is browser code with no server of its own. When a module needs more stored state than [a few settings](#storing-settings), scheduled work, or a third-party credential, run that as a separate service beside Yuvomi rather than as a patch to core, and leave Yuvomi on its official image. What follows is what such a module needs in order to survive a Yuvomi upgrade.
 
 Serve the service from the same origin under `/api/extensions/<module-id>/`. That path is required, not a convention: `capabilities.api.prefix` is rejected unless it is exactly `/api/extensions/<module-id>`, so an extension cannot take over a core API prefix. Browser requests then carry the Yuvomi session cookie, and the service worker leaves them alone. The stale-cache trap described above applies to any dynamic path outside `/api/`.
 
@@ -239,7 +283,8 @@ Optional `capabilities` block in `module.json` registers your module with the sa
         "compact": { "type": "boolean", "title": "Compact mode", "titleKey": "options.compact", "default": false }
       }
     }],
-    "api": { "prefix": "/api/extensions/my-module" }
+    "api": { "prefix": "/api/extensions/my-module" },
+    "storage": true
   }
 }
 ```
@@ -297,8 +342,9 @@ Rules:
 - **What a version bump means for you:** new optional fields never require one - an older manifest simply omits them and behaves as before. The number only moves when a field is removed or renamed, and when it does, this Yuvomi keeps reading the older format as well. A guard in `test/test-modules.js` enforces that: it drives a manifest carrying every promised field through the real normaliser, so dropping one turns the suite red rather than turning somebody's widget blank.
 - Permission module key: `ext:<module-id>` (appears in Settings -> Household -> Roles & permissions).
 - Widget id in the dashboard: `<module-id>:<widget-id>` (namespace avoids collisions with core widgets).
-- `capabilities.permissions.module` describes the permission row. If you declare widgets and/or `api.prefix` without it, Yuvomi creates the row from the module's `name` and `icon`.
+- `capabilities.permissions.module` describes the permission row. If you declare widgets, `api.prefix` or `storage` without it, Yuvomi creates the row from the module's `name` and `icon`.
 - `capabilities.api.prefix`, when declared, must be exactly `/api/extensions/<module-id>` (trailing slash optional). Any other prefix - including a core path such as `/api/tasks` - is rejected and the module loads as errored.
+- `capabilities.storage`: `true` or `false` (default); anything else errors the module. See [Storing Settings](#storing-settings).
 - Widget `id`: starts with a lowercase letter, then lowercase letters, numbers and hyphens, 32 characters at most. `defaultSize` is one of `1x1` to `4x4` (default `1x2`).
 - Widget `entry` must export `renderWidget(container, { size, options, user, app })`.
 - Widgets fetch their own data (typically from your sidecar API). They are not injected into `GET /api/v1/dashboard`.
@@ -393,7 +439,7 @@ If `modules/<id>` exists but is a symbolic link or a file rather than a folder, 
 
 ### Deleting
 
-Active modules has a delete button on the row of every third-party module **that was installed from Settings**, that is, whose folder carries an install record, and only while the server would accept the delete: the page reads `GET /api/v1/modules/install/info` like Add custom module does and leaves the button out unless `webInstall` is `true` and `writable` is not `false` (with `MODULES_ALLOW_WEB_INSTALL` unset every delete would end in `403`, on a read-only folder in `503`; when the answer is missing, as from an older server, there is no button either). A hand-copied folder has no record and no delete button, and `DELETE` refuses it with `409 not_web_installed`, as both install routes refuse to replace it: such a folder may be a working checkout with uncommitted work, and the web interface removes or replaces only what it installed. Remove those on the server, as you placed them. The same goes for a folder whose name is not a valid module id (it shows as an errored row). Deleting removes the folder `modules/<id>` and takes the id off the disabled list. It deliberately leaves two things in place, both of which already tolerate a module that is not there: the `ext:<id>` rows in Settings -> Household -> Roles and permissions, and the dashboard widget configurations of `<id>:<widget>` tiles. A later reinstall of the same `id` therefore comes back with its permissions and dashboard layout. A `modules/<id>` that is a symbolic link is not deleted, because deleting through it would remove files outside `modules/`.
+Active modules has a delete button on the row of every third-party module **that was installed from Settings**, that is, whose folder carries an install record, and only while the server would accept the delete: the page reads `GET /api/v1/modules/install/info` like Add custom module does and leaves the button out unless `webInstall` is `true` and `writable` is not `false` (with `MODULES_ALLOW_WEB_INSTALL` unset every delete would end in `403`, on a read-only folder in `503`; when the answer is missing, as from an older server, there is no button either). A hand-copied folder has no record and no delete button, and `DELETE` refuses it with `409 not_web_installed`, as both install routes refuse to replace it: such a folder may be a working checkout with uncommitted work, and the web interface removes or replaces only what it installed. Remove those on the server, as you placed them. The same goes for a folder whose name is not a valid module id (it shows as an errored row). Deleting removes the folder `modules/<id>`, deletes what the module [stored](#storing-settings) for every account and takes the id off the disabled list. It deliberately leaves two things in place, both of which already tolerate a module that is not there: the `ext:<id>` rows in Settings -> Household -> Roles and permissions, and the dashboard widget configurations of `<id>:<widget>` tiles. A later reinstall of the same `id` therefore comes back with its permissions and dashboard layout. A `modules/<id>` that is a symbolic link is not deleted, because deleting through it would remove files outside `modules/`.
 
 ### Install record
 

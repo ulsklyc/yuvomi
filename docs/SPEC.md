@@ -6443,6 +6443,20 @@ One row per `POST` sent with an `Idempotency-Key`, claimed before the route runs
 | created_at | TEXT | NOT NULL, `datetime('now')` (UTC, `YYYY-MM-DD HH:MM:SS`) |
 | completed_at | TEXT | nullable |
 
+### Module Storage (migration v336, #4279)
+
+The settings a third-party module with `capabilities.storage` keeps for one account (`server/services/module-storage.ts`, `server/routes/module-storage.ts`).
+
+| Field | Type | Notes |
+|-------|------|-------|
+| module_id | TEXT | Id of the module; no foreign key, modules live in `modules/` and not in the database |
+| user_id | INTEGER | FK → Users (**CASCADE**) |
+| key | TEXT | 1 to 64 letters, digits, `.`, `_`, `-` |
+| value | TEXT | JSON text, at most 16 KB; 64 KB per module and account together with the keys |
+| updated_at | TEXT | ISO 8601 |
+
+Primary key `(module_id, user_id, key)`. Deleting a module under Settings deletes its rows for every account; updating or disabling it keeps them.
+
 ### Quick Links (migration v160, #469)
 | Column | Type | Constraint |
 |--------|------|-----------|
@@ -7738,9 +7752,10 @@ modules/
 | `manifestVersion` | | Integer format number of the manifest itself, not of the module. Omitted means 1; a higher number than this Yuvomi reads is rejected outright, never read in part. |
 | `page.composition` | | Composition mode of the module page: `reading` \| `data` \| `dashboard` \| `form` \| `split` \| `full` (#929, [`PAGE-COMPOSITION.md`](PAGE-COMPOSITION.md)). The router mounts the module in the declared `.app-page--<mode>` root; `render()` receives that root as `container`. |
 | `page.width` | | `reading` \| `content` \| `wide`; refines the measure inside a measured mode, ignored by `split` and `full`. `page.navigation` / `page.responsive` accept `standard` only. |
-| `capabilities.permissions` | | Registers the module as `ext:<module-id>` in household permissions, with optional per-widget keys (#919). Required when widgets or an API prefix are declared. |
+| `capabilities.permissions` | | Registers the module as `ext:<module-id>` in household permissions, with optional per-widget keys (#919). Created from `name` and `icon` when widgets, an API prefix or the storage are declared without it. |
 | `capabilities.widgets[]` | | Dashboard widgets (`<module-id>:<widget-id>`): `entry` exporting `renderWidget(container, { size, options, user, app })`, `defaultSize`, `defaultVisible`, optional `optionsSchema` (up to 8 keys). |
 | `capabilities.api.prefix` | | Exactly `/api/extensions/<module-id>`; any other prefix, including a core path, is rejected and the module loads as errored, so it cannot take over a core token scope. |
+| `capabilities.storage` | | `true` gives the module the settings storage under `/api/v1/extensions/<module-id>/storage` (#4279). |
 | `i18n.defaultLocale` | | Fallback language for `locales/{locale}.json` shipped with the module; lookup order is UI locale, this default, `en`, `de`, then the static manifest labels. |
 
 The full contract for every optional block lives in [`MODULES.md`](../MODULES.md); this table names the fields so the data model is complete.
@@ -7761,6 +7776,8 @@ The full contract for every optional block lives in [`MODULES.md`](../MODULES.md
 | `GET /api/v1/modules` | signed in | Loaded modules; `?admin=1` (admin) adds disabled and errored ones plus `install` |
 | `PATCH /api/v1/modules/:id` | admin; `enabled: true` browser session only | `{ enabled: boolean }` - the Active modules switch; enabling writes `approved: true` into the install record (`409 busy` while an install or delete runs, `503 not_writable` when the record cannot be written), disabling writes `approved: false` best effort (skipped while an install or delete holds the lock) and is never refused or delayed for either; error bodies carry `reason` when known |
 | `GET /api/v1/modules/assets/:id/*` | signed in | Module files (entry, style, widgets, locales); dotfiles are not served |
+| `GET /api/v1/extensions/:id/storage`, `GET` / `PUT` / `DELETE .../storage/:key` | `ext:<id>` right | The values the module keeps for the calling account (`server/routes/module-storage.ts`); 404 `module_storage_unavailable` unless the module is enabled and declares `capabilities.storage` |
+| `DELETE /api/v1/extensions/:id/storage` | admin | Deletes the values of the module for every account |
 | `GET /api/v1/modules/install/info` | admin | `{ data: { writable, persistent, webInstall, maxZipMb } }` (`persistent`: `true` / `false` / `null` = unknown; `webInstall`: the `MODULES_ALLOW_WEB_INSTALL` switch) |
 | `POST /api/v1/modules/install/zip?overwrite=1&path=<folder>` | admin, browser session, switch on | Raw ZIP body (`application/zip`) |
 | `POST /api/v1/modules/install/github` | admin, browser session, switch on | `{ url, ref?, path?, overwrite? }` |

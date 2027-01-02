@@ -161,7 +161,7 @@ export function modulesPaths() {
         summary: 'Delete an installed extension module',
         tag: 'Modules',
         admin: true,
-        description: `${SWITCH_NOTE} Removes the folder modules/<id> from the server, but only one that carries an install record (\`.yuvomi-install.json\`), that is, one the web interface installed: a hand-copied folder answers 409 \`not_web_installed\` and is removed on the server instead. Permission rows (\`ext:<id>\`) and dashboard widget settings are kept: they are ignored while the module is missing and apply again if the same id is reinstalled. A symbolic link or non-folder is refused. ${SESSION_NOTE}`,
+        description: `${SWITCH_NOTE} Removes the folder modules/<id> from the server, but only one that carries an install record (\`.yuvomi-install.json\`), that is, one the web interface installed: a hand-copied folder answers 409 \`not_web_installed\` and is removed on the server instead. The values the module stored (\`/api/v1/extensions/{id}/storage\`) are deleted for every account. Permission rows (\`ext:<id>\`) and dashboard widget settings are kept: they are ignored while the module is missing and apply again if the same id is reinstalled. A symbolic link or non-folder is refused. ${SESSION_NOTE}`,
         params: [stringPathParam('id', 'Module ID')],
         stateChanging: true,
         responses: {

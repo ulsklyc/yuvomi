@@ -57,6 +57,7 @@ export const modulesSchemas = {
       },
       apiPrefix: { type: 'string', description: 'Sidecar API prefix. Must be exactly `/api/extensions/<module-id>`.' },
       scopeKey: { type: 'string', description: 'API token scope module key, typically `ext:<module-id>`.' },
+      storage: { type: 'boolean', description: 'The module declares `capabilities.storage` and has the settings storage under `/api/v1/extensions/<module-id>/storage`.' },
     },
   },
   ExtensionModule: {
@@ -238,5 +239,27 @@ export const modulesSchemas = {
       enabled: { type: 'boolean' },
     },
     required: ['enabled'],
+  },
+  ModuleStorageWriteRequest: {
+    type: 'object',
+    properties: {
+      value: { description: 'Any JSON value, at most 16 KB as JSON text in UTF-8.' },
+    },
+    required: ['value'],
+  },
+  ModuleStorageEntryResponse: {
+    type: 'object',
+    properties: {
+      data: {
+        type: 'object',
+        properties: {
+          key: { type: 'string' },
+          value: { description: 'The stored JSON value.' },
+          updated_at: { type: 'string', format: 'date-time' },
+        },
+        required: ['key', 'value', 'updated_at'],
+      },
+    },
+    required: ['data'],
   },
 };

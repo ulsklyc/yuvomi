@@ -30,7 +30,7 @@
  *   4. No clear answer from the name: decided on 2026-11-12 by what the table is
  *      (access_permissions, device_pairing_codes, invites, password_resets,
  *      user_recovery_codes, user_totp -> auth; idempotency_keys -> core;
- *      holiday_cache -> calendar; quick_links -> dashboard).
+ *      holiday_cache -> calendar; quick_links -> dashboard); module_storage -> core (#4279).
  * Not listed: temp.search_vocab (server/services/search.js) is an fts5vocab view over
  * search_index in the temp schema of one connection; it holds no data of its own.
  * Erasable TS syntax only (runs through type stripping, no build).
@@ -165,6 +165,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   medication_logs: 'health',
   medication_schedules: 'health',
   medications: 'health',
+  module_storage: 'core', // the settings third-party modules keep per account
   note_categories: 'notes',
   note_category_assignments: 'notes',
   notes: 'notes',
