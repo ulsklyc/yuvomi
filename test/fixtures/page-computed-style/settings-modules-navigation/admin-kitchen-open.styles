@@ -2696,7 +2696,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            color: rgb(107, 103, 95)
+                            color: rgb(29, 27, 23)
                             white-space: nowrap
                           option
                             box-sizing: border-box
@@ -2961,7 +2961,7 @@ main#component-root
                             align-items: center
                             row-gap: 8px
                             column-gap: 8px
-                            color: rgb(107, 103, 95)
+                            color: rgb(29, 27, 23)
                             white-space: nowrap
                           option
                             box-sizing: border-box
