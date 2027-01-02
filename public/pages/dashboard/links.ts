@@ -1,6 +1,7 @@
 import { errorSentence } from '/utils/friendly-error.ts';
 import { openAvailabilityModal } from '/components/availability-modal.ts';
 import { navigate } from '/shell/navigation.ts';
+import { offerSealTravel } from '/utils/view-transition.ts';
 import { showToast } from '/utils/toast-show.ts';
 import { wireTodayMore, wireTodayOverdue } from './today/cockpit-model.ts';
 import { wireTodayTimeline } from './today/timeline.ts';
@@ -117,6 +118,21 @@ async function openEventFromOverview(link: EventLink, anchor: HTMLElement, { con
   }
 }
 
+/**
+ * Fuehrt der Tipp aus einer Kachel in IHR Modul, reist ihr Siegel mit in den
+ * Seitenkopf (#1803). Das Modul nennt der Ton des Siegels: eine Kachel, die
+ * woandershin fuehrt (Countdown, Familie), wird dort nichts. Ein Objekt-Link
+ * (`?open=`) oeffnet ein Blatt ueber der Seite und reist nicht.
+ */
+function offerTileSeal(el: HTMLElement, route: string) {
+  const [path = '', query] = route.split('?');
+  const slug = path.split('/')[1];
+  if (!slug || new URLSearchParams(query).has('open')) return;
+  const seal = el.closest('.metric-card--tile, .widget')
+    ?.querySelector<HTMLElement>('.metric-card__tile-head > .module-seal, .widget__header .module-seal');
+  if (seal?.getAttribute('style')?.includes(`var(--module-${slug},`)) offerSealTravel(seal, path);
+}
+
 // --------------------------------------------------------
 // Navigations-Links verdrahten
 // --------------------------------------------------------
@@ -147,7 +163,10 @@ export function wireLinks(container: HTMLElement, refresh: DashboardRefresh | nu
     const eventLink = editing ? null : eventLinkOf(el.dataset.route);
     const go = eventLink
       ? () => openEventFromOverview(eventLink, el, { container, refresh, user, signal })
-      : () => navigate(el.dataset.route as string);
+      : () => {
+        offerTileSeal(el, el.dataset.route as string);
+        navigate(el.dataset.route as string);
+      };
     if (el.tagName === 'A') {
       el.addEventListener('click', (e) => {
         // DER BROWSER BEHÄLT SEINEN KLICK. Ein bedingungsloses

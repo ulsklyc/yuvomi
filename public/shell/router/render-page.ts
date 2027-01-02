@@ -16,7 +16,7 @@ import { endModuleFeedback } from '/utils/toast-show.ts';
 import { accountDocument } from './account-document.ts';
 import { PAGE_LEFT, navigationIdle, settleClosingOverlays } from './scroll-ports.ts';
 import { bindModalsToPage } from '/components/modal/lifecycle.ts';
-import { swapPage } from '/utils/view-transition.ts';
+import { swapPage, takeSealTravel } from '/utils/view-transition.ts';
 import { rememberVisitedPlace } from './search-results.ts';
 import { navCatalog, disableFailedThirdPartyModule } from './nav-items.ts';
 import { isUnreachableFailure, showPageUnreachable } from '/utils/session-unreachable.ts';
@@ -304,6 +304,7 @@ export async function renderPage(route: ShellRoute, previousPath: string | null 
       // solange `isNavigating` steht.
       whenSettled: navigationIdle,
       settle: settleClosingOverlays,
+      seal: takeSealTravel(route.path),
       // Zwischen zwei Kuechen-Reitern schneidet der Wechsel wie ueberall
       // (R22, D1) - der eigene Typ `kitchen` (R21, D11: nur der Koerper blendet)
       // ist darin aufgegangen.

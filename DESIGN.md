@@ -1618,6 +1618,14 @@ das Verhaeltnis haelt.
   Antwort); jeder geglueckte Schreibvorgang (`yuvomi:write` aus `api.js`) verwirft ihn, die Wand
   nimmt nie einen. Neues Bild mobil +26-32 ms statt +108 (4x: +84 statt +141). Guards:
   `test:dashboard-clarity`, `test:api`.
+  **Kachel zu Modul (#1803):** fuehrt ein Tipp aus einer Kachel der Uebersicht in ihr eigenes
+  Modul, teilen ihr Siegel und das Kopf-Siegel des Ziels fuer die Dauer des Wechsels den Namen
+  `module-seal`: die Scheibe reist an ihren neuen Platz (`--duration-md` + `--ease-out`, nur
+  `translate` und `scale`), alles darum schneidet wie oben. Das ist die eine benannte Ausnahme
+  zum Schnitt zwischen Zielen. Sie faellt ganz weg, wenn ein Ende fehlt (Kopf ohne Siegel,
+  Siegel nicht im Bild, offener Dialog), wenn der Wechsel woanders landet, wenn waehrend des
+  Ladens eine weitere Eingabe kommt, unter reduzierter Bewegung und ohne API; Zurueck schneidet.
+  Guards: `test:motion`, `test:view-transition-cascade`, `test:seal-travel-browser`.
 - **Bewegung haengt an der Beruehrung, nicht am Zustand (R18):** eine Zustandsklasse
   (`--checked`, `--done`, `.is-*`) traegt Aussehen, nie eine `animation` - sie spielte bei jedem
   Neuzeichnen auf Zeilen, die niemand beruehrt hat. Die Quittung eines Hakens startet der

@@ -43,6 +43,11 @@
  *
  * OHNE API (oder im verdeckten Tab) tauscht der Router direkt, ebenfalls ohne
  * Blende - nur ohne gehaltenes altes Bild.
+ *
+ * KACHEL ZU MODUL (#1803): tippt man in eine Kachel der Uebersicht, teilen ihr
+ * Siegel und das Kopf-Siegel des Ziels fuer die Dauer des Wechsels den Namen
+ * `module-seal`, und das Siegel reist vom einen Ort zum anderen (`travelSeal`,
+ * unten). Der Rest der Seite schneidet wie immer.
  */
 
 const TOOLBAR_NAME = 'page-toolbar';
@@ -249,12 +254,98 @@ type SwapPageOptions = {
   whenSettled?: (() => unknown) | null;
   settle?: (() => void) | null;
   types?: string[];
+  seal?: HTMLElement | null;
 };
 
 function nameToolbar(root: TransitionContent | null | undefined): TransitionToolbar | null {
   const toolbar = root?.querySelector?.('.page-toolbar') ?? null;
   if (toolbar) toolbar.style.viewTransitionName = TOOLBAR_NAME;
   return toolbar;
+}
+
+const SEAL_NAME = 'module-seal';
+/** Klasse an <html>, solange BEIDE Enden stehen: nur dann bewegt sich etwas (shell.css). */
+const TRAVEL_CLASS = 'seal-travel';
+
+/** Das angetippte Siegel und wohin der Tipp ging, bis der Router tauscht. */
+let _offer: { seal: HTMLElement; path: string } | null = null;
+
+function dropSealOffer(): void {
+  _offer = null;
+}
+
+/**
+ * Merkt das Siegel der angetippten Kachel fuer den naechsten Seitenwechsel vor.
+ * Jede weitere Eingabe verwirft es: wer waehrend des Ladens woanders hintippt,
+ * will etwas anderes.
+ */
+export function offerSealTravel(seal: HTMLElement, path: string): void {
+  _offer = { seal, path };
+  document.addEventListener('pointerdown', dropSealOffer, { capture: true, once: true });
+  document.addEventListener('keydown', dropSealOffer, { capture: true, once: true });
+}
+
+/**
+ * Loest das Angebot ein - einmal, und nur fuer das angetippte Ziel. Eine
+ * Umleitung (Modul abgeschaltet) oder eine neu gezeichnete Kachel: nichts.
+ */
+export function takeSealTravel(path: string): HTMLElement | null {
+  const offer = _offer;
+  _offer = null;
+  return offer && offer.path === path && offer.seal.isConnected ? offer.seal : null;
+}
+
+/** Der Kasten eines Siegels, wenn es ganz im Bild steht; sonst null. */
+function onScreen(seal: HTMLElement | null | undefined): DOMRect | null {
+  const box = seal?.getBoundingClientRect?.();
+  if (!box?.width || !box.height) return null;
+  return box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth ? box : null;
+}
+
+type SealTravel = { depart: () => void; arrive: () => void; end: () => void };
+
+/** Die laufende Reise; der naechste Wechsel raeumt sie ab, BEVOR er sein altes Bild nimmt. */
+let _travel: SealTravel | null = null;
+
+/**
+ * Die Reise eines Siegels in den Seitenkopf. Der Name hat immer hoechstens
+ * EINEN Traeger: erst die Kachel, nach `depart` niemand, nach `arrive` das
+ * Kopf-Siegel. Gemessen wird selbst, weil die Gruppe des Browsers Breite und
+ * Hoehe animierte; hier bewegen sich nur `translate` und `scale`.
+ * @returns null, wenn nichts reisen soll (reduzierte Bewegung, Siegel nicht im Bild)
+ */
+function travelSeal(seal: HTMLElement | null, content: TransitionContent | null | undefined): SealTravel | null {
+  if (!seal || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const from = onScreen(seal);
+  if (!from) return null;
+  const root = document.documentElement;
+  let bearer: HTMLElement | null = seal;
+  seal.style.viewTransitionName = SEAL_NAME;
+  const depart = () => {
+    if (bearer) bearer.style.viewTransitionName = '';
+    bearer = null;
+  };
+  return {
+    depart,
+    arrive() {
+      // Ein Dialog ueber der neuen Seite: das Siegel floege darueber.
+      if (document.querySelector('dialog[open], .modal-overlay')) return;
+      const head = content?.querySelector?.('.module-seal--head') as HTMLElement | null | undefined;
+      const to = onScreen(head);
+      if (!head || !to) return;
+      head.style.viewTransitionName = SEAL_NAME;
+      bearer = head;
+      root.style.setProperty('--seal-travel-x', `${from.left - to.left}px`);
+      root.style.setProperty('--seal-travel-y', `${from.top - to.top}px`);
+      root.style.setProperty('--seal-travel-scale', String(from.width / to.width));
+      root.classList.add(TRAVEL_CLASS);
+    },
+    end() {
+      depart();
+      root.classList.remove(TRAVEL_CLASS);
+      for (const prop of ['x', 'y', 'scale']) root.style.removeProperty(`--seal-travel-${prop}`);
+    },
+  };
 }
 
 /**
@@ -281,11 +372,12 @@ function nameToolbar(root: TransitionContent | null | undefined): TransitionTool
  *   er jede weitere)
  * @param [opts.settle] bringt, was gerade AUSFAEHRT, an sein Ende,
  *   bevor der Browser das alte Bild aufnimmt (siehe unten)
+ * @param [opts.seal] Siegel der angetippten Kachel (takeSealTravel)
  * @param [opts.types] Typen der Transition (`:active-view-transition-type()`
  *   in layout.css); ohne Unterstuetzung laeuft der Wechsel ohne sie
  * @returns
  */
-export async function swapPage(update: () => void | Promise<unknown>, { content, from = null, animate = true, whenSettled = null, settle = null, types = [] }: SwapPageOptions = {}): Promise<{ transition: boolean; finished: Promise<void> }> {
+export async function swapPage(update: () => void | Promise<unknown>, { content, from = null, animate = true, whenSettled = null, settle = null, types = [], seal = null }: SwapPageOptions = {}): Promise<{ transition: boolean; finished: Promise<void> }> {
   _from = from;
 
   if (!animate || !canViewTransition()) {
@@ -310,6 +402,8 @@ export async function swapPage(update: () => void | Promise<unknown>, { content,
   document.documentElement?.classList?.add(CUT_CLASS);
   let oldToolbar = nameToolbar(content);
   let newToolbar: TransitionToolbar | null = null;
+  _travel?.end();
+  const travel = _travel = travelSeal(seal, content);
   const callback = async () => {
     // Der alte Kopf faellt mit dem Tausch ohnehin aus dem Dokument; der Name
     // geht trotzdem vorher weg, falls eine Seite ihren Kopf wiederverwendet.
@@ -317,6 +411,7 @@ export async function swapPage(update: () => void | Promise<unknown>, { content,
     // Stapel einer Ausnahme, R20), hielte er sonst den ganzen alten Baum.
     if (oldToolbar) oldToolbar.style.viewTransitionName = '';
     oldToolbar = null;
+    travel?.depart();
     // Das alte Bild ist aufgenommen; ab hier zeichnet der Browser bis zum Ende
     // dieses Rueckrufs nichts. Was laeuft (die Pille seit dem Tipp), haelt an.
     const resume = holdRunningAnimations(document);
@@ -326,6 +421,8 @@ export async function swapPage(update: () => void | Promise<unknown>, { content,
       // FIRST_RENDER_WAIT_MS. Erst danach traegt der Kopf seinen Namen.
       await awaitFirstRender(rendered);
       newToolbar = nameToolbar(content);
+      // Ein ueberholter Wechsel benennt nichts mehr.
+      if (generation === _generation) travel?.arrive();
     } finally {
       resume();
     }
@@ -396,6 +493,7 @@ export async function swapPage(update: () => void | Promise<unknown>, { content,
       // `finished` auf, bevor der zweite sein altes Bild aufnimmt - und derselbe
       // Kopf-Knoten traegt dann schon dessen Namen.
       if (generation !== _generation) return;
+      travel?.end();
       document.documentElement?.classList?.remove(CUT_CLASS);
       if (newToolbar) newToolbar.style.viewTransitionName = '';
     });
