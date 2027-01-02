@@ -113,6 +113,26 @@ export function buildRows(preferences: Preferences, thirdPartyModules: ThirdPart
     sortable: true,
   };
 
+  // Einkauf bekommt NEBEN der Kueche einen eigenen Kandidaten fuer die drei
+  // mobilen Plaetze (#2919) - `section: mobileOnly` haelt ihn aus der
+  // Seitenleisten-Sortierung heraus (sectionRows/desktopGroup lesen nur
+  // NAV_SECTIONS), `mobileCandidates` fragt dagegen kein `section` ab. Das
+  // eigene `id: 'shopping'` laesst `setHidden()` ihn zusammen mit dem
+  // Kuechen-Kind ausblenden, ohne eigenen Schalter; `type: 'mobile-only'` haelt
+  // ihn aus `hideable()` (sonst zaehlte er in `hidden_modules` doppelt).
+  const shoppingDirectRow: NavigationRow = {
+    type: 'mobile-only',
+    id: 'shopping',
+    orderId: 'shopping-direct',
+    section: NAV_SECTION.mobileOnly,
+    label: t('nav.shopping'),
+    icon: MODULE_ICON.shopping,
+    enabled: !disabled.has('shopping'),
+    hidden: hidden.has('shopping'),
+    locked: false,
+    sortable: true,
+  };
+
   // A custom module the person may not open gets no row (#3860).
   const thirdPartyRows = thirdPartyModules
     .filter((module) => canAccessNavModule(`third-party-${module.id}`))
@@ -142,12 +162,12 @@ export function buildRows(preferences: Preferences, thirdPartyModules: ThirdPart
   const ordered: NavigationRow[] = [];
   for (const row of rows) {
     if (!kitchenInserted && ['housekeeping', 'documents', 'rewards', 'contacts', 'birthdays', 'health', 'budget'].includes(row.id)) {
-      ordered.push(kitchenRow);
+      ordered.push(kitchenRow, shoppingDirectRow);
       kitchenInserted = true;
     }
     ordered.push(row);
   }
-  if (!kitchenInserted) ordered.push(kitchenRow);
+  if (!kitchenInserted) ordered.push(kitchenRow, shoppingDirectRow);
   ordered.push(...thirdPartyRows);
 
   // Die gespeicherte Reihenfolge gilt nur innerhalb der drei Navigationsgruppen.

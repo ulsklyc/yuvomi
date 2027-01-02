@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Einkauf can be pinned to a phone nav slot on its own** (#2919). The three phone navigation
+  slots offered only the Kitchen group (Meals/Recipes/Shopping/Pantry collapsed into one), which
+  opened whichever of those you last visited. Settings → Navigation now additionally offers
+  Einkauf (Shopping) by itself for any of the three slots, next to the existing Kitchen group
+  entry; picking it always opens Shopping directly. Kitchen keeps behaving exactly as before for
+  anyone who does not choose the new option, and existing saved slot choices are unaffected.
+
 ## [2.105.0] - 2027-01-02
 
 ### Added

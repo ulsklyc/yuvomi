@@ -64,6 +64,11 @@ export const NAV_SECTION = Object.freeze({
   people: 3,
   finance: 4,
   customModules: 5,
+  // Kein eigener Platz in der Seitenleiste oder ihrer Sortier-Liste (#2919):
+  // NAV_SECTIONS unten nennt es absichtlich nicht. Ein Kandidat mit dieser
+  // Sektion existiert nur fuer die drei mobilen Plaetze (mobileCandidates prueft
+  // kein `section`), nie fuer `sectionRows`/`desktopGroup`.
+  mobileOnly: 6,
 });
 
 // The navigation groups in display order, with their labels. BOTH module sheets

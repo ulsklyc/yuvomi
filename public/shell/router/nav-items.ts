@@ -154,6 +154,14 @@ function mobileNavigationCandidates() {
         }
         kitchenAdded = true;
       }
+      // Einkauf bekommt NEBEN der Kuechen-Gruppe einen eigenen Platz (#2919): die
+      // Kinder-IDs ('shopping' eingeschlossen) zaehlen in module-order.ts
+      // (KITCHEN_CHILD_ID_SET) als Aliase der Kueche, deshalb braucht dieser
+      // zusaetzliche Kandidat eine eigene navId - sonst normalisierte ein
+      // gespeicherter Platz ihn sofort zurueck zu 'kitchen'.
+      if (item.module === 'shopping') {
+        candidates.push({ ...item, navId: 'shopping-direct' });
+      }
       continue;
     }
     candidates.push({ ...item, navId: item.module });

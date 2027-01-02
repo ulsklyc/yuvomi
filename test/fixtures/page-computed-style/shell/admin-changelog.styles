@@ -13866,6 +13866,80 @@ body
                 flex-shrink: 0
                 align-items: center
                 justify-items: center
+                color: rgb(194, 65, 12)
+                svg.module-glyph.more-item__icon
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  max-width: 100%
+                  min-height: auto
+                  flex-shrink: 0
+                  fill: none
+                  stroke: rgb(194, 65, 12)
+                  stroke-width: 1.5px
+                  path
+                    box-sizing: border-box
+                  circle
+                    box-sizing: border-box
+                  circle
+                    box-sizing: border-box
+              span.more-item__label
+                display: block
+                box-sizing: border-box
+                min-height: auto
+                overflow-x: hidden
+                overflow-y: hidden
+                text-overflow: ellipsis
+                flex-grow: 1
+                font-size: 17px
+                line-height: 20.57px
+                white-space: nowrap
+              svg.lucide.lucide-chevron-right.more-item__chevron
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: 100%
+                min-height: auto
+                flex-shrink: 0
+                color: rgb(107, 103, 95)
+                fill: none
+                stroke: rgb(107, 103, 95)
+                stroke-width: 1.5px
+                path
+                  box-sizing: border-box
+            a.more-item
+              display: flex
+              position: relative
+              box-sizing: border-box
+              min-width: auto
+              min-height: 44px
+              padding-top: 6px
+              padding-right: 8px
+              padding-bottom: 6px
+              padding-left: 12px
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              cursor: pointer
+              ::before content: ""
+                display: block
+                position: absolute
+                box-sizing: border-box
+                background-color: rgb(237, 234, 227)
+              div.more-item__icon-well
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                border-top-left-radius: 10px
+                border-top-right-radius: 10px
+                border-bottom-right-radius: 10px
+                border-bottom-left-radius: 10px
+                background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.08)
+                box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
+                flex-shrink: 0
+                align-items: center
+                justify-items: center
                 color: rgb(21, 127, 61)
                 svg.module-glyph.more-item__icon
                   display: block
