@@ -141,7 +141,15 @@ export async function normalizeCapabilities(raw, moduleId, basePath, publicUrl, 
   const widgetDecls = Array.isArray(caps.widgets) ? caps.widgets : [];
   const apiBlock = caps.api && typeof caps.api === 'object' ? caps.api : null;
 
-  const needsPermissionModule = widgetDecls.length > 0 || Boolean(apiBlock?.prefix);
+  // Only the literal `true` opens it: a typo must not look like a module that
+  // has a storage and gets 404 for every value.
+  if (caps.storage !== undefined && typeof caps.storage !== 'boolean') {
+    throw new Error('capabilities.storage must be true or false.');
+  }
+  const storage = caps.storage === true;
+
+  // The storage is gated by the `ext:<id>` right, so it needs the row as well.
+  const needsPermissionModule = widgetDecls.length > 0 || Boolean(apiBlock?.prefix) || storage;
   let permissionModule = null;
   if (permissionsBlock.module || needsPermissionModule) {
     permissionModule = normalizePermissionModule(
@@ -236,6 +244,7 @@ export async function normalizeCapabilities(raw, moduleId, basePath, publicUrl, 
     widgets,
     apiPrefix,
     scopeKey,
+    storage,
   };
 }
 
@@ -266,9 +275,10 @@ export function buildExtensionCatalog(modules) {
         labelKey: w.labelKey || null,
       });
     }
-    if (caps.apiPrefix && caps.scopeKey) {
-      const segment = caps.apiPrefix.replace(/^\/api\//, '').replace(/\/+$/, '');
-      scopeModules.push({ key: caps.scopeKey, prefixes: [segment] });
+    // One prefix for both: the sidecar under /api/extensions/<id> and the
+    // storage under /api/v1/extensions/<id>/storage.
+    if (caps.scopeKey && (caps.apiPrefix || caps.storage)) {
+      scopeModules.push({ key: caps.scopeKey, prefixes: [`extensions/${mod.id}`] });
     }
   }
 

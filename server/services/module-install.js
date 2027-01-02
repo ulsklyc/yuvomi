@@ -41,6 +41,7 @@ import {
 import { readPrivateNetworkOptIn } from '../utils/ssrf.js';
 import { readZipArchive, ZipError, ZIP_LIMITS, isWindowsReservedName } from './zip-reader.js';
 import { MODULE_ID_RE } from './module-capabilities.js';
+import { clearModuleStorage } from './module-storage.ts';
 import {
   MODULES_DIR,
   INSTALL_META_FILE,
@@ -871,7 +872,8 @@ export function installFromZip(db, buffer, opts = {}) {
 }
 
 /**
- * Deletes a module folder that the web interface installed. Leaves `ext:<id>`
+ * Deletes a module folder that the web interface installed, and with it the
+ * values the module stored for every account (#4279). Leaves `ext:<id>`
  * permission rows and dashboard widget configs alone: both already tolerate
  * unknown modules, and keeping them means a reinstall of the same id comes
  * back with its settings.
@@ -921,6 +923,7 @@ export function deleteModule(db, id, { userId } = {}) {
     } catch (err) {
       log.warn(`Could not look for backup folders of the deleted module ${id}:`, err?.message);
     }
+    clearModuleStorage(db, id);
     // The household switch is cleared so that a later reinstall of the same id
     // is judged by its own record, not by a stale entry.
     setModuleDisabledFlag(db, id, false);

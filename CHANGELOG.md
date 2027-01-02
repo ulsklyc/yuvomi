@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Third-party modules can keep their settings in Yuvomi** (#4279). Until now a module that had to
+  remember a few choices needed a service of its own or a note the whole family sees. A module that
+  declares `"capabilities": { "storage": true }` in its `module.json` now gets up to 64 KB per
+  signed-in account (16 KB per value), included in the normal backup and gated by the permission the
+  module already has. Administrators can reset the values of a module, but not read those of other
+  members. Updating a module keeps its values, deleting it under Settings deletes them. It is not
+  meant for secrets or shared records. [MODULES.md](MODULES.md#storing-settings) shows how to use it
+  and how a module recognizes an older version.
+
 ## [2.105.0] - 2027-01-02
 
 ### Added

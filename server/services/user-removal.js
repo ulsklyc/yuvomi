@@ -92,6 +92,7 @@ export const PRIVATE_USER_COLUMNS = new Set([
   'paperless_user_tokens.user_id',
   'invites.accepted_user_id',
   'oauth_connections.user_id', // the AI apps this account connected (#4175)
+  'module_storage.user_id', // the settings third-party modules keep for the account (#4279)
   // Was das Konto zu der Art Zeile macht, die es ist.
   'housekeeping_workers.user_id',
   'split_expense_guest_users.user_id',

@@ -239,6 +239,9 @@ export const ROWS = [
     ['PATCH', '/:id', '/no-such-module', {}],
     ['DELETE', '/:id', '/no-such-module'],
   ]),
+  ...middlewareRows('server/routes/module-storage.ts', '/api/v1/extensions', ADMIN_REQUIRED, [
+    ['DELETE', '/:id/storage', '/no-such-module/storage'],
+  ]),
   ...middlewareRows('server/routes/system.js', '/api/v1/system', ADMIN_REQUIRED, [
     ['GET', '/diagnostics'],
   ]),

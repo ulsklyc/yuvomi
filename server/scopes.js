@@ -67,7 +67,12 @@ function isAiScopeModule(moduleKey) {
   return typeof moduleKey === 'string' && AI_SCOPE_MODULES.includes(moduleKey);
 }
 
-/** Extension scope modules registered at runtime from third-party manifests. */
+/**
+ * Extension scope modules registered at runtime from third-party manifests
+ * (buildExtensionCatalog in services/module-capabilities.js): key `ext:<id>`,
+ * prefix `extensions/<id>`. That is how /api/v1/extensions/<id>/storage (#4279)
+ * gets its module in moduleForPath(), without a line in SCOPE_MODULES.
+ */
 let _extensionScopeModules = [];
 
 export function setExtensionScopeModules(modules) {
