@@ -400,7 +400,7 @@ test('jede Locale nimmt ihr eigenes Ja und Nein an, nicht nur y/n', () => {
   // Ausnahmen, in denen das englische Wort das eigene ist: "no" heisst auf
   // Spanisch, Italienisch und Katalanisch nein. Wird ein Eintrag ueberfluessig, meldet der
   // Test das, damit die Karte nicht still waechst.
-  const SAME_AS_ENGLISH = new Set(['es MSG_no_chars', 'it MSG_no_chars', 'ca MSG_no_chars']);
+  const SAME_AS_ENGLISH = new Set(['es MSG_no_chars', 'it MSG_no_chars', 'ca MSG_no_chars', 'en-GB MSG_yes_chars', 'en-GB MSG_no_chars',]);
   const offenders = [];
   for (const locale of SUPPORTED_LOCALES.filter(l => l !== REFERENCE)) {
     const values = localeValues(locale);
