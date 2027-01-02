@@ -13953,6 +13953,11 @@ body
               row-gap: 12px
               column-gap: 12px
               cursor: pointer
+              ::before content: ""
+                display: block
+                position: absolute
+                box-sizing: border-box
+                background-color: rgb(237, 234, 227)
               div.more-item__icon-well
                 display: grid
                 box-sizing: border-box
