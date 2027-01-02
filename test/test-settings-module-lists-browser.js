@@ -486,7 +486,9 @@ test('my three places below: each module once, a change saves all three, a failu
   await hands.usable('#mobile-nav-slot-1');
 
   // Fewer than three candidates: a place without one says so and offers nothing.
-  await openNavigation({ hidden_modules: ['calendar', 'tasks', 'rewards', 'notes', 'schedule', 'contacts', 'birthdays', 'budget', 'documents', 'inventory', 'housekeeping', 'waste', 'health'] });
+  // 'shopping' is hidden too, alongside the rest of the kitchen group's rooms: its own
+  // mobile-nav candidate (#2919) would otherwise stand next to 'kitchen' as a second one.
+  await openNavigation({ hidden_modules: ['calendar', 'tasks', 'rewards', 'notes', 'schedule', 'contacts', 'birthdays', 'budget', 'documents', 'inventory', 'housekeeping', 'waste', 'health', 'shopping'] });
   const empty = await sheet.see('#mobile-nav-slot-2');
   assert.deepEqual([await slots(), empty?.disabled, empty?.option], [['kitchen', '', ''], true, await sheet.t('settings.mobileNavigationEmptyOption')]);
 });
