@@ -15,9 +15,10 @@ import {
 } from '../sync-assignment.js';
 import { recordSyncOutcome, withSyncOutcome } from '../sync-outcome.js';
 import { runSerializedDb } from '../../utils/sync-lock.js';
-import { shiftDateKey } from '../../utils/timezone.js';
+import { hasExplicitZone, shiftDateKey, utcToWall } from '../../utils/timezone.js';
 import { followInboundStartChange } from '../calendar-occurrence-overrides.js';
-import { recurrenceRuleOf, exdatesOf, originalStartDate, inboundFields } from './fields.js';
+import { recurrenceRuleOf, exdateRawsOf, originalStartRaw, inboundFields, outboundTimeZone } from './fields.js';
+import { rawOccurrenceKey, storeImportedExceptions } from '../imported-occurrence-key.js';
 import {
   GOOGLE_COLOR, cfgSet, isReadonly, GoogleReauthRequiredError, needsReauth,
   GoogleConnectionReplacedError, bindToConnection, logSuperseded, withReauthGuard, passOnRefusal,
@@ -265,6 +266,28 @@ async function retryFailedEvents(conn, calendar, calendarId, seen, stillSelected
 }
 
 /**
+ * Legt Googles Ausnahmen unter dem Schluessel des gemeinten Vorkommens ab (wie
+ * CalDAV). Eine Serie ohne eigene Zone schluesselt ihre Vorkommen als Wanduhr:
+ * dort zaehlt die Uhrzeit in `zone`, der Zone, in der Google die Serie rechnet.
+ *
+ * @param {Connection} conn
+ * @param {number} seriesId
+ * @param {Array<{value: string, tzid: string|null, isDate: boolean, legacy: string}>} raws
+ * @param {string} zone
+ */
+function storeSeriesExceptions(conn, seriesId, raws, zone) {
+  const series = conn.prepare('SELECT start_datetime, all_day, tzid FROM calendar_events WHERE id = ?').get(seriesId);
+  const floating = !series.all_day && !series.tzid && !hasExplicitZone(series.start_datetime);
+  storeImportedExceptions(conn, seriesId, {
+    exdateRaws: !floating ? raws : raws.map((/** @type {typeof raws[number]} */ raw) => {
+      const key = rawOccurrenceKey(raw);
+      const wall = key?.endsWith('Z') ? utcToWall(key, zone) : null;
+      return wall ? { ...raw, tzid: null, value: `${wall.date}T${wall.time}`.replace(/[-:]/g, '') } : raw;
+    }),
+  });
+}
+
+/**
  * @param {Connection} conn
  * @param {any[]} items
  * @param {number|null} [calRefId]
@@ -321,11 +344,6 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
   );
 
   const dropRow = conn.prepare('DELETE FROM calendar_events WHERE id = ?');
-  // Ausgenommene Vorkommen einer Serie (#489). Additiv: eine vom Nutzer lokal
-  // gesetzte Ausnahme wird dabei nicht entfernt.
-  const insException = conn.prepare(
-    'INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)'
-  );
   const findLocal = conn.prepare(
     `SELECT id, start_datetime FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'google'`
   );
@@ -340,17 +358,23 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
   let createdBy = ownerId.get() ?? null;
   if (createdBy === null) log.warn('No user in database - new events are not imported.');
 
+  // Ausgenommene Vorkommen einer Serie (#489). Additiv: eine vom Nutzer lokal
+  // gesetzte Ausnahme wird dabei nicht entfernt.
+  const exceptOriginalStart = (/** @type {any} */ item) => {
+    const master = findLocal.get(item.recurringEventId);
+    const raw = originalStartRaw(item);
+    if (master && raw) {
+      storeSeriesExceptions(conn, master.id, [raw], item.originalStartTime.timeZone || outboundTimeZone(conn, calTimeZone));
+    }
+  };
+
   const insertOrUpdate = (item) => withTx(conn, () => {
     // Löschung aus diesem Kalender - eine Zeile, die inzwischen zu einem anderen
     // Kalender gehört, ist davon nicht gemeint.
     if (item.status === 'cancelled') {
       // Abgesagtes Einzelvorkommen einer Serie: nicht die Serie löschen, sondern
       // genau dieses Datum aus ihr ausnehmen.
-      if (item.recurringEventId) {
-        const master = findLocal.get(item.recurringEventId);
-        const date   = originalStartDate(item);
-        if (master && date) insException.run(master.id, date);
-      }
+      if (item.recurringEventId) exceptOriginalStart(item);
       // It may only have moved to another calendar, which then delivers it again.
       holdGoogleComments(conn, item.id, calRefId);
       del.run(item.id, calRefId, calRefId);
@@ -366,11 +390,7 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
     // ursprüngliches Datum aus der Serie ausnehmen, sonst stünde es doppelt -
     // einmal aus der Expansion des Masters, einmal als Ausnahme. Dasselbe
     // Verfahren wie bei CalDAV/ICS (normalizeRecurrenceOverrides).
-    if (item.recurringEventId) {
-      const master = findLocal.get(item.recurringEventId);
-      const date   = originalStartDate(item);
-      if (master && date) insException.run(master.id, date);
-    }
+    if (item.recurringEventId) exceptOriginalStart(item);
 
     const incoming    = inboundFields(item, calTimeZone);
     let { allDay, startDt, endDt, tzid, rrule } = incoming;
@@ -489,7 +509,7 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
     // EXDATEs, die Google an der Serie selbst führt, als Ausnahmen ablegen.
     if (rrule) {
       const row = findLocal.get(item.id);
-      if (row) for (const date of exdatesOf(item)) insException.run(row.id, date);
+      if (row) storeSeriesExceptions(conn, row.id, exdateRawsOf(item), item.start?.timeZone || outboundTimeZone(conn, calTimeZone));
     }
   });
 
@@ -535,7 +555,7 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
       if (item.recurringEventId || !recurrenceRuleOf(item) || failed.has(item.id)) continue;
       yield;
       try {
-        retireLegacyInstances(conn, item.id, seen, timeMax);
+        retireLegacyInstances(conn, item.id, seen, timeMax, outboundTimeZone(conn, calTimeZone));
       } catch (err) {
         log.error(`Could not retire legacy instances of ${item.id}:`, err.message);
       }
@@ -558,10 +578,11 @@ function* upsertSteps(conn, items, calRefId, calColor, colorMap, { fullResync = 
  * @param {Set<string>} seen IDs der ganzen Antwort
  * @param {string|null} timeMax Ende des Abrufs: was später beginnt, fehlt in der
  *   Antwort auch als echte Ausnahme und bleibt deshalb stehen
+ * @param {string} timeZone Zone, in der Google die Serie rechnet, wenn sie keine eigene traegt
  */
-function retireLegacyInstances(conn, masterExternalId, seen, timeMax) {
+function retireLegacyInstances(conn, masterExternalId, seen, timeMax, timeZone) {
   const master = conn.prepare(
-    `SELECT id FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'google'`
+    `SELECT id, tzid, all_day FROM calendar_events WHERE external_calendar_id = ? AND external_source = 'google'`
   ).get(masterExternalId);
   if (!master) return;
 
@@ -584,6 +605,31 @@ function retireLegacyInstances(conn, masterExternalId, seen, timeMax) {
     'INSERT OR IGNORE INTO calendar_event_exceptions (event_id, exception_date) VALUES (?, ?)'
   );
 
+  // Eine Zeile, die Google nicht mehr nennt, ist dort keine Ausnahme mehr: der
+  // Platz, den sie belegte, darf nicht als geloescht hinausgehen (#3762).
+  // Verglichen wird der Tag der Serie, denn eine neue Uhrzeit in Yuvomi hat den
+  // Schluessel mitgenommen, die ID der Zeile nicht.
+  const zone = master.tzid || timeZone;
+  const dayOf = (/** @type {string} */ key) => (key.endsWith('Z') ? utcToWall(key, zone)?.date : null) ?? key.slice(0, 10);
+  const exceptions = conn.prepare('SELECT exception_date FROM calendar_event_exceptions WHERE event_id = ?');
+  const forget = conn.prepare('DELETE FROM calendar_event_exceptions WHERE event_id = ? AND exception_date = ?');
+  /** Der Serientag, den eine Vorkommens-ID `<masterId>_<stamp>` nennt, sonst null. */
+  const slotDay = (/** @type {string} */ externalId) => {
+    const original = externalId.startsWith(`${masterExternalId}_`)
+      ? rawOccurrenceKey({ value: externalId.slice(masterExternalId.length + 1) })
+      : null;
+    return original ? dayOf(original) : null;
+  };
+  // An diesen Tagen meldet dieselbe Antwort selbst eine Ausnahme.
+  const reported = new Set([...seen].map((/** @type {unknown} */ id) => slotDay(String(id))));
+  const freeSlot = (/** @type {string} */ externalId) => {
+    const day = slotDay(externalId);
+    if (!day || reported.has(day)) return;
+    for (const { exception_date: key } of exceptions.all(master.id)) {
+      if ((master.all_day || key.length > 10) && dayOf(key) === day) forget.run(master.id, key);
+    }
+  };
+
   let removed = 0;
   let kept = 0;
   for (const row of legacy) {
@@ -592,6 +638,7 @@ function retireLegacyInstances(conn, masterExternalId, seen, timeMax) {
     // Nach Tagen, einen Tag Abstand: die Zeile kann eine Ortszeit tragen.
     if (timeMax && shiftDateKey(timeMax.slice(0, 10), -1) <= String(row.start_datetime).slice(0, 10)) continue;
 
+    freeSlot(row.external_calendar_id);
     if (row.user_modified === 0 && row.assignments === 0) {
       drop.run(row.id);
       removed++;
